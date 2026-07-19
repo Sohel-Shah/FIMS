@@ -1,0 +1,352 @@
+// server/prisma/schema.prisma
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "windows"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// --------------------------------------
+// 1. USER MANAGEMENT & AUTH
+// --------------------------------------
+
+enum Role {
+  ADMIN
+  FACULTY
+  SUPERADMIN
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String   // Will be hashed
+  role      Role     @default(FACULTY)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Link to Profile (One-to-One)
+  facultyProfile FacultyProfile?
+}
+
+// --------------------------------------
+// 2. CORE FACULTY PROFILE (Comprehensive)
+// --------------------------------------
+
+model FacultyProfile {
+  id            String   @id @default(uuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id])
+
+  // --- 1. Identity & Name ---
+  empId         String   @unique // ID / Employee ID
+  firstName     String   // F_Name
+  middleName    String?  // M_Name
+  lastName      String   // L_Name
+  spouseName    String?  // Wife/Spouse Name
+  motherName    String?  // Mother Name
+  photoUrl      String?  // Path to stored image
+  gender        String?
+  caste         String?
+  maritalStatus String?
+  bloodGroup    String?
+  
+  // --- 2. Dates & Age ---
+  dob           DateTime? // DOB (mm/dd/yyyy)
+
+  // --- 3. Contact Info ---
+  contactNo       String?   // Contact No (Phone)
+  intercomNo      String?
+  universityEmail String?
+  gmailAccount    String?
+  address         String?   // General Address
+  presentAddress  String?
+  permanentAddress String?
+
+  // --- 4. Professional IDs ---
+  misNo           String?
+  aicteId         String?   // AICTE Employee ID
+  dteId           String?   // DTE Employee ID
+  gpfNo           String?   // GPF No/NPS No
+
+  // --- 5. Documents ---
+  aadharNo        String?
+  aadharUrl       String?   // Uploaded File Path
+  
+  panNo           String?
+  panUrl          String?   // Uploaded File Path
+
+  epicNo          String?   // EPIC Number
+  passportNo      String?
+
+  // --- 6. Academic & Work Details ---
+  department             String   
+  designation            String   
+  areaOfSpecialization   String?
+  highestQualification   String?
+  highestQualYear        String?
+  
+  initialDateOfJoining   DateTime? // 1st Joining anywhere
+  dateOfJoining          DateTime  // Date of Joining at COEP
+  dateOfRetirement       DateTime?
+  promotionDate          DateTime?
+  payScale               String?
+  status                 String    @default("Active") // Active/Resigned
+
+  // --- 7. NBA / Association ---
+  apaarId                   String?
+  designationAtJoining      String?
+  dateDesignatedAsProfessor DateTime?
+  natureOfAssociation       String   @default("Regular") // Regular/Contract/Ad-hoc
+  contractType              String?  // Full time / Part time
+  currentlyAssociated       String   @default("Yes") // "Yes" or "No"
+  dateOfLeaving             DateTime?
+  
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+
+  // ------------------------------------
+  // Relationships (One-to-Many)
+  qualifications Qualification[]
+  experiences    Experience[]
+  publications   Publication[]
+  projects       Project[]
+  patents        Patent[]
+  events         Event[]         // FDPs/Workshops
+  thesis         ThesisSupervision[]
+  memberships    Membership[]
+  awards         Award[]
+}
+
+// --------------------------------------
+// 3. DETAILED DATA MODULES
+// --------------------------------------
+
+// Section 2: Education (For Faculty Qualification Matrix)
+model Qualification {
+  id              String   @id @default(uuid())
+  facultyId       String
+  faculty         FacultyProfile @relation(fields: [facultyId], references: [id])
+  
+  degree          String   // Ph.D., M.Tech
+  university      String
+  yearOfPassing   Int
+  specialization  String
+  proofUrl        String?  // Scan of degree certificate
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// Section 2: Past Experience
+model Experience {
+  id              String   @id @default(uuid())
+  facultyId       String
+  faculty         FacultyProfile @relation(fields: [facultyId], references: [id])
+
+  organization    String
+  designation     String
+  startDate       DateTime
+  endDate         DateTime?
+  type            String   // Industry/Academic
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// Section 3: Publications (UPDATED)
+model Publication {
+  id              String   @id @default(uuid())
+  facultyId       String
+  faculty         FacultyProfile @relation(fields: [facultyId], references: [id])
+
+  // Basic Info
+  academicYear    String   // June to May
+  facultyName     String   // Name as appeared in paper
+  title           String
+  
+  // Publication Details
+  publicationName String   // Journal / Conference / Publisher Name
+  publicationType String   // Journal, Conference, Book Chapter
+  indexing        String   // SCI, ESCI, SCOPUS, Web of Science
+  
+  // Metrics & identifiers
+  quartile        String?  // Q1/Q2/Q3/Q4
+  impactFactor    Float    @default(0.0) // Thomson Reuters only
+  hIndex          Float    @default(0.0)
+  i10Index        Float    @default(0.0)
+  issn            String?  // ISSN / ISBN No.
+  
+  // Volume/Issue Info
+  volume          String?
+  issue           String?
+  year            Int
+  pages           String?  // pp
+  doi             String?
+  
+  // Links & Citations
+  link            String?  // Paper Hyperlink
+  apaCitation     String?  // Text area for APA
+  mlaCitation     String?  // Text area for MLA
+  
+  // Extra
+  dateOfPublication DateTime
+  coAuthors       String?  // Co-Author names
+  sponsoredBy     String?  // if any
+
+  // *** ADDED THIS FIELD ***
+  proofUrl        String?  // Path to uploaded PDF proof
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// Section 4: Projects & Grants (Complete)
+model Project {
+  id              String   @id @default(uuid())
+  facultyId       String
+  faculty         FacultyProfile @relation(fields: [facultyId], references: [id])
+
+  // Basic Info
+  academicYear    String   // e.g., "2023-2024" (June to May)
+  projectTitle    String   // Replaces 'title'
+  role            String   // PI, CO_PI, Other
+  status          String   // Ongoing, Completed, Cancelled
+  
+  // Faculty Details
+  facultyIncharge String   // Name of faculty incharge
+  coPiFaculty     String?  // Name of Co-PI
+  otherFaculty    String?  // Names of other associated faculty
+
+  // Funding & Duration
+  fundingAgency   String
+  amount          Float    // In Lakhs
+  durationFrom    DateTime
+  durationTo      DateTime
+  
+  // Donor / Contact Person Details
+  donorContactName String?
+  donorEmail       String?
+  donorMobile      String?
+  donorDesignation String?
+
+  // Administrative Details
+  letterNo           String?  // Sanction Letter No
+  sanctionDate       DateTime? // Date of sanction Letter
+  riilNo             String?   // RIIL No.
+
+  // Financial Installments
+  firstInstallment   String?
+  secondInstallment  String?
+  thirdInstallment   String?
+
+  // Documents & Photos
+  hyperlinkDoc       String?  // Path to uploaded DOC/PDF
+  photos             String[] // Array of paths for sample photos
+
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+// Section 4: Patents (Complete)
+model Patent {
+  id              String   @id @default(uuid())
+  facultyId       String
+  faculty         FacultyProfile @relation(fields: [facultyId], references: [id])
+
+  // Basic Info
+  academicYear    String
+  patentType      String   // Product/Process/Design/Copyright
+  patentTitle     String
+  department      String
+  
+  // People
+  facultyPI       String   // Principal Investigator
+  details         String   // Faculty/Students Details
+
+  // Registration & Agency
+  patentAgency    String
+  registrationType String  // National / International
+  applicationNo   String
+  
+  // Important Dates & References
+  fileDate            DateTime
+  publishedDate       DateTime?
+  publishedReference  String?
+  
+  patentNo            String?
+  grantedDate         DateTime?
+  grantedReference    String?
+  
+  // Status & Links
+  currentStatus       String   // Filed/Published/Granted
+  refLink             String?  // URL
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// Section 5: FDPs / Workshops (Training)
+model Event {
+  id              String   @id @default(uuid())
+  facultyId       String
+  faculty         FacultyProfile @relation(fields: [facultyId], references: [id])
+
+  name            String
+  type            String   // FDP, Workshop, Seminar
+  organizer       String
+  startDate       DateTime
+  endDate         DateTime
+  durationDays    Int
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// Section 6: PhD/PG Supervision
+model ThesisSupervision {
+  id              String   @id @default(uuid())
+  facultyId       String
+  faculty         FacultyProfile @relation(fields: [facultyId], references: [id])
+
+  studentName     String
+  program         String   // Ph.D., M.Tech
+  status          String   // Completed, Ongoing
+  year            Int
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// Section 8: Professional Memberships (NBA 6.1.1)
+model Membership {
+  id           String   @id @default(uuid())
+  facultyId    String
+  faculty      FacultyProfile @relation(fields: [facultyId], references: [id])
+
+  societyName  String   // e.g., IEEE, ASME, ISTE
+  membershipId String? 
+  type         String   // e.g., National, International 
+  grade        String   // e.g., Life Member, Senior Member 
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// Section 9: Awards & Recognition
+model Award {
+  id          String   @id @default(uuid())
+  facultyId   String
+  faculty     FacultyProfile @relation(fields: [facultyId], references: [id])
+
+  title       String
+  agency      String   // Who gave the award
+  year        Int
+  description String?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}

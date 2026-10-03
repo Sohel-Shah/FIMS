@@ -1,0 +1,12 @@
+{
+  "self": [
+    {
+      "courseId": "THERMO-2026-27",
+      "accessLevel": "owner"
+    },
+    {
+      "courseId": "RAC-2026-27",
+      "accessLevel": "owner"
+    }
+  ]
+}

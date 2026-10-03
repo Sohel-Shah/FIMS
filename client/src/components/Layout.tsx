@@ -1,18 +1,33 @@
 // src/components/Layout.tsx
 // client/src/components/Layout.tsx
+// FIMS shell - FACULTY only. Admin-exclusive nav (Hall Tickets, Faculty/
+// Student Directory, Admissions, Seat Matrix, Fee Structure, Innovation
+// Review, Accreditation, Admin Dashboard) lives in AdminLayout.tsx instead;
+// Library Catalog/Issue Desk live in LibraryLayout.tsx.
 import { useState } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   Box, AppBar, Toolbar, Typography, IconButton, Drawer,
-  List, ListItemButton, ListItemIcon, ListItemText,
+  List, ListItemButton, ListItemIcon, ListItemText, ListSubheader,
   Avatar, Menu, MenuItem, Divider, CssBaseline
 } from '@mui/material';
 import {
   Menu as MenuIcon,
   Dashboard as DashboardIcon,
   Person as PersonIcon,
-  People as PeopleIcon, // Used for Faculty Directory
+  School as SchoolIcon, // Used for My Advisees
+  Science as ScienceIcon, // Used for Department Laboratories
+  AssignmentInd as AssignmentIndIcon, // Used for Portfolios & Roles
+  MenuBook as MenuBookIcon, // Used for My Courses (CO-PO Attainment)
+  AutoStories as AutoStoriesIcon, // Used for Curriculum Structure & Syllabus
+  Groups as GroupsIcon, // Used for Stakeholder Surveys
+  FactCheck as FactCheckIcon, // Used for Question Paper Approvals
+  LocalLibrary as LocalLibraryIcon, // Used for My Library
+  Assessment as AssessmentIcon, // Used for My Performance Appraisal (FPMS)
+  Grading as GradingIcon, // Used for FPMS Review
+  Build as BuildIcon, // Used for Report Maintenance
+  ReportProblem as ReportProblemIcon, // Used for Grievance Review
   Logout as LogoutIcon
 } from '@mui/icons-material';
 import { logout } from '../store/authSlice';
@@ -31,24 +46,66 @@ const Layout = () => {
 
   const handleLogout = () => {
     dispatch(logout());
-    navigate('/');
+    navigate('/login');
   };
 
   const handleMenu = (event: React.MouseEvent<HTMLElement>) => {
     setAnchorEl(event.currentTarget);
   };
 
-  const menuItems = [
-    { text: 'Dashboard', icon: <DashboardIcon />, path: '/dashboard', roles: ['FACULTY', 'ADMIN', 'SUPERADMIN'] },
-    { text: 'My Profile', icon: <PersonIcon />, path: '/profile', roles: ['FACULTY', 'ADMIN', 'SUPERADMIN'] },
-    { text: 'Faculty Directory', icon: <PeopleIcon />, path: '/search', roles: ['ADMIN', 'SUPERADMIN'] },
-    // SuperAdmin Specific
-    { text: 'Super Admin', icon: <DashboardIcon />, path: '/super-admin', roles: ['SUPERADMIN'] },
+  // FACULTY-only shell - every item here is visible to every user who
+  // reaches it, since AdminLogin/Login already gate by role at sign-in.
+  const menuSections: { section: string; items: { text: string; icon: React.ReactNode; path: string }[] }[] = [
+    {
+      section: 'Overview',
+      items: [
+        { text: 'Dashboard', icon: <DashboardIcon />, path: '/dashboard' },
+        { text: 'My Profile', icon: <PersonIcon />, path: '/profile' },
+      ]
+    },
+    {
+      section: 'Academics',
+      items: [
+        { text: 'My Advisees', icon: <SchoolIcon />, path: '/my-advisees' },
+        { text: 'Department Laboratories', icon: <ScienceIcon />, path: '/laboratories' },
+        { text: 'Portfolios & Roles', icon: <AssignmentIndIcon />, path: '/portfolios' },
+        { text: 'Stakeholder Surveys', icon: <GroupsIcon />, path: '/stakeholder-surveys' },
+        { text: 'Question Paper Approvals', icon: <FactCheckIcon />, path: '/question-paper-approvals' },
+      ]
+    },
+    {
+      section: 'Curriculum Design',
+      items: [
+        { text: 'My Courses (CO-PO Attainment)', icon: <MenuBookIcon />, path: '/my-courses' },
+        { text: 'Curriculum Structure & Syllabus', icon: <AutoStoriesIcon />, path: '/curriculum-design' },
+      ]
+    },
+    {
+      section: 'Performance Appraisal',
+      items: [
+        { text: 'My Performance Appraisal', icon: <AssessmentIcon />, path: '/fpms/my-appraisal' },
+        { text: 'FPMS Review', icon: <GradingIcon />, path: '/fpms/review' },
+      ]
+    },
+    {
+      section: 'Campus Services',
+      items: [
+        { text: 'My Library', icon: <LocalLibraryIcon />, path: '/my-library' },
+      ]
+    },
+    {
+      section: 'Infrastructure',
+      items: [
+        { text: 'Report Maintenance', icon: <BuildIcon />, path: '/report-maintenance' },
+      ]
+    },
+    {
+      section: 'Support',
+      items: [
+        { text: 'Grievance Review', icon: <ReportProblemIcon />, path: '/grievances/review' },
+      ]
+    },
   ];
-
-  const filteredMenuItems = menuItems.filter(item =>
-    user && item.roles.includes(user.role)
-  );
 
   const drawerContent = (
     <div>
@@ -58,27 +115,47 @@ const Layout = () => {
         </Typography>
       </Toolbar>
       <Divider />
-      <List>
-        {filteredMenuItems.map((item) => (
-          <ListItemButton
-            key={item.text}
-            onClick={() => navigate(item.path)}
-            selected={location.pathname === item.path}
-            sx={{
-              '&.Mui-selected': {
-                backgroundColor: 'primary.light',
-                color: 'primary.contrastText',
-                '& .MuiListItemIcon-root': { color: 'primary.contrastText' },
-              },
-            }}
-          >
-            <ListItemIcon sx={{ color: location.pathname === item.path ? 'white' : 'inherit' }}>
-              {item.icon}
-            </ListItemIcon>
-            <ListItemText primary={item.text} />
-          </ListItemButton>
-        ))}
-      </List>
+      {menuSections.map((section) => (
+        <List
+          key={section.section}
+          subheader={
+            <ListSubheader component="div" sx={{ lineHeight: '32px', fontWeight: 'bold' }}>
+              {section.section}
+            </ListSubheader>
+          }
+        >
+          {section.items.map((item) => (
+            <ListItemButton
+              key={item.text}
+              onClick={() => navigate(item.path)}
+              selected={location.pathname === item.path}
+              sx={{
+                mx: 1,
+                borderRadius: 1.5,
+                mb: 0.5,
+                '&:hover': {
+                  backgroundColor: 'action.hover',
+                },
+                '&.Mui-selected': {
+                  backgroundColor: 'primary.main',
+                  color: 'primary.contrastText',
+                  '& .MuiListItemIcon-root': { color: 'primary.contrastText' },
+                  '&:hover': {
+                    backgroundColor: 'primary.dark',
+                    color: 'primary.contrastText',
+                    '& .MuiListItemIcon-root': { color: 'primary.contrastText' },
+                  },
+                },
+              }}
+            >
+              <ListItemIcon sx={{ color: location.pathname === item.path ? 'primary.contrastText' : 'inherit' }}>
+                {item.icon}
+              </ListItemIcon>
+              <ListItemText primary={item.text} />
+            </ListItemButton>
+          ))}
+        </List>
+      ))}
     </div>
   );
 
@@ -99,7 +176,7 @@ const Layout = () => {
           </IconButton>
 
           <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
-            {user?.role === 'SUPERADMIN' ? 'Super Admin Console' : user?.role === 'ADMIN' ? 'Admin Console' : 'Faculty Dashboard'}
+            Faculty Dashboard
           </Typography>
 
           <Box sx={{ display: 'flex', alignItems: 'center' }}>
@@ -154,7 +231,14 @@ const Layout = () => {
       {/* Main Content Area */}
       <Box
         component="main"
-        sx={{ flexGrow: 1, p: 3, width: { sm: `calc(100% - ${DRAWER_WIDTH}px)` }, mt: 8 }}
+        sx={{
+          flexGrow: 1,
+          p: location.pathname.startsWith('/my-courses') ? 0 : 3,
+          width: { sm: `calc(100% - ${DRAWER_WIDTH}px)` },
+          mt: 8,
+          minHeight: 'calc(100vh - 64px)',
+          overflow: location.pathname.startsWith('/my-courses') ? 'hidden' : 'auto'
+        }}
       >
         {/* This is where the Page content (Dashboard, Profile) will appear */}
         <Outlet />

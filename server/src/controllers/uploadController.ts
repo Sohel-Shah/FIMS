@@ -1,12 +1,11 @@
 // server/src/controllers/uploadController.ts
 import { Response } from "express";
 import { AuthRequest } from "../middlewares/authMiddleware";
-import { PrismaClient } from "@prisma/client";
 import multer from "multer";
 import path from "path";
 import fs from 'fs';
 
-const prisma = new PrismaClient();
+import prisma from "../lib/prisma";
 
 // 1. Configure Storage (Save as Temporary first)
 const storage = multer.diskStorage({

@@ -1,0 +1,43 @@
+{
+  "department": "Mechanical Engineering",
+  "programs": [],
+  "faculty": [],
+  "timetable": [],
+  "academicYears": [
+    {
+      "id": "ay_2026_27",
+      "label": "2026-27",
+      "isActive": false,
+      "status": "Active",
+      "startDate": "2026-07-01",
+      "endDate": "2027-06-30"
+    },
+    {
+      "id": "ay_2025_26",
+      "label": "2025-26",
+      "isActive": true,
+      "status": "Completed",
+      "startDate": "2025-07-01",
+      "endDate": "2026-06-30"
+    },
+    {
+      "id": "ay_2024_25",
+      "label": "2024-25",
+      "isActive": false,
+      "status": "Archived",
+      "startDate": "2024-07-01",
+      "endDate": "2025-06-30"
+    },
+    {
+      "id": "ay_2023_24",
+      "label": "2023-24",
+      "isActive": false,
+      "status": "Archived",
+      "startDate": "2023-07-01",
+      "endDate": "2024-06-30"
+    }
+  ],
+  "versions": [],
+  "framework": null,
+  "calendar": []
+}

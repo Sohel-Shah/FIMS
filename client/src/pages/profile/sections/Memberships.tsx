@@ -13,9 +13,12 @@ import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store/store';
 
+import { useProfile } from '../ProfileContext';
+
 const MEMBERSHIP_TYPES = ["Professional Society", "Academic Body", "Editorial Board", "Other"];
 
 const Memberships = () => {
+  const { facultyId } = useProfile();
   const [memberships, setMemberships] = useState<any[]>([]);
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -32,14 +35,15 @@ const Memberships = () => {
 
   const fetchData = async () => {
     try {
-      const res = await axios.get('/api/profile/me', {
+      const url = facultyId ? `/api/profile/${facultyId}` : '/api/profile/me';
+      const res = await axios.get(url, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.data.memberships) setMemberships(res.data.memberships);
     } catch (err) { console.error(err); }
   };
 
-  useEffect(() => { fetchData(); }, []);
+  useEffect(() => { fetchData(); }, [facultyId]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -48,12 +52,13 @@ const Memberships = () => {
   const handleSave = async () => {
     if (!formData.societyName) return alert("Society Name is required");
     try {
+      const payload = { ...formData, facultyId };
       if (editingId) {
-        await axios.put(`/api/profile/membership/${editingId}`, formData, {
+        await axios.put(`/api/profile/membership/${editingId}`, payload, {
           headers: { Authorization: `Bearer ${token}` }
         });
       } else {
-        await axios.post('/api/profile/membership', formData, {
+        await axios.post('/api/profile/membership', payload, {
           headers: { Authorization: `Bearer ${token}` }
         });
       }

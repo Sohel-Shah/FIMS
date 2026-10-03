@@ -22,9 +22,12 @@ interface Experience {
   endDate: string | null;
 }
 
+import { useProfile } from '../ProfileContext';
+
 const TYPE_OPTIONS = ["Academic", "Industry", "Research"];
 
 const Experience = () => {
+  const { facultyId } = useProfile();
   const [exps, setExps] = useState<Experience[]>([]);
   const [open, setOpen] = useState(false);
   const [isCurrent, setIsCurrent] = useState(false); // Checkbox for "Currently working"
@@ -38,7 +41,8 @@ const Experience = () => {
 
   const fetchData = async () => {
     try {
-      const res = await axios.get('/api/profile/me', {
+      const url = facultyId ? `/api/profile/${facultyId}` : '/api/profile/me';
+      const res = await axios.get(url, {
         headers: { Authorization: `Bearer ${token}` }
       });
       // Backend uses 'experiences' (plural)
@@ -48,11 +52,11 @@ const Experience = () => {
     } catch (error) { console.error(error); }
   };
 
-  useEffect(() => { fetchData(); }, []);
+  useEffect(() => { fetchData(); }, [facultyId]);
 
   const handleSave = async () => {
     try {
-      const payload = { ...formData, endDate: isCurrent ? null : formData.endDate };
+      const payload = { ...formData, endDate: isCurrent ? null : formData.endDate, facultyId };
 
       if (editingId) {
         // Edit Mode

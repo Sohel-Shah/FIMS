@@ -32,15 +32,25 @@ const Login = () => {
         password
       });
 
-      // 2. Dispatch to Redux Store
-      dispatch(loginSuccess({
-        user: response.data.user,
-        token: response.data.token
-      }));
+      const user = response.data.user;
+      const token = response.data.token;
 
-      // 3. Navigate to Dashboard
-      navigate('/dashboard');
-      
+      // 2. Dispatch to Redux Store
+      dispatch(loginSuccess({ user, token }));
+
+      // 3. Route according to role
+      if (user.role === 'SUPERADMIN' || user.role === 'ADMIN') {
+        navigate('/admin/dashboard');
+      } else if (user.role === 'STUDENT') {
+        navigate('/student/dashboard');
+      } else if (user.role === 'LIBRARIAN') {
+        navigate('/library/catalog');
+      } else if (user.role === 'INFRA_STAFF') {
+        navigate('/infra/management');
+      } else {
+        navigate('/dashboard');
+      }
+
     } catch (err: any) {
       setError(err.response?.data?.message || 'Login failed. Please check your network.');
     } finally {
@@ -67,6 +77,9 @@ const Login = () => {
               <Typography variant="body2" color="text.secondary">
                 Faculty Information Management System
               </Typography>
+              <Link to="/" style={{ textDecoration: 'none', color: '#999', fontSize: '0.8rem' }}>
+                &larr; Back to Home
+              </Link>
             </Box>
 
             {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
@@ -105,6 +118,11 @@ const Login = () => {
               <Box textAlign="center">
                 <Link to="/register" style={{ textDecoration: 'none', color: '#1976d2' }}>
                 Don't have an account? Register here
+                </Link>
+              </Box>
+              <Box textAlign="center" sx={{ mt: 1 }}>
+                <Link to="/student" style={{ textDecoration: 'none', color: '#666' }}>
+                Student? Login to the Student Portal
                 </Link>
               </Box>
             </form>

@@ -1,0 +1,39 @@
+// server/src/routes/admissionRoutes.ts
+import { Router } from "express";
+import { protect, authorize } from "../middlewares/authMiddleware";
+import { upload } from "../middlewares/uploadMiddleware";
+import {
+  getApplications, getApplicationById, createApplication, updateApplication, deleteApplication,
+  addApplicationDocument, deleteApplicationDocument,
+  verifyApplication, setMerit, allocateSeat, setFee, confirmAdmission, cancelApplication, migrateApplication,
+  getSeatMatrix, upsertSeatMatrixRow, deleteSeatMatrixRow,
+  getCategoryReport
+} from "../controllers/admissionController";
+
+const router = Router();
+router.use(protect, authorize("ADMIN", "SUPERADMIN"));
+
+router.get("/applications", getApplications);
+router.post("/applications", createApplication);
+router.get("/applications/:id", getApplicationById);
+router.put("/applications/:id", updateApplication);
+router.delete("/applications/:id", deleteApplication);
+
+router.post("/applications/:id/documents", upload.single("file"), addApplicationDocument);
+router.delete("/documents/:docId", deleteApplicationDocument);
+
+router.put("/applications/:id/verify", verifyApplication);
+router.put("/applications/:id/merit", setMerit);
+router.put("/applications/:id/allocate-seat", allocateSeat);
+router.put("/applications/:id/fee", setFee);
+router.post("/applications/:id/confirm", confirmAdmission);
+router.put("/applications/:id/cancel", cancelApplication);
+router.put("/applications/:id/migrate", migrateApplication);
+
+router.get("/seat-matrix", getSeatMatrix);
+router.post("/seat-matrix", upsertSeatMatrixRow);
+router.delete("/seat-matrix/:id", deleteSeatMatrixRow);
+
+router.get("/reports/category", getCategoryReport);
+
+export default router;

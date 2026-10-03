@@ -1,28 +1,21 @@
 // server/src/controllers/publicationController.ts
 import { Response } from "express";
-import { PrismaClient } from "@prisma/client";
 import { AuthRequest } from "../middlewares/authMiddleware";
-import { renameFileWithInitials } from "../utils/fileHelper"; // Import the helper
-
-const prisma = new PrismaClient();
+import { renameFileWithInitials } from "../utils/fileHelper";
+import { resolveFacultyProfile, isAuthorizedForFaculty } from "../utils/facultyHelper";
+import prisma from "../lib/prisma";
 
 // ==========================================
 // 1. GET ALL PUBLICATIONS
 // ==========================================
 export const getPublications = async (req: AuthRequest, res: Response) => {
   try {
-    const userId = req.user!.userId;
-
-    // Find the profile linked to the user
-    const profile = await prisma.facultyProfile.findUnique({
-      where: { userId }
-    });
+    const profile = await resolveFacultyProfile(req);
 
     if (!profile) {
       return res.status(404).json({ message: "Profile not found" });
     }
 
-    // Fetch publications sorted by newest created
     const publications = await prisma.publication.findMany({
       where: { facultyId: profile.id },
       orderBy: { createdAt: 'desc' }
@@ -40,14 +33,12 @@ export const getPublications = async (req: AuthRequest, res: Response) => {
 // ==========================================
 export const addPublication = async (req: AuthRequest, res: Response) => {
   try {
-    const userId = req.user!.userId;
-    const profile = await prisma.facultyProfile.findUnique({ where: { userId } });
+    const profile = await resolveFacultyProfile(req);
 
     if (!profile) {
       return res.status(400).json({ message: "Profile not found" });
     }
 
-    // Destructure all incoming fields from the frontend form
     const {
       academicYear,
       facultyName,
@@ -73,59 +64,40 @@ export const addPublication = async (req: AuthRequest, res: Response) => {
       sponsoredBy
     } = req.body;
 
-    // ------------------------------------------
-    // FILE RENAMING LOGIC (For Paper Proofs)
-    // ------------------------------------------
     let proofUrl = null;
     if (req.file) {
-      // "Paper" is the docType here. It will generate files like: A_K_S_Paper_893211.pdf
       proofUrl = renameFileWithInitials(req.file, profile, "Paper");
     }
 
-    // Helper: Safely parse numbers (handle empty strings coming from form)
     const parseNum = (val: any) => (val && !isNaN(val)) ? parseFloat(val) : 0.0;
     const parseIntNum = (val: any) => (val && !isNaN(val)) ? parseInt(val) : new Date().getFullYear();
 
     const newPub = await prisma.publication.create({
       data: {
         facultyId: profile.id,
-
-        // Basic Info
         academicYear,
         facultyName,
         title,
-
-        // Publication Details
         publicationName,
         publicationType: publicationType || 'Journal',
         indexing,
-
-        // Metrics (Stored as Floats)
         quartile: quartile || 'NA',
         impactFactor: parseNum(impactFactor),
         hIndex: parseNum(hIndex),
         i10Index: parseNum(i10Index),
         issn,
-
-        // Volume Info
         volume,
         issue,
         year: parseIntNum(year),
         pages,
         doi,
-
-        // Links & Citations
         link,
         apaCitation,
         mlaCitation,
-
-        // Dates & Others
         dateOfPublication: new Date(dateOfPublication),
         coAuthors,
         sponsoredBy,
-
-        // File Proof
-        proofUrl: proofUrl // Save the renamed path to DB
+        proofUrl
       }
     });
 
@@ -142,6 +114,17 @@ export const addPublication = async (req: AuthRequest, res: Response) => {
 export const deletePublication = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
+
+    const publication = await prisma.publication.findUnique({ where: { id } });
+    if (!publication) return res.status(404).json({ message: "Publication not found" });
+
+    if (!isAuthorizedForFaculty(req, publication.facultyId)) {
+      const profile = await prisma.facultyProfile.findUnique({ where: { userId: req.user!.userId } });
+      if (!profile || publication.facultyId !== profile.id) {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+    }
+
     await prisma.publication.delete({ where: { id } });
     res.json({ message: "Publication deleted" });
   } catch (error) {
@@ -156,16 +139,18 @@ export const deletePublication = async (req: AuthRequest, res: Response) => {
 export const updatePublication = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const userId = req.user!.userId;
-    const profile = await prisma.facultyProfile.findUnique({ where: { userId } });
 
-    if (!profile) return res.status(400).json({ message: "Profile not found" });
-
-    // Verify ownership
     const publication = await prisma.publication.findUnique({ where: { id } });
-    if (!publication || publication.facultyId !== profile.id) {
-      return res.status(404).json({ message: "Publication not found or unauthorized" });
+    if (!publication) return res.status(404).json({ message: "Publication not found" });
+
+    if (!isAuthorizedForFaculty(req, publication.facultyId)) {
+      const profile = await prisma.facultyProfile.findUnique({ where: { userId: req.user!.userId } });
+      if (!profile || publication.facultyId !== profile.id) {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
     }
+
+    const targetProfile = await prisma.facultyProfile.findUnique({ where: { id: publication.facultyId } });
 
     const {
       academicYear, facultyName, title, publicationName, publicationType,
@@ -174,14 +159,12 @@ export const updatePublication = async (req: AuthRequest, res: Response) => {
       dateOfPublication, coAuthors, sponsoredBy
     } = req.body;
 
-    // Helper to safely parse numbers
     const parseNum = (val: any) => (val && !isNaN(val)) ? parseFloat(val) : 0.0;
     const parseIntNum = (val: any) => (val && !isNaN(val)) ? parseInt(val) : new Date().getFullYear();
 
-    // Handle File Renaming if a new file is uploaded
-    let proofUrl = publication.proofUrl; // Default to existing
-    if (req.file) {
-      proofUrl = renameFileWithInitials(req.file, profile, "Paper");
+    let proofUrl = publication.proofUrl;
+    if (req.file && targetProfile) {
+      proofUrl = renameFileWithInitials(req.file, targetProfile, "Paper");
     }
 
     const updatedPub = await prisma.publication.update({

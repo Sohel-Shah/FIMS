@@ -1,5 +1,32 @@
 node_modules
+dist
+
 # Keep environment variables out of version control
 .env
+.env.*
+.env*.local
+!*.env.example
 
 /src/generated/prisma
+
+# Logs and OS files
+logs
+*.log
+.DS_Store
+._*
+
+# Generated credentials / imports - never commit
+CONFIDENTIAL_*
+import_mech_faculty.js
+import_faculty_roles_2026.js
+import_rai_students_2026.js
+import_rai2_students_2026.js
+import_btech_mech_students_2026.js
+import_ty_mech_students_2026.js
+import_sy_mech_students_2026.js
+import_rai_courses_2026.js
+import_rd_projects.js
+import_patents.js
+import_publications.js
+import_mech_timetable_courses.js
+facultyNameMatcher.js

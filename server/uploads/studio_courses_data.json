@@ -1,0 +1,36 @@
+[
+  {
+    "id": "THERMO-2026-27",
+    "courseId": "THERMO-2026-27",
+    "code": "ME201",
+    "name": "Thermodynamics",
+    "course": "Thermodynamics",
+    "department": "Mechanical Engineering",
+    "semester": "III",
+    "academicYear": "2026-27",
+    "credits": 4,
+    "category": "BSC",
+    "ltp": "3-1-0-0",
+    "faculty": "Dr. A. V. Joshi",
+    "facultyEmail": "faculty@coeptech.ac.in",
+    "accessLevel": "owner",
+    "role": "owner"
+  },
+  {
+    "id": "DOM-2025-26",
+    "courseId": "DOM-2025-26",
+    "code": "ME302",
+    "name": "Dynamics of Machinery",
+    "course": "Dynamics of Machinery",
+    "department": "Mechanical Engineering",
+    "semester": "V",
+    "academicYear": "2025-26",
+    "credits": 3,
+    "category": "PCC",
+    "ltp": "3-0-2-0",
+    "faculty": "Prof. N. R. Kulkarni",
+    "facultyEmail": "faculty@coeptech.ac.in",
+    "accessLevel": "owner",
+    "role": "owner"
+  }
+]

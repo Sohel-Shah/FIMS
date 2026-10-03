@@ -5,7 +5,7 @@ import type { PayloadAction } from '@reduxjs/toolkit';
 interface User {
   id: string;
   email: string;
-  role: 'ADMIN' | 'FACULTY' | 'SUPERADMIN';
+  role: 'ADMIN' | 'FACULTY' | 'SUPERADMIN' | 'STUDENT' | 'LIBRARIAN' | 'INFRA_STAFF' | 'HOSTEL_MANAGER';
 }
 
 interface AuthState {

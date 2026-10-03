@@ -13,7 +13,10 @@ import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store/store';
 
+import { useProfile } from '../ProfileContext';
+
 const Awards = () => {
+  const { facultyId } = useProfile();
   const [awards, setAwards] = useState<any[]>([]);
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -30,14 +33,15 @@ const Awards = () => {
 
   const fetchData = async () => {
     try {
-      const res = await axios.get('/api/profile/me', {
+      const url = facultyId ? `/api/profile/${facultyId}` : '/api/profile/me';
+      const res = await axios.get(url, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.data.awards) setAwards(res.data.awards);
     } catch (err) { console.error(err); }
   };
 
-  useEffect(() => { fetchData(); }, []);
+  useEffect(() => { fetchData(); }, [facultyId]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -46,12 +50,13 @@ const Awards = () => {
   const handleSave = async () => {
     if (!formData.title) return alert("Title is required");
     try {
+      const payload = { ...formData, facultyId };
       if (editingId) {
-        await axios.put(`/api/profile/award/${editingId}`, formData, {
+        await axios.put(`/api/profile/award/${editingId}`, payload, {
           headers: { Authorization: `Bearer ${token}` }
         });
       } else {
-        await axios.post('/api/profile/award', formData, {
+        await axios.post('/api/profile/award', payload, {
           headers: { Authorization: `Bearer ${token}` }
         });
       }

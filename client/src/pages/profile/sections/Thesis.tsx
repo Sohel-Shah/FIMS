@@ -13,10 +13,13 @@ import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store/store';
 
+import { useProfile } from '../ProfileContext';
+
 const PROGRAMS = ["B.Tech", "M.Tech", "Ph.D", "Other"];
 const STATUS_OPTIONS = ["Completed", "Ongoing", "Submitted"];
 
 const Thesis = () => {
+  const { facultyId } = useProfile();
   const [theses, setTheses] = useState<any[]>([]);
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -33,14 +36,15 @@ const Thesis = () => {
 
   const fetchData = async () => {
     try {
-      const res = await axios.get('/api/profile/me', {
+      const url = facultyId ? `/api/profile/${facultyId}` : '/api/profile/me';
+      const res = await axios.get(url, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.data.theses) setTheses(res.data.theses);
     } catch (err) { console.error(err); }
   };
 
-  useEffect(() => { fetchData(); }, []);
+  useEffect(() => { fetchData(); }, [facultyId]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -49,12 +53,13 @@ const Thesis = () => {
   const handleSave = async () => {
     if (!formData.studentName) return alert("Student Name is required");
     try {
+      const payload = { ...formData, facultyId };
       if (editingId) {
-        await axios.put(`/api/profile/thesis/${editingId}`, formData, {
+        await axios.put(`/api/profile/thesis/${editingId}`, payload, {
           headers: { Authorization: `Bearer ${token}` }
         });
       } else {
-        await axios.post('/api/profile/thesis', formData, {
+        await axios.post('/api/profile/thesis', payload, {
           headers: { Authorization: `Bearer ${token}` }
         });
       }

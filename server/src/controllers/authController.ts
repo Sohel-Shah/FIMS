@@ -1,22 +1,8 @@
 // server/src/controllers/authController.ts
 import { Request, Response } from "express";
-import { PrismaClient } from "@prisma/client";
 import { hashPassword, comparePassword, generateToken } from "../utils/authUtils";
 
-console.log("DEBUG: CWD:", process.cwd());
-console.log("DEBUG: DATABASE_URL:", process.env.DATABASE_URL);
-if (process.env.DATABASE_URL) {
-  console.log("DEBUG: URL First char:", process.env.DATABASE_URL[0]);
-  console.log("DEBUG: URL Last char:", process.env.DATABASE_URL[process.env.DATABASE_URL.length - 1]);
-}
-const prisma = new PrismaClient({
-  log: ['query', 'info', 'warn', 'error'],
-  datasources: {
-    db: {
-      url: process.env.DATABASE_URL,
-    },
-  },
-});
+import prisma from "../lib/prisma";
 
 // REGISTER (Creates User AND Faculty Profile)
 export const register = async (req: Request, res: Response) => {
@@ -63,7 +49,7 @@ export const register = async (req: Request, res: Response) => {
     res.status(201).json({ message: "Registration successful. Please login.", userId: result.id });
   } catch (error) {
     console.error("Registration Error:", error);
-    res.status(500).json({ message: "Server error during registration", error });
+    res.status(500).json({ message: "Server error during registration" });
   }
 };
 
@@ -98,7 +84,6 @@ export const login = async (req: Request, res: Response) => {
     });
   } catch (error: any) {
     console.error("LOGIN ERROR:", error);
-    console.error("LOGIN ERROR MESSAGE:", error.message);
-    res.status(500).json({ message: "Server error during login", error: { name: error.name, message: error.message, code: error.code } });
+    res.status(500).json({ message: "Server error during login" });
   }
 };

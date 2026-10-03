@@ -5,13 +5,17 @@ import { upload } from "../middlewares/uploadMiddleware";
 // Controller Imports
 import {
   getMyProfile,
+  getProfileById,
   updateProfile,
   getAllProfiles
 } from "../controllers/profileController";
 
 import {
   generateProfileReport,
+  generateDetailedCvReport,
+  generateShortCvReport,
   generateDepartmentReport,
+  generateNbaCriteria5to8Report,
   getDepartmentSummary
 } from "../controllers/reportController";
 
@@ -56,6 +60,18 @@ import {
 } from "../controllers/extraController";
 
 import {
+  addMoocRecord,
+  deleteMoocRecord,
+  updateMoocRecord
+} from "../controllers/moocController";
+
+import {
+  addIndustryCollaboration,
+  deleteIndustryCollaboration,
+  updateIndustryCollaboration
+} from "../controllers/industryController";
+
+import {
   upload as singleUpload,
   uploadFile
 } from "../controllers/uploadController";
@@ -69,6 +85,20 @@ router.get("/me", protect, getMyProfile);
 
 router.put(
   "/me",
+  protect,
+  upload.fields([
+    { name: 'photoUrl', maxCount: 1 },
+    { name: 'aadharUrl', maxCount: 1 },
+    { name: 'panUrl', maxCount: 1 }
+  ]),
+  updateProfile
+);
+
+// Target profile endpoints for superadmin / admin (or self)
+router.get("/by-faculty/:id", protect, getProfileById);
+
+router.put(
+  "/by-faculty/:id",
   protect,
   upload.fields([
     { name: 'photoUrl', maxCount: 1 },
@@ -116,24 +146,53 @@ router.post("/award", protect, addAward);
 router.delete("/award/:id", protect, deleteAward);
 router.put("/award/:id", protect, updateAward);
 
+// MOOCs (Development & Certification) - NBA 6.1.3 / 6.1.4
+router.post("/mooc", protect, addMoocRecord);
+router.delete("/mooc/:id", protect, deleteMoocRecord);
+router.put("/mooc/:id", protect, updateMoocRecord);
+
+// Industry Collaboration - NBA 6.1.7
+router.post("/industry", protect, addIndustryCollaboration);
+router.delete("/industry/:id", protect, deleteIndustryCollaboration);
+router.put("/industry/:id", protect, updateIndustryCollaboration);
+
 // ==========================================
 // 3. Reports & Dashboard
 // ==========================================
 router.get("/report/pdf", protect, generateProfileReport);
-router.get("/report/department", protect, generateDepartmentReport);
+router.get("/report/cv/detailed", protect, generateDetailedCvReport);
+router.get("/report/cv/short", protect, generateShortCvReport);
+router.get("/report/department", protect, authorize("ADMIN", "SUPERADMIN"), generateDepartmentReport);
+router.get("/report/nba-5-8", protect, authorize("ADMIN", "SUPERADMIN"), generateNbaCriteria5to8Report);
 router.get("/dashboard-stats", protect, getDashboardStats);
 
 // ==========================================
 // 4. Utility Routes
 // ==========================================
 
-// Search All Faculty (Restricted to Admin & Superadmin)
-router.get("/search", protect, authorize("ADMIN", "SUPERADMIN"), getAllProfiles);
+// Search All Faculty - open to any authenticated user (not just admin), since
+// several self-service flows (e.g. student mentor search in
+// researchController.ts) need to look up faculty by name too.
+router.get("/search", protect, getAllProfiles);
 
 // Department Summary for Superadmin
-router.get("/summary", protect, authorize("SUPERADMIN"), getDepartmentSummary);
+router.get("/summary", protect, authorize("ADMIN", "SUPERADMIN"), getDepartmentSummary);
 
 // General Single File Upload (if used elsewhere)
 router.post("/upload", protect, singleUpload.single('file'), uploadFile);
+
+// Direct single profile route (must be last to avoid catching specific string routes)
+router.get("/:id", protect, getProfileById);
+
+router.put(
+  "/:id",
+  protect,
+  upload.fields([
+    { name: 'photoUrl', maxCount: 1 },
+    { name: 'aadharUrl', maxCount: 1 },
+    { name: 'panUrl', maxCount: 1 }
+  ]),
+  updateProfile
+);
 
 export default router;

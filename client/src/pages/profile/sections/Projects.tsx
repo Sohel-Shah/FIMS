@@ -15,8 +15,10 @@ import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store/store';
 
-const PROJECT_TYPES = ["Research", "Consultancy", "Product Development", "Other"];
-const STATUS_OPTIONS = ["Ongoing", "Completed", "Submitted", "Terminated"];
+// NBA Criterion 6.2.4 / 6.2.6
+const CATEGORIES = ["Sponsored Research", "Seed Money", "Grant-in-Aid", "Other Research"];
+const ROLE_OPTIONS = ["PI", "CO_PI", "Other"];
+const STATUS_OPTIONS = ["Ongoing", "Completed", "Cancelled"];
 
 // Helper: Generate Academic Years
 const getAcademicYears = () => {
@@ -26,26 +28,30 @@ const getAcademicYears = () => {
   return years;
 };
 
+import { useProfile } from '../ProfileContext';
+
 const Projects = () => {
+  const { facultyId, getApiUrl } = useProfile();
   const [projects, setProjects] = useState<any[]>([]);
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const token = useSelector((state: RootState) => state.auth.token);
 
-  // Initial State
+  // Initial State - matches the actual Project schema/backend fields
   const initialForm = {
     academicYear: getAcademicYears()[0],
-    title: '',
-    pi: '',
-    coPi: '',
+    projectTitle: '',
+    category: 'Sponsored Research',
+    role: 'PI',
+    status: 'Ongoing',
+    facultyIncharge: '',
+    coPiFaculty: '',
     fundingAgency: '',
     amount: '',
-    duration: '',
-    startDate: '',
-    endDate: '',
-    status: 'Ongoing',
-    projectType: 'Research',
-    link: ''
+    amountUtilized: '',
+    outcomes: '',
+    durationFrom: '',
+    durationTo: ''
   };
 
   const [formData, setFormData] = useState(initialForm);
@@ -54,14 +60,16 @@ const Projects = () => {
 
   const fetchData = async () => {
     try {
-      const res = await axios.get('/api/projects', {
+      const url = getApiUrl('/api/projects');
+      const res = await axios.get(url, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      setProjects(res.data);
+      // Exclude consultancy since it has its own dedicated tab
+      setProjects(res.data.filter((p: any) => p.category !== 'Consultancy'));
     } catch (err) { console.error(err); }
   };
 
-  useEffect(() => { fetchData(); }, []);
+  useEffect(() => { fetchData(); }, [facultyId]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -80,8 +88,8 @@ const Projects = () => {
   };
 
   const handleSave = async () => {
-    if (!formData.title || !formData.status) {
-      alert("Title and Status are required.");
+    if (!formData.projectTitle || !formData.facultyIncharge || !formData.durationFrom || !formData.durationTo) {
+      alert("Project Title, Faculty Incharge, and Duration (From/To) are required.");
       return;
     }
 
@@ -90,6 +98,10 @@ const Projects = () => {
       Object.entries(formData).forEach(([key, value]) => {
         data.append(key, value);
       });
+
+      if (facultyId) {
+        data.append('facultyId', facultyId);
+      }
 
       if (docFile) {
         data.append('hyperlinkDoc', docFile);
@@ -139,19 +151,20 @@ const Projects = () => {
     setEditingId(row.id);
     setFormData({
       academicYear: row.academicYear || getAcademicYears()[0],
-      title: row.title || '',
-      pi: row.pi || '',
-      coPi: row.coPi || '',
-      fundingAgency: row.fundingAgency || '',
-      amount: row.amount ? row.amount.toString() : '',
-      duration: row.duration || '',
-      startDate: row.startDate ? row.startDate.split('T')[0] : '',
-      endDate: row.endDate ? row.endDate.split('T')[0] : '',
+      projectTitle: row.projectTitle || '',
+      category: row.category || 'Sponsored Research',
+      role: row.role || 'PI',
       status: row.status || 'Ongoing',
-      projectType: row.projectType || 'Research',
-      link: row.link || ''
+      facultyIncharge: row.facultyIncharge || '',
+      coPiFaculty: row.coPiFaculty || '',
+      fundingAgency: row.fundingAgency || '',
+      amount: row.amount != null ? row.amount.toString() : '',
+      amountUtilized: row.amountUtilized != null ? row.amountUtilized.toString() : '',
+      outcomes: row.outcomes || '',
+      durationFrom: row.durationFrom ? row.durationFrom.split('T')[0] : '',
+      durationTo: row.durationTo ? row.durationTo.split('T')[0] : ''
     });
-    // Note: We don't pre-fill files. 
+    // Note: We don't pre-fill files.
     // If user uploads new files, they replace/add to old ones based on backend logic.
     setDocFile(null);
     setPhotoFiles(null);
@@ -173,7 +186,7 @@ const Projects = () => {
   return (
     <Box>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 3 }}>
-        <Typography variant="h6" color="primary">Research / Consultancy Projects</Typography>
+        <Typography variant="h6" color="primary" fontWeight="bold">Sponsored &amp; Research Projects</Typography>
         <Button variant="contained" startIcon={<AddIcon />} onClick={() => { resetForm(); setOpen(true); }}>
           Add Project
         </Button>
@@ -185,8 +198,9 @@ const Projects = () => {
           <TableHead sx={{ bgcolor: 'grey.100' }}>
             <TableRow>
               <TableCell><strong>Title</strong></TableCell>
+              <TableCell><strong>Category</strong></TableCell>
               <TableCell><strong>Agency & Amount</strong></TableCell>
-              <TableCell><strong>Role (PI/Co-PI)</strong></TableCell>
+              <TableCell><strong>Role</strong></TableCell>
               <TableCell><strong>Status</strong></TableCell>
               <TableCell><strong>Duration</strong></TableCell>
               <TableCell><strong>Docs</strong></TableCell>
@@ -196,35 +210,35 @@ const Projects = () => {
           <TableBody>
             {projects.map((row) => (
               <TableRow key={row.id} hover>
-                <TableCell sx={{ maxWidth: 250 }}>
+                <TableCell sx={{ maxWidth: 220 }}>
                   <Typography variant="body2" fontWeight="bold">
-                    {row.title}
+                    {row.projectTitle}
                   </Typography>
-                  <Typography variant="caption" color="textSecondary">
-                    Type: {row.projectType}
-                  </Typography>
+                </TableCell>
+                <TableCell>
+                  <Chip label={row.category} size="small" variant="outlined" color="secondary" />
                 </TableCell>
                 <TableCell>
                   <Typography variant="body2">{row.fundingAgency}</Typography>
                   <Typography variant="caption" fontWeight="bold">
-                    ₹ {row.amount}
+                    Lacs {row.amount}
                   </Typography>
                 </TableCell>
                 <TableCell>
-                  <Typography variant="caption" display="block">PI: {row.pi}</Typography>
-                  {row.coPi && <Typography variant="caption" color="textSecondary">Co-PI: {row.coPi}</Typography>}
+                  <Typography variant="caption" display="block">{row.facultyIncharge} ({row.role})</Typography>
+                  {row.coPiFaculty && <Typography variant="caption" color="textSecondary">Co-PI: {row.coPiFaculty}</Typography>}
                 </TableCell>
                 <TableCell>
                   <Chip label={row.status} size="small" color={row.status === 'Ongoing' ? 'success' : 'default'} variant="outlined" />
                 </TableCell>
                 <TableCell>
-                  {row.startDate && row.startDate.split('T')[0]} to {row.endDate ? row.endDate.split('T')[0] : 'Present'}
+                  {row.durationFrom && row.durationFrom.split('T')[0]} to {row.durationTo ? row.durationTo.split('T')[0] : 'Present'}
                 </TableCell>
                 <TableCell>
                   <Box sx={{ display: 'flex', gap: 1 }}>
-                    {row.docUrl && (
+                    {row.hyperlinkDoc && (
                       <Tooltip title="View Document">
-                        <IconButton href={`http://localhost:5000${row.docUrl}`} target="_blank" size="small" color="primary">
+                        <IconButton href={`http://localhost:5001/${row.hyperlinkDoc}`} target="_blank" size="small" color="primary">
                           <AttachFileIcon fontSize="small" />
                         </IconButton>
                       </Tooltip>
@@ -252,7 +266,7 @@ const Projects = () => {
                 </TableCell>
               </TableRow>
             ))}
-            {projects.length === 0 && <TableRow><TableCell colSpan={7} align="center" sx={{ py: 3 }}>No projects found.</TableCell></TableRow>}
+            {projects.length === 0 && <TableRow><TableCell colSpan={8} align="center" sx={{ py: 3 }}>No projects found.</TableCell></TableRow>}
           </TableBody>
         </Table>
       </TableContainer>
@@ -272,51 +286,64 @@ const Projects = () => {
               </TextField>
             </Grid>
             <Grid size={{ xs: 12, sm: 5 }}>
-              <TextField label="Project Title" fullWidth required name="title" value={formData.title} onChange={handleChange} />
+              <TextField label="Project Title" fullWidth required name="projectTitle" value={formData.projectTitle} onChange={handleChange} />
             </Grid>
             <Grid size={{ xs: 12, sm: 4 }}>
-              <TextField select label="Project Type" fullWidth name="projectType" value={formData.projectType} onChange={handleChange}>
-                {PROJECT_TYPES.map(t => <MenuItem key={t} value={t}>{t}</MenuItem>)}
+              <TextField select label="Category (NBA 6.2.4-6.2.6)" fullWidth name="category" value={formData.category} onChange={handleChange}>
+                {CATEGORIES.map(t => <MenuItem key={t} value={t}>{t}</MenuItem>)}
               </TextField>
             </Grid>
 
             <Grid size={{ xs: 12 }}><Divider /></Grid>
 
             {/* 2. People & Agency */}
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField label="Principal Investigator (PI)" fullWidth name="pi" value={formData.pi} onChange={handleChange} />
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <TextField label="Faculty Incharge (PI)" fullWidth required name="facultyIncharge" value={formData.facultyIncharge} onChange={handleChange} />
             </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField label="Co-PI (Optional)" fullWidth name="coPi" value={formData.coPi} onChange={handleChange} />
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <TextField select label="Role" fullWidth name="role" value={formData.role} onChange={handleChange}>
+                {ROLE_OPTIONS.map(r => <MenuItem key={r} value={r}>{r}</MenuItem>)}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <TextField label="Co-PI (Optional)" fullWidth name="coPiFaculty" value={formData.coPiFaculty} onChange={handleChange} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
               <TextField label="Funding Agency" fullWidth name="fundingAgency" value={formData.fundingAgency} onChange={handleChange} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField label="Amount (₹)" type="number" fullWidth name="amount" value={formData.amount} onChange={handleChange} />
+              <TextField label="Amount Sanctioned (Lacs)" type="number" fullWidth name="amount" value={formData.amount} onChange={handleChange} />
             </Grid>
+
+            {formData.category === 'Seed Money' && (
+              <>
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField label="Amount Utilized (Lacs)" type="number" fullWidth name="amountUtilized" value={formData.amountUtilized} onChange={handleChange} />
+                </Grid>
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField label="Outcomes" fullWidth name="outcomes" value={formData.outcomes} onChange={handleChange} />
+                </Grid>
+              </>
+            )}
 
             <Grid size={{ xs: 12 }}><Divider /></Grid>
 
             {/* 3. Status & Dates */}
-            <Grid size={{ xs: 12, sm: 3 }}>
+            <Grid size={{ xs: 12, sm: 4 }}>
               <TextField select label="Status" fullWidth name="status" value={formData.status} onChange={handleChange}>
                 {STATUS_OPTIONS.map(s => <MenuItem key={s} value={s}>{s}</MenuItem>)}
               </TextField>
             </Grid>
-            <Grid size={{ xs: 12, sm: 3 }}>
-              <TextField label="Start Date" type="date" fullWidth name="startDate" value={formData.startDate} onChange={handleChange} InputLabelProps={{ shrink: true }} />
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <TextField label="Duration From" type="date" fullWidth required name="durationFrom" value={formData.durationFrom} onChange={handleChange} InputLabelProps={{ shrink: true }} />
             </Grid>
-            <Grid size={{ xs: 12, sm: 3 }}>
-              <TextField label="End Date" type="date" fullWidth name="endDate" value={formData.endDate} onChange={handleChange} InputLabelProps={{ shrink: true }} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 3 }}>
-              <TextField label="Duration (e.g. 2 Years)" fullWidth name="duration" value={formData.duration} onChange={handleChange} />
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <TextField label="Duration To" type="date" fullWidth required name="durationTo" value={formData.durationTo} onChange={handleChange} InputLabelProps={{ shrink: true }} />
             </Grid>
 
             <Grid size={{ xs: 12 }}><Divider /></Grid>
 
-            {/* 4. Files & Links */}
+            {/* 4. Files */}
             <Grid size={{ xs: 12 }}><Typography variant="subtitle2" color="primary">Files & Attachments</Typography></Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
               <Button component="label" variant="outlined" startIcon={<AttachFileIcon />} fullWidth>
@@ -332,10 +359,6 @@ const Projects = () => {
                 <input type="file" hidden multiple accept="image/*" onChange={handlePhotosChange} />
               </Button>
               {photoFiles && <Typography variant="caption" display="block" sx={{ mt: 1 }}>{photoFiles.length} files selected</Typography>}
-            </Grid>
-
-            <Grid size={{ xs: 12 }}>
-              <TextField label="Project Link / URL" fullWidth name="link" value={formData.link} onChange={handleChange} placeholder="https://..." />
             </Grid>
 
           </Grid>

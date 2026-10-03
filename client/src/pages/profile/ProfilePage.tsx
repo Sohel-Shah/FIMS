@@ -1,10 +1,18 @@
-// client/src/pages/profile/ProfilePage.tsx
-import { useState } from 'react';
-import { Box, Tabs, Tab, Typography, Paper, Button } from '@mui/material';
-import DownloadIcon from '@mui/icons-material/Download';
+import React, { useState } from 'react';
+import {
+  Box, Tabs, Tab, Typography, Paper, Button, Chip, Avatar, CircularProgress, Tooltip
+} from '@mui/material';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import LockResetIcon from '@mui/icons-material/LockReset';
+import EmailIcon from '@mui/icons-material/Email';
+import DescriptionIcon from '@mui/icons-material/Description';
+import BoltIcon from '@mui/icons-material/Bolt';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
+import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import type { RootState } from '../../store/store';
+import { ProfileProvider, useProfile } from './ProfileContext';
+import ChangePasswordDialog from '../../components/ChangePasswordDialog';
 
 // Section Imports
 import PersonalInfoForm from './sections/PersonalInfoForm';
@@ -12,11 +20,15 @@ import Qualifications from './sections/Qualifications';
 import Publications from './sections/Publications';
 import Patents from './sections/Patents';
 import Projects from './sections/Projects';
+import Consultancy from './sections/Consultancy';
 import Training from './sections/Training';
 import Thesis from './sections/Thesis';
 import Experience from './sections/Experience';
 import Memberships from './sections/Memberships';
 import Awards from './sections/Awards';
+import Moocs from './sections/Moocs';
+import IndustryCollaboration from './sections/IndustryCollaboration';
+
 interface TabPanelProps {
   children?: React.ReactNode;
   index: number;
@@ -27,118 +39,324 @@ function TabPanel(props: TabPanelProps) {
   const { children, value, index, ...other } = props;
   return (
     <div hidden={value !== index} {...other}>
-      {value === index && <Box sx={{ p: 3 }}>{children}</Box>}
+      {value === index && <Box sx={{ p: { xs: 2, sm: 3 } }}>{children}</Box>}
     </div>
   );
 }
 
-const ProfilePage = () => {
+const ProfilePageContent = () => {
   const [value, setValue] = useState(0);
-  
-  // Get Token from Redux for secure API call
+  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
+  const navigate = useNavigate();
+
   const token = useSelector((state: RootState) => state.auth.token);
+  const { facultyId, isSuperAdminView, profile, refreshProfile } = useProfile();
 
   const handleChange = (_event: React.SyntheticEvent, newValue: number) => {
     setValue(newValue);
   };
 
-  // Logic to download the PDF
-  const handleDownload = async () => {
+  const getImageUrl = (path?: string) => {
+    if (!path) return undefined;
+    const cleanPath = path.replace(/\\/g, '/');
+    if (cleanPath.startsWith('http')) return cleanPath;
+    const hostname = window.location.hostname;
+    const baseUrl = `http://${hostname}:5001`;
+    const relativePath = cleanPath.startsWith('/') ? cleanPath : `/${cleanPath}`;
+    return `${baseUrl}${relativePath}`;
+  };
+
+  const [downloadingType, setDownloadingType] = useState<'detailed' | 'short' | null>(null);
+
+  // Logic to download Detailed or Short CV PDF
+  const handleDownloadCv = async (type: 'detailed' | 'short') => {
     try {
-      const response = await axios.get('/api/profile/report/pdf', {
+      setDownloadingType(type);
+      const baseUrl = `/api/profile/report/cv/${type}`;
+      const url = facultyId ? `${baseUrl}?facultyId=${facultyId}` : baseUrl;
+      const response = await axios.get(url, {
         headers: { Authorization: `Bearer ${token}` },
-        responseType: 'blob', // IMPORTANT: Tells axios to handle binary data (PDF)
+        responseType: 'blob',
       });
-      
-      // Create a temporary link to trigger download
-      const url = window.URL.createObjectURL(new Blob([response.data]));
+
+      const facultyName = profile ? `${profile.firstName}_${profile.lastName}` : 'Faculty';
+      const filename = type === 'detailed' ? `${facultyName}_Detailed_CV.pdf` : `${facultyName}_Short_CV.pdf`;
+      const urlBlob = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
       const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', 'Faculty_Profile.pdf'); // The filename
+      link.href = urlBlob;
+      link.setAttribute('download', filename);
       document.body.appendChild(link);
       link.click();
-      
-      // Cleanup
+
       link.remove();
-      window.URL.revokeObjectURL(url);
+      window.URL.revokeObjectURL(urlBlob);
     } catch (error) {
-      console.error("Download failed", error);
-      alert("Failed to download report. Please try again.");
+      console.error("CV download failed", error);
+      alert("Failed to download CV. Please try again.");
+    } finally {
+      setDownloadingType(null);
     }
   };
 
+  const targetUserInfo = profile ? {
+    id: profile.id,
+    facultyId: profile.id,
+    userId: profile.userId || profile.user?.id,
+    name: `${profile.firstName || ''} ${profile.lastName || ''}`.trim(),
+    email: profile.user?.email || profile.universityEmail || profile.gmailAccount,
+    department: profile.department,
+    empId: profile.empId,
+    photoUrl: getImageUrl(profile.photoUrl)
+  } : null;
+
   return (
-    <Box sx={{ width: '100%' }}>
-      {/* Header with Download Button */}
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="h4" sx={{ fontWeight: 'bold', color: '#1a237e' }}>
-          My Faculty Profile
-        </Typography>
-        <Button 
-          variant="contained" 
-          color="success" 
-          startIcon={<DownloadIcon />}
-          onClick={handleDownload}
+    <Box sx={{ width: '100%', pb: 6 }}>
+      {/* Top Banner / Breadcrumb in Admin Mode */}
+      {isSuperAdminView && (
+        <Box sx={{ mb: 2 }}>
+          <Button
+            startIcon={<ArrowBackIcon />}
+            onClick={() => navigate('/admin/faculty-directory')}
+            sx={{ mb: 1, textTransform: 'none', fontWeight: 600 }}
+            color="primary"
+          >
+            Back to Faculty Directory
+          </Button>
+        </Box>
+      )}
+
+      {/* Header with Details & Action Buttons */}
+      <Paper
+        elevation={0}
+        sx={{
+          p: { xs: 2.5, sm: 3 },
+          mb: 3,
+          borderRadius: 3,
+          border: '1px solid #e0e0e0',
+          background: isSuperAdminView
+            ? 'linear-gradient(135deg, #f8faff 0%, #edf2ff 100%)'
+            : 'linear-gradient(135deg, #fafbff 0%, #f0f4ff 100%)'
+        }}
+      >
+        <Box
+          sx={{
+            display: 'flex',
+            flexDirection: { xs: 'column', md: 'row' },
+            justifyContent: 'space-between',
+            alignItems: { xs: 'flex-start', md: 'center' },
+            gap: 2
+          }}
         >
-          Download PDF Report
-        </Button>
-      </Box>
-      
-      <Paper square elevation={2}>
-        <Tabs value={value} onChange={handleChange} variant="scrollable" scrollButtons="auto">
+          {/* Left: Info */}
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5 }}>
+            {profile && (
+              <Avatar
+                src={getImageUrl(profile.photoUrl)}
+                sx={{
+                  width: { xs: 64, sm: 76 },
+                  height: { xs: 64, sm: 76 },
+                  bgcolor: 'primary.main',
+                  boxShadow: 2,
+                  border: '3px solid white',
+                  fontSize: '1.75rem',
+                  fontWeight: 'bold'
+                }}
+              >
+                {profile.firstName?.[0] || 'F'}
+              </Avatar>
+            )}
+
+            <Box>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+                <Typography variant="h5" sx={{ fontWeight: 'bold', color: '#1a237e' }}>
+                  {isSuperAdminView
+                    ? (profile ? `${profile.firstName} ${profile.middleName ? profile.middleName + ' ' : ''}${profile.lastName}` : 'Faculty Profile')
+                    : 'My Faculty Profile'}
+                </Typography>
+
+                {isSuperAdminView && (
+                  <Chip
+                    label="Superadmin Editor"
+                    size="small"
+                    color="secondary"
+                    sx={{ fontWeight: 'bold' }}
+                  />
+                )}
+                {profile?.isHOD && (
+                  <Chip label="HOD" size="small" color="success" sx={{ fontWeight: 'bold' }} />
+                )}
+              </Box>
+
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                {profile ? `${profile.designation || 'Faculty'} • ${profile.department || 'Department'}` : 'Manage academic and personal profile records'}
+                {profile?.empId ? ` • Emp ID: ${profile.empId}` : ''}
+              </Typography>
+
+              {profile?.user?.email && (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5, color: 'text.secondary', fontSize: '0.825rem' }}>
+                  <EmailIcon sx={{ fontSize: 16 }} />
+                  <Typography variant="caption">{profile.user.email}</Typography>
+                </Box>
+              )}
+            </Box>
+          </Box>
+
+          {/* Right: Actions */}
+          <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', width: { xs: '100%', md: 'auto' } }}>
+            <Button
+              variant="outlined"
+              color="primary"
+              startIcon={<LockResetIcon />}
+              onClick={() => setPasswordDialogOpen(true)}
+              sx={{ textTransform: 'none', fontWeight: 600, flexGrow: { xs: 1, md: 0 } }}
+            >
+              {isSuperAdminView ? "Change Account Password" : "Change Password"}
+            </Button>
+
+            <Tooltip title="Download complete multi-page academic curriculum vitae with all publications, grants, patents & achievements">
+              <span>
+                <Button
+                  variant="contained"
+                  color="primary"
+                  startIcon={downloadingType === 'detailed' ? <CircularProgress size={18} color="inherit" /> : <DescriptionIcon />}
+                  onClick={() => handleDownloadCv('detailed')}
+                  disabled={downloadingType !== null}
+                  sx={{ textTransform: 'none', fontWeight: 600, flexGrow: { xs: 1, md: 0 } }}
+                >
+                  {downloadingType === 'detailed' ? 'Generating CV...' : 'Download Detailed CV'}
+                </Button>
+              </span>
+            </Tooltip>
+
+            <Tooltip title="Download crisp 2-page executive summary resume / bio-sketch">
+              <span>
+                <Button
+                  variant="contained"
+                  color="success"
+                  startIcon={downloadingType === 'short' ? <CircularProgress size={18} color="inherit" /> : <BoltIcon />}
+                  onClick={() => handleDownloadCv('short')}
+                  disabled={downloadingType !== null}
+                  sx={{ textTransform: 'none', fontWeight: 600, flexGrow: { xs: 1, md: 0 } }}
+                >
+                  {downloadingType === 'short' ? 'Generating CV...' : 'Download Short CV'}
+                </Button>
+              </span>
+            </Tooltip>
+          </Box>
+        </Box>
+      </Paper>
+
+      {/* TABS HEADER */}
+      <Paper square elevation={2} sx={{ borderRadius: 2, overflow: 'hidden' }}>
+        <Tabs
+          value={value}
+          onChange={handleChange}
+          variant="scrollable"
+          scrollButtons="auto"
+          textColor="primary"
+          indicatorColor="primary"
+          sx={{
+            bgcolor: 'white',
+            borderBottom: '1px solid #e0e0e0',
+            '& .MuiTab-root': {
+              textTransform: 'none',
+              fontWeight: 600,
+              fontSize: '0.9rem',
+              minHeight: 52
+            }
+          }}
+        >
           <Tab label="1. Personal Info" />
           <Tab label="2. Qualifications" />
           <Tab label="3. Publications" />
-          <Tab label="4.Patents & IPR" />
-          <Tab label="5. Projects" />
-          <Tab label="6. Training" />
-          <Tab label="7. Student Guidance" />
-          <Tab label="8. Experience" />
-          <Tab label="9. Memberships" />
-          <Tab label="10. Awards" />
+          <Tab label="4. Patents & IPR" />
+          <Tab label="5. Research Projects" />
+          <Tab label="6. Consultancy" />
+          <Tab label="7. Training & FDP" />
+          <Tab label="8. Student Guidance" />
+          <Tab label="9. Experience" />
+          <Tab label="10. Memberships" />
+          <Tab label="11. Awards" />
+          <Tab label="12. MOOCs" />
+          <Tab label="13. Industry Collaboration" />
         </Tabs>
+
+        {/* TAB PANELS */}
+        <TabPanel value={value} index={0}>
+          <PersonalInfoForm />
+        </TabPanel>
+
+        <TabPanel value={value} index={1}>
+          <Qualifications />
+        </TabPanel>
+
+        <TabPanel value={value} index={2}>
+          <Publications />
+        </TabPanel>
+
+        <TabPanel value={value} index={3}>
+          <Patents />
+        </TabPanel>
+
+        <TabPanel value={value} index={4}>
+          <Projects />
+        </TabPanel>
+
+        <TabPanel value={value} index={5}>
+          <Consultancy />
+        </TabPanel>
+
+        <TabPanel value={value} index={6}>
+          <Training />
+        </TabPanel>
+
+        <TabPanel value={value} index={7}>
+          <Thesis />
+        </TabPanel>
+
+        <TabPanel value={value} index={8}>
+          <Experience />
+        </TabPanel>
+
+        <TabPanel value={value} index={9}>
+          <Memberships />
+        </TabPanel>
+
+        <TabPanel value={value} index={10}>
+          <Awards />
+        </TabPanel>
+
+        <TabPanel value={value} index={11}>
+          <Moocs />
+        </TabPanel>
+
+        <TabPanel value={value} index={12}>
+          <IndustryCollaboration />
+        </TabPanel>
       </Paper>
 
-      <TabPanel value={value} index={0}>
-        <PersonalInfoForm /> 
-      </TabPanel>
-
-      <TabPanel value={value} index={1}>
-        <Qualifications />
-      </TabPanel>
-
-      <TabPanel value={value} index={2}>
-        <Publications />
-      </TabPanel>
-
-      <TabPanel value={value} index={3}>
-        <Patents />
-      </TabPanel>
-
-      <TabPanel value={value} index={4}>
-        <Projects />
-      </TabPanel>
-
-      <TabPanel value={value} index={5}>
-        <Training />
-      </TabPanel>
-
-      <TabPanel value={value} index={6}>
-        <Thesis />
-      </TabPanel>
-
-      <TabPanel value={value} index={7}>
-        <Experience />
-      </TabPanel>
-
-      <TabPanel value={value} index={8}> 
-        <Memberships /> 
-      </TabPanel>
-
-      <TabPanel value={value} index={9}> 
-        <Awards /> 
-      </TabPanel>
+      {/* Password Reset Modal */}
+      <ChangePasswordDialog
+        open={passwordDialogOpen}
+        onClose={() => setPasswordDialogOpen(false)}
+        targetUser={targetUserInfo}
+        onSuccess={() => {
+          if (refreshProfile) refreshProfile();
+        }}
+      />
     </Box>
+  );
+};
+
+const ProfilePage = () => {
+  const { facultyId } = useParams<{ facultyId?: string }>();
+  const [searchParams] = useSearchParams();
+  const effectiveFacultyId = facultyId || searchParams.get('facultyId') || undefined;
+
+  return (
+    <ProfileProvider facultyId={effectiveFacultyId}>
+      <ProfilePageContent />
+    </ProfileProvider>
   );
 };
 

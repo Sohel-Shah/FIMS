@@ -1,8 +1,7 @@
 // src/middlewares/authMiddleware.ts
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
-
-const JWT_SECRET = process.env.JWT_SECRET || "super_secure_secret_key_change_me";
+import { JWT_SECRET } from "../utils/authUtils";
 
 // Define what the User inside the Request looks like
 export interface AuthRequest extends Request {
@@ -24,7 +23,7 @@ export const protect = (req: AuthRequest, res: Response, next: NextFunction) => 
 
   try {
     // 2. Verify Token
-    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string; role: string };
+    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string; role: string; department?: string };
 
     // 3. Attach user info to the request object
     req.user = decoded;

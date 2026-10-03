@@ -22,7 +22,7 @@ app.listen(Number(PORT), HOST, () => {
   console.log(`-----------------------------------------------`);
   console.log(`🚀 Server is LIVE!`);
   console.log(`🏠 Local:   http://localhost:${PORT}`);
-  console.log(`🌐 Network: http://10.1.113.48:${PORT}`); // Use this link on other computers
+  console.log(`🌐 Network: http://localhost:${PORT}`); // Use this link on this machine
   console.log(`-----------------------------------------------`);
 
   // Keep the process alive explicitly

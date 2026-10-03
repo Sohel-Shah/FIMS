@@ -38,12 +38,14 @@ const SuperAdminDashboard = () => {
     const [loading, setLoading] = useState(false);
     const [stats, setStats] = useState<any>(null);
 
+    const headers = { Authorization: `Bearer ${token}` };
+
     const fetchStats = async (dept: string) => {
         setLoading(true);
         try {
             const baseUrl = getApiUrl();
             const response = await axios.get(`${baseUrl}/api/profile/summary`, {
-                headers: { Authorization: `Bearer ${token}` },
+                headers,
                 params: { department: dept }
             });
             setStats(response.data);
@@ -56,7 +58,7 @@ const SuperAdminDashboard = () => {
 
     useEffect(() => {
         fetchStats(selectedDept);
-    }, [selectedDept]);
+    }, [selectedDept]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const StatCard = ({ title, value, color }: { title: string, value: number, color: string }) => (
         <Card sx={{ height: '100%', bgcolor: color, color: 'white' }}>
@@ -143,7 +145,10 @@ const SuperAdminDashboard = () => {
                                                 <TableCell sx={{ fontWeight: 'bold' }}>{profile.name}</TableCell>
                                                 <TableCell>{profile.designation}</TableCell>
                                                 <TableCell>
-                                                    <Chip label={profile.department} size="small" variant="outlined" />
+                                                    <Box sx={{ display: 'flex', gap: 1 }}>
+                                                        <Chip label={profile.department} size="small" variant="outlined" />
+                                                        {profile.isHOD && <Chip label="HOD" size="small" color="success" />}
+                                                    </Box>
                                                 </TableCell>
                                             </TableRow>
                                         ))

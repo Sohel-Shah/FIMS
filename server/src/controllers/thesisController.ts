@@ -1,17 +1,14 @@
 // server/src/controllers/thesisController.ts
 import { Response } from "express";
-import { PrismaClient } from "@prisma/client";
 import { AuthRequest } from "../middlewares/authMiddleware";
-
-const prisma = new PrismaClient();
+import { resolveFacultyProfile, isAuthorizedForFaculty } from "../utils/facultyHelper";
+import prisma from "../lib/prisma";
 
 // 1. Add Thesis Supervision
 export const addThesis = async (req: AuthRequest, res: Response) => {
   try {
     const { studentName, program, status, year } = req.body;
-    const userId = req.user!.userId;
-
-    const profile = await prisma.facultyProfile.findUnique({ where: { userId } });
+    const profile = await resolveFacultyProfile(req);
 
     if (!profile) return res.status(400).json({ message: "Profile not found" });
 
@@ -36,6 +33,17 @@ export const addThesis = async (req: AuthRequest, res: Response) => {
 export const deleteThesis = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
+
+    const thesis = await prisma.thesisSupervision.findUnique({ where: { id } });
+    if (!thesis) return res.status(404).json({ message: "Record not found" });
+
+    if (!isAuthorizedForFaculty(req, thesis.facultyId)) {
+      const profile = await prisma.facultyProfile.findUnique({ where: { userId: req.user!.userId } });
+      if (!profile || thesis.facultyId !== profile.id) {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+    }
+
     await prisma.thesisSupervision.delete({ where: { id } });
     res.json({ message: "Record deleted" });
   } catch (error) {
@@ -48,15 +56,15 @@ export const updateThesis = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { studentName, program, status, year } = req.body;
-    const userId = req.user!.userId;
 
-    const profile = await prisma.facultyProfile.findUnique({ where: { userId } });
-    if (!profile) return res.status(400).json({ message: "Profile not found" });
-
-    // Verify ownership
     const thesis = await prisma.thesisSupervision.findUnique({ where: { id } });
-    if (!thesis || thesis.facultyId !== profile.id) {
-      return res.status(404).json({ message: "Record not found or unauthorized" });
+    if (!thesis) return res.status(404).json({ message: "Record not found" });
+
+    if (!isAuthorizedForFaculty(req, thesis.facultyId)) {
+      const profile = await prisma.facultyProfile.findUnique({ where: { userId: req.user!.userId } });
+      if (!profile || thesis.facultyId !== profile.id) {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
     }
 
     const updatedThesis = await prisma.thesisSupervision.update({

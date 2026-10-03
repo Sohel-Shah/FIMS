@@ -14,6 +14,8 @@ import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store/store';
 
+import { useProfile } from '../ProfileContext';
+
 // Helper: Calculate Age
 const calculateAge = (dobString: string) => {
   if (!dobString) return '';
@@ -31,11 +33,23 @@ const DEPARTMENTS = [
   "Mathematics", "Physics", "Chemistry"
 ];
 
-const DESIGNATIONS = ["Professor", "Associate Professor", "Assistant Professor", "Lecturer"];
+const DESIGNATIONS = [
+  "Professor",
+  "Associate Professor",
+  "Assistant Professor",
+  "Professor of Practice",
+  "Tenure Assistant Professor",
+  "Assistant Professor (Contractual)",
+  "Adjunct Faculty",
+  "Lab Assistant",
+  "Storekeeper",
+  "Clerk"
+];
 const ASSOCIATION_TYPES = ["Regular", "Contract", "Ad-hoc"];
 const CONTRACT_TYPES = ["Full Time", "Part Time", "Hourly Based", "-"];
 
 const PersonalInfoForm = () => {
+  const { facultyId, refreshProfile } = useProfile();
   const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -66,7 +80,8 @@ const PersonalInfoForm = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const res = await axios.get('/api/profile/me', { headers: { Authorization: `Bearer ${token}` } });
+        const url = facultyId ? `/api/profile/${facultyId}` : '/api/profile/me';
+        const res = await axios.get(url, { headers: { Authorization: `Bearer ${token}` } });
         const d = res.data;
 
         // Prepare Form Data Object
@@ -154,6 +169,10 @@ const PersonalInfoForm = () => {
     // Handle Phone Mapping (Legacy Support)
     formData.append('phone', data.contactNo || '');
 
+    if (facultyId) {
+      formData.append('facultyId', facultyId);
+    }
+
     // Append Files (Only if a new one was selected)
     // Note: Field names 'photoUrl', 'aadharUrl', 'panUrl' must match backend route config
     if (selectedFiles.photo) formData.append('photoUrl', selectedFiles.photo);
@@ -161,8 +180,8 @@ const PersonalInfoForm = () => {
     if (selectedFiles.pan) formData.append('panUrl', selectedFiles.pan);
 
     try {
-      // Change to PUT and use FormData
-      const res = await axios.put('/api/profile/me', formData, {
+      const targetUrl = facultyId ? `/api/profile/${facultyId}` : '/api/profile/me';
+      const res = await axios.put(targetUrl, formData, {
         headers: {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'multipart/form-data' // Critical for file upload
@@ -170,6 +189,7 @@ const PersonalInfoForm = () => {
       });
 
       setSuccessMsg("Profile & Documents Saved Successfully!");
+      if (refreshProfile) refreshProfile();
 
       // Update URLs with the new server paths returned
       const d = res.data;

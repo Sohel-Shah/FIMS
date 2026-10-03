@@ -1,9 +1,8 @@
 // server/src/controllers/dashboardController.ts
 import { Response } from "express";
-import { PrismaClient } from "@prisma/client";
 import { AuthRequest } from "../middlewares/authMiddleware";
 
-const prisma = new PrismaClient();
+import prisma from "../lib/prisma";
 
 export const getDashboardStats = async (req: AuthRequest, res: Response) => {
   try {

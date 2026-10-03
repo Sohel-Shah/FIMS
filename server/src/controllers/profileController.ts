@@ -1,10 +1,9 @@
 // server/src/controllers/profileController.ts
 import { Response } from "express";
-import { PrismaClient } from "@prisma/client";
 import { AuthRequest } from "../middlewares/authMiddleware";
 import { renameFileWithInitials } from "../utils/fileHelper"; // Import the helper
 
-const prisma = new PrismaClient();
+import prisma from "../lib/prisma";
 
 // ==========================================
 // 1. GET MY PROFILE
@@ -18,10 +17,14 @@ export const getMyProfile = async (req: AuthRequest, res: Response) => {
         experiences: true,
         publications: true,
         projects: true,
+        patents: true,
         events: true,
         thesis: true,
         memberships: true,
-        awards: true
+        awards: true,
+        moocRecords: true,
+        industryCollaborations: true,
+        user: { select: { id: true, email: true, role: true } }
       }
     });
 
@@ -35,19 +38,86 @@ export const getMyProfile = async (req: AuthRequest, res: Response) => {
 };
 
 // ==========================================
-// 2. CREATE OR UPDATE PROFILE (Debug Version)
+// 1B. GET PROFILE BY ID (For Superadmin / Admin / Self)
+// ==========================================
+export const getProfileById = async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const isElevated = req.user?.role === "SUPERADMIN" || req.user?.role === "ADMIN";
+
+    let profile = await prisma.facultyProfile.findFirst({
+      where: {
+        OR: [
+          { id },
+          { userId: id }
+        ]
+      },
+      include: {
+        qualifications: true,
+        experiences: true,
+        publications: true,
+        projects: true,
+        patents: true,
+        events: true,
+        thesis: true,
+        memberships: true,
+        awards: true,
+        moocRecords: true,
+        industryCollaborations: true,
+        user: { select: { id: true, email: true, role: true } }
+      }
+    });
+
+    if (!profile) {
+      return res.status(404).json({ message: "Profile not found" });
+    }
+
+    if (!isElevated && profile.userId !== req.user?.userId) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    res.json(profile);
+  } catch (error) {
+    console.error("Error fetching profile by ID:", error);
+    res.status(500).json({ message: "Server Error fetching profile" });
+  }
+};
+
+// ==========================================
+// 2. CREATE OR UPDATE PROFILE
 // ==========================================
 export const updateProfile = async (req: AuthRequest, res: Response) => {
   try {
-    // --- DEBUG LOG 1: Confirm Request Reached Server ---
-    console.log("-------------------------------------------------");
-    console.log("🔥 DEBUG: updateProfile Controller HIT");
-    console.log("User ID:", req.user?.userId);
+    const isElevated = req.user?.role === "SUPERADMIN" || req.user?.role === "ADMIN";
+    const targetParamId = req.params.id;
+    const targetFacultyId = isElevated ? (targetParamId || req.body.facultyId) : null;
+    const targetUserId = isElevated ? req.body.userId : null;
 
-    const userId = req.user!.userId;
+    let existingProfile = null;
+    let targetUserDbId = req.user!.userId;
 
-    // Fetch existing profile to handle logic (e.g. creating vs updating)
-    const existingProfile = await prisma.facultyProfile.findUnique({ where: { userId } });
+    if (targetFacultyId) {
+      existingProfile = await prisma.facultyProfile.findFirst({
+        where: {
+          OR: [
+            { id: targetFacultyId },
+            { userId: targetFacultyId }
+          ]
+        }
+      });
+      if (existingProfile) {
+        targetUserDbId = existingProfile.userId;
+      }
+    } else if (targetUserId) {
+      existingProfile = await prisma.facultyProfile.findUnique({ where: { userId: targetUserId } });
+      if (existingProfile) {
+        targetUserDbId = existingProfile.userId;
+      } else {
+        targetUserDbId = targetUserId;
+      }
+    } else {
+      existingProfile = await prisma.facultyProfile.findUnique({ where: { userId: targetUserDbId } });
+    }
 
     // 1. Destructure ALL fields from request body
     const {
@@ -65,7 +135,7 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
       aadharNo, panNo, epicNo, passportNo, apaarId,
 
       // Professional
-      department, designation, areaOfSpecialization,
+      department, designation, isHOD, areaOfSpecialization,
       highestQualification, highestQualYear, payScale,
 
       // Dates
@@ -76,23 +146,17 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
       designationAtJoining, natureOfAssociation, contractType, currentlyAssociated
     } = req.body;
 
-    // --- DEBUG LOG 2: Check Names for Renaming Logic ---
-    console.log(`Incoming Names: First=${firstName}, Middle=${middleName}, Last=${lastName}`);
-
     // 2. Helper to safely parse dates
     const parseDate = (dateStr: any) => {
       if (!dateStr || dateStr === "" || dateStr === "null") return null;
       const d = new Date(dateStr);
-      // Check if date is valid
       if (isNaN(d.getTime())) {
-        console.warn(`⚠️ Invalid Date received: ${dateStr}`);
         return null;
       }
       return d;
     };
 
     // 3. Prepare Data Object
-    // We explicitly map 'phone' (from legacy frontend code) to 'contactNo' (new DB schema)
     const profileData: any = {
       // Identity
       firstName, middleName, lastName, spouseName, motherName,
@@ -109,12 +173,14 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
       aadharNo, panNo, epicNo, passportNo, apaarId,
 
       // Professional
-      department, designation, areaOfSpecialization,
+      department, designation,
+      isHOD: isHOD === true || isHOD === "true",
+      areaOfSpecialization,
       highestQualification, highestQualYear, payScale,
 
       // Dates
       initialDateOfJoining: parseDate(initialDateOfJoining),
-      dateOfJoining: dateOfJoining ? parseDate(dateOfJoining) : undefined, // Keep undefined if missing so DB doesn't complain on update
+      dateOfJoining: dateOfJoining ? parseDate(dateOfJoining) : undefined,
       dateOfRetirement: parseDate(dateOfRetirement),
       promotionDate: parseDate(promotionDate),
 
@@ -127,28 +193,15 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
       dateOfLeaving: parseDate(dateOfLeaving)
     };
 
-    // ==========================================
     // 4. FILE UPLOAD & RENAMING LOGIC
-    // ==========================================
     const files = req.files as { [fieldname: string]: Express.Multer.File[] };
 
-    // --- DEBUG LOG 3: Check Files ---
-    if (files) {
-      console.log("📂 Files Object Keys:", Object.keys(files));
-    } else {
-      console.log("⚠️ No 'files' object found in request.");
-    }
-
-    // Construct a "Name Source" object to generate initials.
-    // Priority: New Name in Request Body > Existing Name in DB > Placeholder
     const nameSource = {
       firstName: firstName || existingProfile?.firstName || 'User',
       middleName: middleName || existingProfile?.middleName || '',
       lastName: lastName || existingProfile?.lastName || ''
     };
 
-    // CRITICAL FIX: If profile doesn't exist, we MUST have basic details to create it.
-    // Otherwise, Prisma will throw 500 because required fields (firstName, lastName, department) are missing.
     if (!existingProfile) {
       const missingFields = [];
       if (!firstName) missingFields.push('firstName');
@@ -157,7 +210,6 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
       if (!designation) missingFields.push('designation');
 
       if (missingFields.length > 0) {
-        console.warn("⚠️ Attempted to create profile without required fields:", missingFields);
         return res.status(400).json({
           message: "Please save your Personal Information (Name, Department, Designation) BEFORE uploading files.",
           missingFields
@@ -166,39 +218,27 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
     }
 
     if (files) {
-      // Handle Photo
       if (files.photoUrl?.[0]) {
-        console.log("📸 Processing Photo...");
         profileData.photoUrl = renameFileWithInitials(files.photoUrl[0], nameSource, "Photo");
       }
-
-      // Handle Aadhar
       if (files.aadharUrl?.[0]) {
-        console.log("📄 Processing Aadhar...");
         profileData.aadharUrl = renameFileWithInitials(files.aadharUrl[0], nameSource, "Aadhar");
       }
-
-      // Handle PAN
       if (files.panUrl?.[0]) {
-        console.log("💳 Processing PAN...");
         profileData.panUrl = renameFileWithInitials(files.panUrl[0], nameSource, "PAN");
       }
     }
 
     // 5. Upsert (Update if exists, Create if not)
     const profile = await prisma.facultyProfile.upsert({
-      where: { userId },
+      where: { userId: targetUserDbId },
       update: profileData,
       create: {
-        userId,
-        // Ensure required fields like dateOfJoining are present for creation
+        userId: targetUserDbId,
         dateOfJoining: profileData.dateOfJoining || new Date(),
         ...profileData
       }
     });
-
-    console.log("✅ Profile Saved Successfully");
-    console.log("-------------------------------------------------");
 
     res.json(profile);
   } catch (error) {
@@ -214,7 +254,6 @@ export const getAllProfiles = async (req: AuthRequest, res: Response) => {
   try {
     const { query, academicYear } = req.query;
 
-    // 1. Base Search (Name or Department) 
     const whereClause: any = {
       OR: [
         { firstName: { contains: String(query || ''), mode: 'insensitive' as const } },
@@ -223,26 +262,20 @@ export const getAllProfiles = async (req: AuthRequest, res: Response) => {
       ]
     };
 
-    // 2. Academic Year Filter Logic (The Time Machine)
-    // Example: "2023-2024" means we look for faculty active between June 1, 2023 and May 31, 2024
     if (academicYear && typeof academicYear === 'string') {
       const [startYearStr] = academicYear.split('-');
       const startYear = parseInt(startYearStr);
 
       if (!isNaN(startYear)) {
-        // Define Academic Year Boundaries
-        const yearStart = new Date(`${startYear}-06-01`); // June 1st of start year
-        const yearEnd = new Date(`${startYear + 1}-05-31`); // May 31st of next year
+        const yearStart = new Date(`${startYear}-06-01`);
+        const yearEnd = new Date(`${startYear + 1}-05-31`);
 
-        // LOGIC:
-        // 1. They must have joined ON or BEFORE the end of this academic year.
-        // 2. AND they must have left AFTER the start of this academic year (or be currently active).
         whereClause.AND = [
           { dateOfJoining: { lte: yearEnd } },
           {
             OR: [
-              { dateOfLeaving: null },              // Still working
-              { dateOfLeaving: { gte: yearStart } } // Left after the year started
+              { dateOfLeaving: null },
+              { dateOfLeaving: { gte: yearStart } }
             ]
           }
         ];
@@ -253,16 +286,43 @@ export const getAllProfiles = async (req: AuthRequest, res: Response) => {
       where: whereClause,
       select: {
         id: true,
+        userId: true,
+        empId: true,
         firstName: true,
+        middleName: true,
         lastName: true,
         designation: true,
         department: true,
+        isHOD: true,
         photoUrl: true,
         contactNo: true,
-        user: { select: { email: true } },
-        // Fetch dates to help frontend debugging or status display
+        highestQualification: true,
+        highestQualYear: true,
+        areaOfSpecialization: true,
+        natureOfAssociation: true,
+        status: true,
+        user: { select: { id: true, email: true, role: true } },
         dateOfJoining: true,
-        dateOfLeaving: true
+        dateOfLeaving: true,
+        qualifications: {
+          select: {
+            id: true,
+            degree: true,
+            specialization: true,
+            university: true,
+            yearOfPassing: true
+          }
+        },
+        _count: {
+          select: {
+            publications: true,
+            projects: true,
+            patents: true,
+            events: true,
+            thesis: true,
+            awards: true
+          }
+        }
       },
       orderBy: { firstName: 'asc' }
     });

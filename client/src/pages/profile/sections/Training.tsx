@@ -13,9 +13,14 @@ import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store/store';
 
-const EVENT_TYPES = ["FDP", "Workshop", "Seminar", "Conferences", "Short Term Course"];
+import { useProfile } from '../ProfileContext';
+
+const EVENT_TYPES = ["FDP", "Workshop", "Seminar", "Conferences", "Short Term Course", "STTP"];
+// NBA Criterion 6.1.5 (Organizer, department-run) vs 6.1.2 (Resource Person / Participant, elsewhere)
+const ROLE_OPTIONS = ["Organizer", "Resource Person", "Participant"];
 
 const Training = () => {
+  const { facultyId } = useProfile();
   const [events, setEvents] = useState<any[]>([]);
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -24,6 +29,8 @@ const Training = () => {
   const initialForm = {
     name: '',
     type: 'FDP',
+    role: 'Organizer',
+    location: '',
     organizer: '',
     startDate: '',
     endDate: '',
@@ -34,14 +41,15 @@ const Training = () => {
 
   const fetchData = async () => {
     try {
-      const res = await axios.get('/api/profile/me', {
+      const url = facultyId ? `/api/profile/${facultyId}` : '/api/profile/me';
+      const res = await axios.get(url, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.data.events) setEvents(res.data.events);
     } catch (err) { console.error(err); }
   };
 
-  useEffect(() => { fetchData(); }, []);
+  useEffect(() => { fetchData(); }, [facultyId]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -50,12 +58,13 @@ const Training = () => {
   const handleSave = async () => {
     if (!formData.name) return alert("Event Name is required");
     try {
+      const payload = { ...formData, facultyId };
       if (editingId) {
-        await axios.put(`/api/profile/event/${editingId}`, formData, {
+        await axios.put(`/api/profile/event/${editingId}`, payload, {
           headers: { Authorization: `Bearer ${token}` }
         });
       } else {
-        await axios.post('/api/profile/event', formData, {
+        await axios.post('/api/profile/event', payload, {
           headers: { Authorization: `Bearer ${token}` }
         });
       }
@@ -80,6 +89,8 @@ const Training = () => {
     setFormData({
       name: row.name || '',
       type: row.type || 'FDP',
+      role: row.role || 'Organizer',
+      location: row.location || '',
       organizer: row.organizer || '',
       startDate: row.startDate ? row.startDate.split('T')[0] : '',
       endDate: row.endDate ? row.endDate.split('T')[0] : '',
@@ -100,12 +111,15 @@ const Training = () => {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 3 }}>
-        <Typography variant="h6" color="primary">Training / FDPs / Workshops</Typography>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
+        <Typography variant="h6" color="primary">Training / FDPs / STTPs</Typography>
         <Button variant="contained" startIcon={<AddIcon />} onClick={() => { resetForm(); setOpen(true); }}>
           Add Event
         </Button>
       </Box>
+      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2 }}>
+        Use "Organizer" for FDP/STTP your department ran (NBA 6.1.5). Use "Resource Person" or "Participant" for events held elsewhere that you spoke at or attended (NBA 6.1.2).
+      </Typography>
 
       <TableContainer component={Paper} variant="outlined">
         <Table size="small">
@@ -113,6 +127,8 @@ const Training = () => {
             <TableRow>
               <TableCell><strong>Event Name</strong></TableCell>
               <TableCell><strong>Type</strong></TableCell>
+              <TableCell><strong>Your Role</strong></TableCell>
+              <TableCell><strong>Location</strong></TableCell>
               <TableCell><strong>Organizer</strong></TableCell>
               <TableCell><strong>Dates</strong></TableCell>
               <TableCell><strong>Duration</strong></TableCell>
@@ -124,6 +140,8 @@ const Training = () => {
               <TableRow key={row.id} hover>
                 <TableCell>{row.name}</TableCell>
                 <TableCell>{row.type}</TableCell>
+                <TableCell>{row.role || 'Organizer'}</TableCell>
+                <TableCell>{row.location || '-'}</TableCell>
                 <TableCell>{row.organizer}</TableCell>
                 <TableCell>
                   {row.startDate && row.startDate.split('T')[0]} to {row.endDate && row.endDate.split('T')[0]}
@@ -143,7 +161,7 @@ const Training = () => {
                 </TableCell>
               </TableRow>
             ))}
-            {events.length === 0 && <TableRow><TableCell colSpan={6} align="center" sx={{ py: 3 }}>No events found.</TableCell></TableRow>}
+            {events.length === 0 && <TableRow><TableCell colSpan={8} align="center" sx={{ py: 3 }}>No events found.</TableCell></TableRow>}
           </TableBody>
         </Table>
       </TableContainer>
@@ -163,6 +181,14 @@ const Training = () => {
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
               <TextField label="Organizer" fullWidth name="organizer" value={formData.organizer} onChange={handleChange} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField select label="Your Role" fullWidth name="role" value={formData.role} onChange={handleChange}>
+                {ROLE_OPTIONS.map(r => <MenuItem key={r} value={r}>{r}</MenuItem>)}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Location" fullWidth name="location" value={formData.location} onChange={handleChange} />
             </Grid>
 
             <Grid size={{ xs: 12, sm: 4 }}>

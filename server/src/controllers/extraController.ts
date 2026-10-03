@@ -1,21 +1,16 @@
 // server/src/controllers/extraController.ts
 import { Response } from "express";
-import { PrismaClient } from "@prisma/client";
 import { AuthRequest } from "../middlewares/authMiddleware";
-
-const prisma = new PrismaClient();
+import { resolveFacultyProfile, isAuthorizedForFaculty } from "../utils/facultyHelper";
+import prisma from "../lib/prisma";
 
 // MEMBERSHIPS
 export const addMembership = async (req: AuthRequest, res: Response) => {
   try {
     const { societyName, membershipId, type, grade } = req.body;
-    const userId = req.user!.userId;
-
-    const profile = await prisma.facultyProfile.findUnique({ where: { userId } });
+    const profile = await resolveFacultyProfile(req);
     if (!profile) return res.status(400).json({ message: "Profile not found" });
 
-    // Ensure the model name in schema.prisma is 'Membership' (capital M), 
-    // so prisma.membership (lowercase) is generated.
     const newItem = await prisma.membership.create({
       data: {
         facultyId: profile.id,
@@ -35,6 +30,17 @@ export const addMembership = async (req: AuthRequest, res: Response) => {
 export const deleteMembership = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
+
+    const item = await prisma.membership.findUnique({ where: { id } });
+    if (!item) return res.status(404).json({ message: "Membership not found" });
+
+    if (!isAuthorizedForFaculty(req, item.facultyId)) {
+      const profile = await prisma.facultyProfile.findUnique({ where: { userId: req.user!.userId } });
+      if (!profile || item.facultyId !== profile.id) {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+    }
+
     await prisma.membership.delete({ where: { id } });
     res.json({ message: "Deleted" });
   } catch (error) {
@@ -46,14 +52,15 @@ export const updateMembership = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { societyName, membershipId, type, grade } = req.body;
-    const userId = req.user!.userId;
-
-    const profile = await prisma.facultyProfile.findUnique({ where: { userId } });
-    if (!profile) return res.status(400).json({ message: "Profile not found" });
 
     const item = await prisma.membership.findUnique({ where: { id } });
-    if (!item || item.facultyId !== profile.id) {
-      return res.status(404).json({ message: "Membership not found or unauthorized" });
+    if (!item) return res.status(404).json({ message: "Membership not found" });
+
+    if (!isAuthorizedForFaculty(req, item.facultyId)) {
+      const profile = await prisma.facultyProfile.findUnique({ where: { userId: req.user!.userId } });
+      if (!profile || item.facultyId !== profile.id) {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
     }
 
     const updated = await prisma.membership.update({
@@ -71,9 +78,7 @@ export const updateMembership = async (req: AuthRequest, res: Response) => {
 export const addAward = async (req: AuthRequest, res: Response) => {
   try {
     const { title, agency, year, description } = req.body;
-    const userId = req.user!.userId;
-
-    const profile = await prisma.facultyProfile.findUnique({ where: { userId } });
+    const profile = await resolveFacultyProfile(req);
     if (!profile) return res.status(400).json({ message: "Profile not found" });
 
     const newItem = await prisma.award.create({
@@ -95,6 +100,17 @@ export const addAward = async (req: AuthRequest, res: Response) => {
 export const deleteAward = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
+
+    const item = await prisma.award.findUnique({ where: { id } });
+    if (!item) return res.status(404).json({ message: "Award not found" });
+
+    if (!isAuthorizedForFaculty(req, item.facultyId)) {
+      const profile = await prisma.facultyProfile.findUnique({ where: { userId: req.user!.userId } });
+      if (!profile || item.facultyId !== profile.id) {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+    }
+
     await prisma.award.delete({ where: { id } });
     res.json({ message: "Deleted" });
   } catch (error) {
@@ -106,14 +122,15 @@ export const updateAward = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { title, agency, year, description } = req.body;
-    const userId = req.user!.userId;
-
-    const profile = await prisma.facultyProfile.findUnique({ where: { userId } });
-    if (!profile) return res.status(400).json({ message: "Profile not found" });
 
     const item = await prisma.award.findUnique({ where: { id } });
-    if (!item || item.facultyId !== profile.id) {
-      return res.status(404).json({ message: "Award not found or unauthorized" });
+    if (!item) return res.status(404).json({ message: "Award not found" });
+
+    if (!isAuthorizedForFaculty(req, item.facultyId)) {
+      const profile = await prisma.facultyProfile.findUnique({ where: { userId: req.user!.userId } });
+      if (!profile || item.facultyId !== profile.id) {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
     }
 
     const updated = await prisma.award.update({

@@ -18,18 +18,28 @@ enum Role {
   ADMIN
   FACULTY
   SUPERADMIN
+  STUDENT
+  LIBRARIAN
+  INFRA_STAFF
+  HOSTEL_MANAGER
 }
 
 model User {
   id        String   @id @default(uuid())
   email     String   @unique
-  password  String   // Will be hashed
+  password  String // Will be hashed
   role      Role     @default(FACULTY)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  
+
   // Link to Profile (One-to-One)
   facultyProfile FacultyProfile?
+  studentProfile StudentProfile?
+
+  // Grievance Redressal: deadlines this account has set on grievances
+  grievanceDeadlinesSet StudentGrievance[]
+
+  @@index([role])
 }
 
 // --------------------------------------
@@ -37,88 +47,381 @@ model User {
 // --------------------------------------
 
 model FacultyProfile {
-  id            String   @id @default(uuid())
-  userId        String   @unique
-  user          User     @relation(fields: [userId], references: [id])
+  id     String @id @default(uuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id])
 
   // --- 1. Identity & Name ---
-  empId         String   @unique // ID / Employee ID
-  firstName     String   // F_Name
-  middleName    String?  // M_Name
-  lastName      String   // L_Name
-  spouseName    String?  // Wife/Spouse Name
-  motherName    String?  // Mother Name
-  photoUrl      String?  // Path to stored image
+  empId         String  @unique // ID / Employee ID
+  firstName     String // F_Name
+  middleName    String? // M_Name
+  lastName      String // L_Name
+  spouseName    String? // Wife/Spouse Name
+  motherName    String? // Mother Name
+  photoUrl      String? // Path to stored image
   gender        String?
   caste         String?
   maritalStatus String?
   bloodGroup    String?
-  
+
   // --- 2. Dates & Age ---
-  dob           DateTime? // DOB (mm/dd/yyyy)
+  dob DateTime? // DOB (mm/dd/yyyy)
 
   // --- 3. Contact Info ---
-  contactNo       String?   // Contact No (Phone)
-  intercomNo      String?
-  universityEmail String?
-  gmailAccount    String?
-  address         String?   // General Address
-  presentAddress  String?
+  contactNo        String? // Contact No (Phone)
+  intercomNo       String?
+  universityEmail  String?
+  gmailAccount     String?
+  address          String? // General Address
+  presentAddress   String?
   permanentAddress String?
 
   // --- 4. Professional IDs ---
-  misNo           String?
-  aicteId         String?   // AICTE Employee ID
-  dteId           String?   // DTE Employee ID
-  gpfNo           String?   // GPF No/NPS No
+  misNo   String?
+  aicteId String? // AICTE Employee ID
+  dteId   String? // DTE Employee ID
+  gpfNo   String? // GPF No/NPS No
 
   // --- 5. Documents ---
-  aadharNo        String?
-  aadharUrl       String?   // Uploaded File Path
-  
-  panNo           String?
-  panUrl          String?   // Uploaded File Path
+  aadharNo  String?
+  aadharUrl String? // Uploaded File Path
 
-  epicNo          String?   // EPIC Number
-  passportNo      String?
+  panNo  String?
+  panUrl String? // Uploaded File Path
+
+  epicNo     String? // EPIC Number
+  passportNo String?
 
   // --- 6. Academic & Work Details ---
-  department             String   
-  designation            String   
-  areaOfSpecialization   String?
-  highestQualification   String?
-  highestQualYear        String?
-  
-  initialDateOfJoining   DateTime? // 1st Joining anywhere
-  dateOfJoining          DateTime  // Date of Joining at COEP
-  dateOfRetirement       DateTime?
-  promotionDate          DateTime?
-  payScale               String?
-  status                 String    @default("Active") // Active/Resigned
+  department           String
+  designation          String
+  isHOD                Boolean @default(false) // Head of Department
+  areaOfSpecialization String?
+  highestQualification String?
+  highestQualYear      String?
+
+  initialDateOfJoining DateTime? // 1st Joining anywhere
+  dateOfJoining        DateTime // Date of Joining at COEP
+  dateOfRetirement     DateTime?
+  promotionDate        DateTime?
+  payScale             String?
+  status               String    @default("Active") // Active/Resigned
 
   // --- 7. NBA / Association ---
   apaarId                   String?
   designationAtJoining      String?
   dateDesignatedAsProfessor DateTime?
-  natureOfAssociation       String   @default("Regular") // Regular/Contract/Ad-hoc
-  contractType              String?  // Full time / Part time
-  currentlyAssociated       String   @default("Yes") // "Yes" or "No"
+  natureOfAssociation       String    @default("Regular") // Regular/Contract/Ad-hoc
+  contractType              String? // Full time / Part time
+  currentlyAssociated       String    @default("Yes") // "Yes" or "No"
   dateOfLeaving             DateTime?
-  
-  createdAt                 DateTime @default(now())
-  updatedAt                 DateTime @updatedAt
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   // ------------------------------------
   // Relationships (One-to-Many)
-  qualifications Qualification[]
-  experiences    Experience[]
-  publications   Publication[]
-  projects       Project[]
-  patents        Patent[]
-  events         Event[]         // FDPs/Workshops
-  thesis         ThesisSupervision[]
-  memberships    Membership[]
-  awards         Award[]
+  qualifications         Qualification[]
+  experiences            Experience[]
+  publications           Publication[]
+  projects               Project[]
+  patents                Patent[]
+  events                 Event[] // FDPs/Workshops
+  thesis                 ThesisSupervision[]
+  memberships            Membership[]
+  awards                 Award[]
+  moocRecords            MoocRecord[]
+  industryCollaborations IndustryCollaboration[]
+
+  // Student Management System linkage
+  advisees StudentProfile[] @relation("FacultyAdvisor")
+
+  // Faculty roles: class advising, portfolios, department laboratories
+  classAdvisorOf       ClassAdvisor[]        @relation("ClassAdvisorOf")
+  portfolioAssignments PortfolioAssignment[] @relation("PortfolioAssignments")
+  labAssignments       LabAssignment[]       @relation("LabAssignments")
+
+  // CO-PO attainment: courses owned/taught by this faculty
+  courses Course[]
+
+  // Examination & COE: question papers this faculty has approved as HOD/admin
+  approvedExams Exam[]
+
+  // Admission Management: applications this faculty (admission cell) has verified
+  verifiedApplications AdmissionApplication[]
+
+  // Fees & Finance: payments this faculty (accounts staff) has recorded
+  recordedFeePayments FeePayment[]
+
+  // Library Management: books this faculty has borrowed, and issues this faculty (as library staff) has processed
+  libraryBorrowedBooks BookIssue[] @relation("LibraryBorrower")
+  libraryIssuedBooks   BookIssue[] @relation("LibraryIssuedBy")
+
+  // --- Research & Innovation ---
+  innovationsMentored StudentInnovation[] @relation("InnovationMentor")
+
+  // --- Faculty Performance Management System (FPMS) ---
+  fpmsAppraisals          FpmsAppraisal[] @relation("FpmsAppraisals")
+  fpmsGrievancesSubmitted FpmsGrievance[] @relation("FpmsGrievanceSubmitter")
+  fpmsGrievancesResolved  FpmsGrievance[] @relation("FpmsGrievanceResolver")
+
+  // --- Infrastructure & Estate: maintenance requests this faculty reported ---
+  reportedMaintenanceRequests MaintenanceRequest[]
+
+  @@index([department])
+}
+
+// --------------------------------------
+// 4. STUDENT MANAGEMENT SYSTEM (Foundation)
+// --------------------------------------
+
+model StudentProfile {
+  id     String @id @default(uuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id])
+
+  // --- Identity ---
+  prn        String    @unique // Permanent Registration No. / Roll No.
+  firstName  String
+  middleName String?
+  lastName   String
+  gender     String?
+  dob        DateTime?
+  photoUrl   String?
+
+  // --- Contact ---
+  contactNo       String?
+  personalEmail   String?
+  address         String?
+  guardianName    String?
+  guardianContact String?
+
+  // --- Academic placement ---
+  department    String // e.g. Mechanical Engineering
+  program       String? // e.g. BE Mechanical Engineering
+  admissionYear String // e.g. "2023-2024" (batch)
+  currentYear   String // First Year / Second Year / Third Year / Final Year
+  division      String? // e.g. A, B, C
+  semester      Int?
+
+  // --- NBA Criterion 4 admission classification ---
+  admissionType String @default("Regular") // Regular | Lateral Entry | Supernumerary | Multiple Entry
+
+  // --- Status ---
+  status          String    @default("Active") // Active | Graduated | Dropped | Migrated
+  dateOfAdmission DateTime?
+  dateOfLeaving   DateTime?
+
+  // --- Faculty Advisor (per-student assignment) ---
+  facultyAdvisorId String?
+  facultyAdvisor   FacultyProfile? @relation("FacultyAdvisor", fields: [facultyAdvisorId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // --- Academic tracking ---
+  courseEnrollments CourseEnrollment[]
+  semesterResults   SemesterResult[]
+  attendanceRecords AttendanceRecord[]
+  extracurriculars  ExtracurricularActivity[]
+
+  // --- CO-PO attainment ---
+  marks      StudentMark[]
+  coFeedback CoExitFeedback[]
+
+  // --- Examination & COE ---
+  examSeatAllocations ExamSeatAllocation[]
+  revaluationRequests RevaluationRequest[]
+
+  // --- Admission Management: the application this student was confirmed from ---
+  admissionApplication AdmissionApplication?
+
+  // --- Fees & Finance ---
+  feePayments FeePayment[]
+
+  // --- Library Management ---
+  libraryIssues BookIssue[]
+
+  // --- Research & Innovation ---
+  innovations StudentInnovation[]
+
+  // --- Infrastructure & Estate: maintenance requests this student reported ---
+  reportedMaintenanceRequests MaintenanceRequest[]
+
+  // --- Grievance Redressal ---
+  grievances StudentGrievance[]
+
+  @@index([department])
+  @@index([status])
+  @@index([facultyAdvisorId])
+}
+
+// --------------------------------------
+// Curriculum Design: forward-looking semester structure + syllabus content,
+// independent of the Course rows the CO-PO tooling operates on
+// --------------------------------------
+
+model CurriculumPlan {
+  id           String @id @default(uuid())
+  department   String
+  academicYear String
+  status       String @default("Draft") // Draft | Approved
+
+  courseEntries CurriculumCourseEntry[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([department, academicYear])
+  @@index([department])
+}
+
+model CurriculumCourseEntry {
+  id         String         @id @default(uuid())
+  planId     String
+  plan       CurriculumPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  semester   Int
+  courseCode String
+  courseName String
+  credits    Float   @default(3)
+  type       String  @default("Core") // Core | Elective
+  category   String? // elective basket label, e.g. "Open Elective 1"
+
+  syllabusUnits SyllabusUnit[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([planId])
+  @@index([semester])
+}
+
+model SyllabusUnit {
+  id            String                @id @default(uuid())
+  courseEntryId String
+  courseEntry   CurriculumCourseEntry @relation(fields: [courseEntryId], references: [id], onDelete: Cascade)
+  unitNumber    Int
+  title         String
+  topics        String // free-text unit content/topic list
+  hours         Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([courseEntryId, unitNumber])
+  @@index([courseEntryId])
+}
+
+// --------------------------------------
+// 5. STUDENT ACADEMIC TRACKING
+// --------------------------------------
+
+model Course {
+  id           String  @id @default(uuid())
+  courseCode   String  @unique
+  courseName   String
+  department   String
+  division     String? // e.g. "Div I" / "Div II" - set when the same subject is taught separately per division with different faculty
+  semester     Int
+  credits      Float   @default(3)
+  academicYear String
+
+  // Owning faculty + CO-PO attainment configuration
+  facultyId        String?
+  faculty          FacultyProfile? @relation(fields: [facultyId], references: [id])
+  coTargetPct      Int             @default(60) // % of students that must cross target for direct attainment
+  directWeight     Int             @default(80) // weight of exam-based (direct) attainment in overall CO score
+  indirectWeight   Int             @default(20) // weight of course-exit-feedback (indirect) attainment
+  poDirectWeight   Int             @default(80) // weight of exam/CO-derived (direct) attainment in final PO score
+  poIndirectWeight Int             @default(20) // weight of stakeholder-survey (indirect) attainment in final PO score
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  enrollments    CourseEnrollment[]
+  courseOutcomes CourseOutcome[]
+  exams          Exam[]
+
+  // Teaching-Learning Management
+  lessonPlanEntries LessonPlanEntry[]
+  activities        CourseActivity[]
+  materials         CourseMaterial[]
+  questionBankItems QuestionBankItem[]
+
+  // Examination & COE
+  revaluationRequests RevaluationRequest[]
+
+  @@index([department])
+  @@index([facultyId])
+}
+
+model CourseEnrollment {
+  id           String         @id @default(uuid())
+  studentId    String
+  student      StudentProfile @relation(fields: [studentId], references: [id])
+  courseId     String
+  course       Course         @relation(fields: [courseId], references: [id])
+  academicYear String
+  semester     Int
+  status       String         @default("Ongoing") // Ongoing | Completed | Dropped
+  grade        String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([studentId, courseId, academicYear])
+  @@index([courseId])
+}
+
+// Semester-wise CGPA/SGPA
+model SemesterResult {
+  id           String         @id @default(uuid())
+  studentId    String
+  student      StudentProfile @relation(fields: [studentId], references: [id])
+  semester     Int
+  academicYear String
+  sgpa         Float
+  cgpa         Float // cumulative GPA as of this semester
+  result       String         @default("Pass") // Pass | Fail | Distinction
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([studentId, semester])
+}
+
+model AttendanceRecord {
+  id               String         @id @default(uuid())
+  studentId        String
+  student          StudentProfile @relation(fields: [studentId], references: [id])
+  subjectName      String
+  academicYear     String
+  semester         Int
+  totalLectures    Int
+  attendedLectures Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([studentId])
+}
+
+// Student-managed activity/achievement portfolio
+model ExtracurricularActivity {
+  id           String         @id @default(uuid())
+  studentId    String
+  student      StudentProfile @relation(fields: [studentId], references: [id])
+  title        String
+  category     String // Sports | Cultural | Technical | NCC/NSS | Volunteering | Other
+  level        String? // College | District | State | National | International
+  achievement  String? // e.g. "1st Prize", "Participation"
+  activityDate DateTime?
+  description  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([studentId])
 }
 
 // --------------------------------------
@@ -127,106 +430,117 @@ model FacultyProfile {
 
 // Section 2: Education (For Faculty Qualification Matrix)
 model Qualification {
-  id              String   @id @default(uuid())
-  facultyId       String
-  faculty         FacultyProfile @relation(fields: [facultyId], references: [id])
-  
-  degree          String   // Ph.D., M.Tech
-  university      String
-  yearOfPassing   Int
-  specialization  String
-  proofUrl        String?  // Scan of degree certificate
+  id        String         @id @default(uuid())
+  facultyId String
+  faculty   FacultyProfile @relation(fields: [facultyId], references: [id])
 
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  degree         String // Ph.D., M.Tech
+  university     String
+  yearOfPassing  Int
+  specialization String
+  proofUrl       String? // Scan of degree certificate
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([facultyId])
 }
 
 // Section 2: Past Experience
 model Experience {
-  id              String   @id @default(uuid())
-  facultyId       String
-  faculty         FacultyProfile @relation(fields: [facultyId], references: [id])
+  id        String         @id @default(uuid())
+  facultyId String
+  faculty   FacultyProfile @relation(fields: [facultyId], references: [id])
 
-  organization    String
-  designation     String
-  startDate       DateTime
-  endDate         DateTime?
-  type            String   // Industry/Academic
+  organization String
+  designation  String
+  startDate    DateTime
+  endDate      DateTime?
+  type         String // Industry/Academic
 
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([facultyId])
 }
 
 // Section 3: Publications (UPDATED)
 model Publication {
-  id              String   @id @default(uuid())
-  facultyId       String
-  faculty         FacultyProfile @relation(fields: [facultyId], references: [id])
+  id        String         @id @default(uuid())
+  facultyId String
+  faculty   FacultyProfile @relation(fields: [facultyId], references: [id])
 
   // Basic Info
-  academicYear    String   // June to May
-  facultyName     String   // Name as appeared in paper
-  title           String
-  
+  academicYear String // June to May
+  facultyName  String // Name as appeared in paper
+  title        String
+
   // Publication Details
-  publicationName String   // Journal / Conference / Publisher Name
-  publicationType String   // Journal, Conference, Book Chapter
-  indexing        String   // SCI, ESCI, SCOPUS, Web of Science
-  
+  publicationName String // Journal / Conference / Publisher Name
+  publicationType String // Journal, Conference, Book Chapter
+  indexing        String // SCI, ESCI, SCOPUS, Web of Science
+
   // Metrics & identifiers
-  quartile        String?  // Q1/Q2/Q3/Q4
-  impactFactor    Float    @default(0.0) // Thomson Reuters only
-  hIndex          Float    @default(0.0)
-  i10Index        Float    @default(0.0)
-  issn            String?  // ISSN / ISBN No.
-  
+  quartile     String? // Q1/Q2/Q3/Q4
+  impactFactor Float   @default(0.0) // Thomson Reuters only
+  hIndex       Float   @default(0.0)
+  i10Index     Float   @default(0.0)
+  issn         String? // ISSN / ISBN No.
+
   // Volume/Issue Info
-  volume          String?
-  issue           String?
-  year            Int
-  pages           String?  // pp
-  doi             String?
-  
+  volume String?
+  issue  String?
+  year   Int
+  pages  String? // pp
+  doi    String?
+
   // Links & Citations
-  link            String?  // Paper Hyperlink
-  apaCitation     String?  // Text area for APA
-  mlaCitation     String?  // Text area for MLA
-  
+  link        String? // Paper Hyperlink
+  apaCitation String? // Text area for APA
+  mlaCitation String? // Text area for MLA
+
   // Extra
   dateOfPublication DateTime
-  coAuthors       String?  // Co-Author names
-  sponsoredBy     String?  // if any
+  coAuthors         String? // Co-Author names
+  sponsoredBy       String? // if any
 
   // *** ADDED THIS FIELD ***
-  proofUrl        String?  // Path to uploaded PDF proof
+  proofUrl String? // Path to uploaded PDF proof
 
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([facultyId])
 }
 
 // Section 4: Projects & Grants (Complete)
 model Project {
-  id              String   @id @default(uuid())
-  facultyId       String
-  faculty         FacultyProfile @relation(fields: [facultyId], references: [id])
+  id        String         @id @default(uuid())
+  facultyId String
+  faculty   FacultyProfile @relation(fields: [facultyId], references: [id])
 
   // Basic Info
-  academicYear    String   // e.g., "2023-2024" (June to May)
-  projectTitle    String   // Replaces 'title'
-  role            String   // PI, CO_PI, Other
-  status          String   // Ongoing, Completed, Cancelled
-  
+  academicYear String // e.g., "2023-2024" (June to May)
+  projectTitle String // Replaces 'title'
+  role         String // PI, CO_PI, Other
+  status       String // Ongoing, Completed, Cancelled
+
   // Faculty Details
-  facultyIncharge String   // Name of faculty incharge
-  coPiFaculty     String?  // Name of Co-PI
-  otherFaculty    String?  // Names of other associated faculty
+  facultyIncharge String // Name of faculty incharge
+  coPiFaculty     String? // Name of Co-PI
+  otherFaculty    String? // Names of other associated faculty
+
+  // NBA Criterion 6.2.4 / 6.2.5 / 6.2.6 categorization
+  category       String  @default("Sponsored Research") // Sponsored Research | Consultancy | Seed Money
+  amountUtilized Float? // Seed Money: amount utilized (Lacs)
+  outcomes       String? // Seed Money: outcomes of the project
 
   // Funding & Duration
-  fundingAgency   String
-  amount          Float    // In Lakhs
-  durationFrom    DateTime
-  durationTo      DateTime
-  
+  fundingAgency String
+  amount        Float // In Lakhs
+  durationFrom  DateTime
+  durationTo    DateTime
+
   // Donor / Contact Person Details
   donorContactName String?
   donorEmail       String?
@@ -234,119 +548,1045 @@ model Project {
   donorDesignation String?
 
   // Administrative Details
-  letterNo           String?  // Sanction Letter No
-  sanctionDate       DateTime? // Date of sanction Letter
-  riilNo             String?   // RIIL No.
+  letterNo     String? // Sanction Letter No
+  sanctionDate DateTime? // Date of sanction Letter
+  riilNo       String? // RIIL No.
 
   // Financial Installments
-  firstInstallment   String?
-  secondInstallment  String?
-  thirdInstallment   String?
+  firstInstallment  String?
+  secondInstallment String?
+  thirdInstallment  String?
 
   // Documents & Photos
-  hyperlinkDoc       String?  // Path to uploaded DOC/PDF
-  photos             String[] // Array of paths for sample photos
+  hyperlinkDoc String? // Path to uploaded DOC/PDF
+  photos       String[] // Array of paths for sample photos
 
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([facultyId])
 }
 
 // Section 4: Patents (Complete)
 model Patent {
-  id              String   @id @default(uuid())
-  facultyId       String
-  faculty         FacultyProfile @relation(fields: [facultyId], references: [id])
+  id        String         @id @default(uuid())
+  facultyId String
+  faculty   FacultyProfile @relation(fields: [facultyId], references: [id])
 
   // Basic Info
-  academicYear    String
-  patentType      String   // Product/Process/Design/Copyright
-  patentTitle     String
-  department      String
-  
+  academicYear String
+  patentType   String // Product/Process/Design/Copyright
+  patentTitle  String
+  department   String
+
   // People
-  facultyPI       String   // Principal Investigator
-  details         String   // Faculty/Students Details
+  facultyPI String // Principal Investigator
+  details   String // Faculty/Students Details
 
   // Registration & Agency
-  patentAgency    String
-  registrationType String  // National / International
-  applicationNo   String
-  
-  // Important Dates & References
-  fileDate            DateTime
-  publishedDate       DateTime?
-  publishedReference  String?
-  
-  patentNo            String?
-  grantedDate         DateTime?
-  grantedReference    String?
-  
-  // Status & Links
-  currentStatus       String   // Filed/Published/Granted
-  refLink             String?  // URL
+  patentAgency     String
+  registrationType String // National / International
+  applicationNo    String
 
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  // Important Dates & References
+  fileDate           DateTime
+  publishedDate      DateTime?
+  publishedReference String?
+
+  patentNo         String?
+  grantedDate      DateTime?
+  grantedReference String?
+
+  // Status & Links
+  currentStatus String // Filed/Published/Granted
+  refLink       String? // URL
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([facultyId])
 }
 
-// Section 5: FDPs / Workshops (Training)
+// Section 5: FDPs / Workshops (Training) - NBA Criterion 6.1.2 (Resource Person/Participant) & 6.1.5 (Organized by Dept)
 model Event {
-  id              String   @id @default(uuid())
-  facultyId       String
-  faculty         FacultyProfile @relation(fields: [facultyId], references: [id])
+  id        String         @id @default(uuid())
+  facultyId String
+  faculty   FacultyProfile @relation(fields: [facultyId], references: [id])
 
-  name            String
-  type            String   // FDP, Workshop, Seminar
-  organizer       String
-  startDate       DateTime
-  endDate         DateTime
-  durationDays    Int
+  name         String
+  type         String // FDP, Workshop, Seminar
+  role         String   @default("Organizer") // Organizer | Resource Person | Participant
+  location     String?
+  organizer    String
+  startDate    DateTime
+  endDate      DateTime
+  durationDays Int
 
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([facultyId])
+}
+
+// NBA Criterion 6.1.3 (MOOC Development) & 6.1.4 (MOOC Certification)
+model MoocRecord {
+  id        String         @id @default(uuid())
+  facultyId String
+  faculty   FacultyProfile @relation(fields: [facultyId], references: [id])
+
+  type          String // Developed | Certified
+  courseName    String
+  platform      String? // e.g. SWAYAM, NPTEL (for Developed)
+  offeredBy     String? // Certifying agency (for Certified)
+  gradeObtained String? // (for Certified)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([facultyId])
+}
+
+// NBA Criterion 6.1.7: Faculty Internship/Training/Collaboration with Industry
+model IndustryCollaboration {
+  id        String         @id @default(uuid())
+  facultyId String
+  faculty   FacultyProfile @relation(fields: [facultyId], references: [id])
+
+  title       String // Name of internship/training/collaboration
+  companyName String
+  place       String?
+  duration    String? // e.g. "3 months"
+  outcomes    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([facultyId])
 }
 
 // Section 6: PhD/PG Supervision
 model ThesisSupervision {
-  id              String   @id @default(uuid())
-  facultyId       String
-  faculty         FacultyProfile @relation(fields: [facultyId], references: [id])
+  id        String         @id @default(uuid())
+  facultyId String
+  faculty   FacultyProfile @relation(fields: [facultyId], references: [id])
 
-  studentName     String
-  program         String   // Ph.D., M.Tech
-  status          String   // Completed, Ongoing
-  year            Int
+  studentName String
+  program     String // Ph.D., M.Tech
+  status      String // Completed, Ongoing
+  year        Int
 
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([facultyId])
 }
 
 // Section 8: Professional Memberships (NBA 6.1.1)
 model Membership {
-  id           String   @id @default(uuid())
-  facultyId    String
-  faculty      FacultyProfile @relation(fields: [facultyId], references: [id])
+  id        String         @id @default(uuid())
+  facultyId String
+  faculty   FacultyProfile @relation(fields: [facultyId], references: [id])
 
-  societyName  String   // e.g., IEEE, ASME, ISTE
-  membershipId String? 
-  type         String   // e.g., National, International 
-  grade        String   // e.g., Life Member, Senior Member 
+  societyName  String // e.g., IEEE, ASME, ISTE
+  membershipId String?
+  type         String // e.g., National, International 
+  grade        String // e.g., Life Member, Senior Member 
 
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([facultyId])
 }
 
 // Section 9: Awards & Recognition
 model Award {
-  id          String   @id @default(uuid())
-  facultyId   String
-  faculty     FacultyProfile @relation(fields: [facultyId], references: [id])
+  id        String         @id @default(uuid())
+  facultyId String
+  faculty   FacultyProfile @relation(fields: [facultyId], references: [id])
 
   title       String
-  agency      String   // Who gave the award
+  agency      String // Who gave the award
   year        Int
   description String?
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([facultyId])
+}
+
+// --------------------------------------
+// 6. FACULTY ROLES: CLASS ADVISORS, PORTFOLIOS, DEPARTMENT LABORATORIES
+// --------------------------------------
+
+enum AssignmentRole {
+  INCHARGE
+  SUPPORT
+}
+
+enum PortfolioCategory {
+  ACADEMIC
+  ADMINISTRATIVE
+  STUDENT_DEVELOPMENT
+  DEPARTMENT_COORDINATOR
+}
+
+// Class/division-level faculty advisor assignment (distinct from the per-student
+// FacultyAdvisor link on StudentProfile)
+model ClassAdvisor {
+  id           String  @id @default(uuid())
+  academicYear String // e.g. "2026-27"
+  department   String  @default("Mechanical Engineering")
+  className    String // e.g. "S.Y. Mechanical", "T.Y.", "BTech."
+  division     String? // e.g. "Div I" / "Div II" / null (RAI has none)
+
+  facultyId String
+  faculty   FacultyProfile @relation("ClassAdvisorOf", fields: [facultyId], references: [id])
+
+  mobileNo String?
+  email    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([academicYear, className, division])
+  @@index([facultyId])
+  @@index([department])
+}
+
+// Departmental/institutional portfolio (academic, administrative, student development,
+// department coordinator roles)
+model Portfolio {
+  id               String            @id @default(uuid())
+  academicYear     String // e.g. "2026-27"
+  department       String            @default("Mechanical Engineering")
+  category         PortfolioCategory
+  name             String // Portfolio / coordinator title
+  responsibilities String?
+  link             String?
+
+  assignments PortfolioAssignment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([department])
+}
+
+model PortfolioAssignment {
+  id          String    @id @default(uuid())
+  portfolioId String
+  portfolio   Portfolio @relation(fields: [portfolioId], references: [id])
+
+  facultyId String?
+  faculty   FacultyProfile? @relation("PortfolioAssignments", fields: [facultyId], references: [id])
+  nameText  String? // used when the sheet lists a generic group, e.g. "All Faculty Advisors"
+
+  role AssignmentRole
+
+  createdAt DateTime @default(now())
+
+  @@index([portfolioId])
+  @@index([facultyId])
+}
+
+// Department laboratories, with an incharge and supporting faculty/staff
+model Laboratory {
+  id         String  @id @default(uuid())
+  name       String
+  department String  @default("Mechanical Engineering")
+  link       String?
+
+  assignments LabAssignment[]
+  equipment   LabEquipment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([department])
+}
+
+model LabAssignment {
+  id    String     @id @default(uuid())
+  labId String
+  lab   Laboratory @relation(fields: [labId], references: [id])
+
+  facultyId String?
+  faculty   FacultyProfile? @relation("LabAssignments", fields: [facultyId], references: [id])
+  nameText  String?
+
+  role AssignmentRole
+
+  createdAt DateTime @default(now())
+
+  @@index([labId])
+  @@index([facultyId])
+}
+
+// --------------------------------------
+// Infrastructure & Estate: lab equipment inventory, maintenance requests,
+// and standalone institute assets (classrooms, halls, etc.)
+// --------------------------------------
+
+model LabEquipment {
+  id           String    @id @default(uuid())
+  labId        String
+  lab          Laboratory @relation(fields: [labId], references: [id], onDelete: Cascade)
+  name         String
+  category     String?
+  quantity     Int       @default(1)
+  status       String    @default("Working") // Working | Under Repair | Decommissioned
+  purchaseDate DateTime?
+  remarks      String?
+
+  maintenanceRequests MaintenanceRequest[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([labId])
+  @@index([status])
+}
+
+model MaintenanceRequest {
+  id          String       @id @default(uuid())
+  equipmentId String
+  equipment   LabEquipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+
+  reportedById String?
+  reportedByFaculty FacultyProfile? @relation(fields: [reportedById], references: [id], onDelete: SetNull)
+
+  reportedByStudentId String?
+  reportedByStudent   StudentProfile? @relation(fields: [reportedByStudentId], references: [id], onDelete: SetNull)
+
+  issue           String
+  status          String    @default("Open") // Open | In Progress | Resolved
+  reportedAt      DateTime  @default(now())
+  resolvedAt      DateTime?
+  resolutionNotes String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([equipmentId])
+  @@index([status])
+  @@index([reportedById])
+  @@index([reportedByStudentId])
+}
+
+model InfrastructureAsset {
+  id         String  @id @default(uuid())
+  name       String
+  type       String?
+  building   String?
+  floor      String?
+  capacity   Int?
+  department String?
+  status     String  @default("Available") // Available | In Use | Under Maintenance | Decommissioned
+  remarks    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([department])
+  @@index([status])
+}
+
+// --------------------------------------
+// 7. CO-PO ATTAINMENT (NBA Criterion 3)
+// --------------------------------------
+
+model CourseOutcome {
+  id          String  @id @default(uuid())
+  courseId    String
+  course      Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  coNumber    String // "CO1"
+  description String
+  bloomLevel  String?
+
+  copoMappings      COPOMapping[]
+  examQuestions     ExamQuestion[]
+  feedback          CoExitFeedback[]
+  lessonPlanEntries LessonPlanEntry[]
+  questionBankItems QuestionBankItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([courseId, coNumber])
+}
+
+model ProgramOutcome {
+  id          String  @id @default(uuid())
+  poId        String  @unique // "PO1".."PO12", "PSO1".."PSO3"
+  description String
+  type        String  @default("PO") // "PO" | "PSO"
+  department  String? // null = generic (shared across all depts), set = dept-specific PSO
+
+  copoMappings COPOMapping[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([department])
+}
+
+model COPOMapping {
+  id               String         @id @default(uuid())
+  courseOutcomeId  String
+  courseOutcome    CourseOutcome  @relation(fields: [courseOutcomeId], references: [id], onDelete: Cascade)
+  poId             String
+  po               ProgramOutcome @relation(fields: [poId], references: [id])
+  correlationLevel Int // NBA 0-3 correlation scale (0=none, 3=high)
+
+  @@unique([courseOutcomeId, poId])
+  @@index([poId])
+}
+
+model Exam {
+  id           String    @id @default(uuid())
+  courseId     String
+  course       Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title        String
+  examType     String // "Internal" | "Mid Semester" | "End Semester" | "Assignment"
+  totalMarks   Int
+  examDate     DateTime?
+  academicYear String
+
+  // Question paper approval workflow (Examination & COE)
+  status            String          @default("Draft") // Draft | Submitted | Approved | Rejected
+  paperUrl          String? // uploads/<filename>
+  approvedById      String?
+  approvedBy        FacultyProfile? @relation(fields: [approvedById], references: [id])
+  approvedAt        DateTime?
+  moderationRemarks String?
+
+  questions           ExamQuestion[]
+  revaluationRequests RevaluationRequest[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([courseId])
+  @@index([status])
+}
+
+model ExamQuestion {
+  id              String         @id @default(uuid())
+  examId          String
+  exam            Exam           @relation(fields: [examId], references: [id], onDelete: Cascade)
+  label           String // "Q1a"
+  maxMarks        Float
+  courseOutcomeId String?
+  courseOutcome   CourseOutcome? @relation(fields: [courseOutcomeId], references: [id])
+
+  marks StudentMark[]
+
+  createdAt DateTime @default(now())
+
+  @@index([examId])
+  @@index([courseOutcomeId])
+}
+
+model StudentMark {
+  id            String         @id @default(uuid())
+  studentId     String
+  student       StudentProfile @relation(fields: [studentId], references: [id])
+  questionId    String
+  question      ExamQuestion   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  marksObtained Float
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([studentId, questionId])
+  @@index([questionId])
+}
+
+// Student-submitted course-exit feedback: per-CO self-rating, the indirect
+// attainment data source (course-exit survey).
+model CoExitFeedback {
+  id              String         @id @default(uuid())
+  studentId       String
+  student         StudentProfile @relation(fields: [studentId], references: [id])
+  courseOutcomeId String
+  courseOutcome   CourseOutcome  @relation(fields: [courseOutcomeId], references: [id], onDelete: Cascade)
+  rating          Int // 1-5
+  submittedAt     DateTime       @default(now())
+
+  @@unique([studentId, courseOutcomeId])
+  @@index([courseOutcomeId])
+}
+
+// Stakeholder (alumni/employer/graduate) PO survey configuration - indirect PO
+// attainment, scoped per department per academic year (not per-course: real
+// exit surveys are institution/department-wide, not tied to one course offering).
+model PoSurveyConfig {
+  id             String @id @default(uuid())
+  department     String
+  academicYear   String
+  scale          Int    @default(5) // Likert max: 3, 5, or 10
+  alumniWeight   Int    @default(34) // must sum to 100 with the two below
+  employerWeight Int    @default(33)
+  graduateWeight Int    @default(33)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([department, academicYear])
+}
+
+model PoSurveyResponse {
+  id             String   @id @default(uuid())
+  department     String
+  academicYear   String
+  surveyType     String // "Alumni" | "Employer" | "Graduate"
+  respondentName String?
+  ratings        Json // { "PO1": 4, "PO2": 5, ... } keyed by ProgramOutcome.poId
+  submittedAt    DateTime @default(now())
+
+  @@index([department, academicYear])
+}
+
+// --------------------------------------
+// Teaching-Learning Management
+// --------------------------------------
+
+// Unifies Teaching Plan + Lesson Plan + Daily Teaching Diary - all a "planned
+// vs actual topic delivery" record, one row per unit/topic.
+model LessonPlanEntry {
+  id              String         @id @default(uuid())
+  courseId        String
+  course          Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  unitTopic       String
+  courseOutcomeId String?
+  courseOutcome   CourseOutcome? @relation(fields: [courseOutcomeId], references: [id])
+  plannedDate     DateTime
+  actualDate      DateTime?
+  remarks         String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([courseId])
+}
+
+// Unifies Assignment/Tutorial/Quiz/Practical/Mini Project/PBL/Case Study -
+// all a titled task with a type tag, due date, and max marks.
+model CourseActivity {
+  id            String    @id @default(uuid())
+  courseId      String
+  course        Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  activityType  String // "Assignment" | "Tutorial" | "Quiz" | "Practical" | "Mini Project" | "PBL" | "Case Study"
+  title         String
+  description   String?
+  dueDate       DateTime?
+  maxMarks      Float?
+  attachmentUrl String? // uploads/<filename>
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([courseId])
+}
+
+// Video/NPTEL/Virtual Lab/MOOC/document link repository per course.
+model CourseMaterial {
+  id           String  @id @default(uuid())
+  courseId     String
+  course       Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  materialType String // "Video" | "NPTEL" | "Virtual Lab" | "MOOC" | "Document" | "Other"
+  title        String
+  url          String
+  description  String?
+
+  createdAt DateTime @default(now())
+
+  @@index([courseId])
+}
+
+// Standalone reusable question repository - deliberately not linked to
+// ExamQuestion; wiring auto-generated papers from this pool is a later phase.
+model QuestionBankItem {
+  id              String         @id @default(uuid())
+  courseId        String
+  course          Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  courseOutcomeId String?
+  courseOutcome   CourseOutcome? @relation(fields: [courseOutcomeId], references: [id])
+  questionText    String
+  marks           Float?
+  unit            String?
+  difficulty      String? // "Easy" | "Medium" | "Hard"
+
+  createdAt DateTime @default(now())
+
+  @@index([courseId])
+}
+
+// --------------------------------------
+// Examination & COE
+// --------------------------------------
+
+// One row per student per semester (not per-course) - a hall ticket lists
+// all of a student's courses for the term, not just one.
+model ExamSeatAllocation {
+  id           String         @id @default(uuid())
+  studentId    String
+  student      StudentProfile @relation(fields: [studentId], references: [id])
+  academicYear String
+  semester     Int
+  seatNumber   String?
+  examCenter   String?
+  generatedAt  DateTime       @default(now())
+
+  @@unique([studentId, academicYear, semester])
+}
+
+// Student-initiated, course-scoped revaluation request.
+model RevaluationRequest {
+  id           String         @id @default(uuid())
+  studentId    String
+  student      StudentProfile @relation(fields: [studentId], references: [id])
+  courseId     String
+  course       Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  examId       String?
+  exam         Exam?          @relation(fields: [examId], references: [id])
+  academicYear String
+  semester     Int
+  reason       String
+  status       String         @default("Pending") // Pending | Approved | Rejected | Completed
+  requestedAt  DateTime       @default(now())
+  resolvedAt   DateTime?
+  revisedMarks Float?
+  remarks      String?
+
+  @@index([studentId])
+  @@index([courseId])
+  @@index([status])
+}
+
+// --------------------------------------
+// Student Grievance Redressal: any departmental problem a student raises,
+// routed by category to the respective authority, always CC'ing the
+// faculty advisor + HOD. Deadline is set manually by the routed authority
+// (no fixed SLA), which is why it's nullable and set in a separate step
+// from submission.
+// --------------------------------------
+
+model StudentGrievance {
+  id              String   @id @default(uuid())
+  studentId       String
+  student         StudentProfile @relation(fields: [studentId], references: [id])
+  category        String   // Academic | Infrastructure | Library | Administrative | Other
+  subject         String
+  description     String
+  status          String   @default("Open") // Open | InProgress | Resolved | Rejected
+  deadline        DateTime?
+  submittedAt     DateTime @default(now())
+  deadlineSetAt   DateTime?
+  deadlineSetById String?
+  deadlineSetBy   User?    @relation(fields: [deadlineSetById], references: [id])
+  resolvedAt      DateTime?
+  resolutionNotes String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  notifications GrievanceNotification[]
+
+  @@index([studentId])
+  @@index([status])
+  @@index([category])
+}
+
+model GrievanceNotification {
+  id           String           @id @default(uuid())
+  grievanceId  String
+  grievance    StudentGrievance @relation(fields: [grievanceId], references: [id], onDelete: Cascade)
+  type         String           // Raised | DeadlineSet | Resolved
+  recipients   String           // comma-separated emails actually targeted, for the tracker's audit trail
+  success      Boolean          @default(true)
+  errorMessage String?
+  sentAt       DateTime         @default(now())
+
+  @@index([grievanceId])
+}
+
+// --------------------------------------
+// Admission Management
+// --------------------------------------
+
+model AdmissionApplication {
+  id            String @id @default(uuid())
+  applicationNo String @unique // "ADM-2026-0001"
+
+  firstName       String
+  middleName      String?
+  lastName        String
+  gender          String?
+  dob             DateTime?
+  contactNo       String?
+  personalEmail   String?
+  address         String?
+  guardianName    String?
+  guardianContact String?
+
+  department    String
+  program       String?
+  admissionYear String // batch, "2026-2027"
+  admissionType String  @default("Regular") // Regular | Lateral Entry | Supernumerary | Multiple Entry (same values as StudentProfile.admissionType)
+  quota         String // CAP | Institute Level | NRI | Management
+  category      String? // Open | OBC | SC | ST | EWS | TFWS | PWD
+  income        Float? // annual family income, for EWS/scholarship eligibility downstream
+
+  previousInstitute  String?
+  previousPercentage Float?
+  entranceExamName   String?
+  entranceExamScore  Float?
+
+  status String @default("Submitted")
+  // Submitted -> UnderVerification -> Verified -> MeritListed -> SeatAllocated -> Confirmed
+  //                                                                            -> Cancelled / Migrated (from most states)
+
+  verifiedById        String?
+  verifiedBy          FacultyProfile? @relation(fields: [verifiedById], references: [id])
+  verifiedAt          DateTime?
+  verificationRemarks String?
+
+  meritScore Float?
+  meritRank  Int?
+
+  allocatedDivision String?
+  allocatedRollNo   String?
+
+  admissionFeeAmount Float?
+  admissionFeePaid   Boolean   @default(false)
+  admissionFeePaidAt DateTime?
+
+  confirmedStudentId String?         @unique
+  confirmedStudent   StudentProfile? @relation(fields: [confirmedStudentId], references: [id])
+  confirmedAt        DateTime?
+
+  cancelledAt        DateTime?
+  cancellationReason String?
+  migratedTo         String? // destination institute, for Migration sub-module
+
+  documents ApplicationDocument[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([department])
+  @@index([admissionYear])
+  @@index([status])
+}
+
+model ApplicationDocument {
+  id            String               @id @default(uuid())
+  applicationId String
+  application   AdmissionApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  docType       String // "10th Marksheet" | "12th Marksheet" | "Domicile Certificate" | "Caste Certificate" | "Income Certificate" | "Entrance Scorecard" | "Photo" | "Other"
+  url           String // uploads/<filename>, same convention as everywhere else
+  uploadedAt    DateTime             @default(now())
+
+  @@index([applicationId])
+}
+
+model SeatMatrix {
+  id           String  @id @default(uuid())
+  department   String
+  academicYear String
+  program      String?
+  category     String // Open | OBC | SC | ST | EWS | TFWS | PWD
+  quota        String // CAP | Institute Level | NRI | Management
+  totalSeats   Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([department, academicYear, program, category, quota])
+}
+
+// --------------------------------------
+// Fees & Finance
+// --------------------------------------
+
+model FeeStructure {
+  id             String  @id @default(uuid())
+  department     String
+  program        String? // null = applies to all programs in the department
+  academicYear   String
+  semester       Int
+  tuitionFee     Float   @default(0)
+  examFee        Float   @default(0)
+  developmentFee Float   @default(0)
+  otherFee       Float   @default(0)
+  // total is computed at read time (tuitionFee+examFee+developmentFee+otherFee), not stored
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([department, program, academicYear, semester])
+}
+
+model FeePayment {
+  id           String          @id @default(uuid())
+  studentId    String
+  student      StudentProfile  @relation(fields: [studentId], references: [id])
+  academicYear String
+  semester     Int
+  receiptNo    String          @unique // "RCPT-2026-0001"
+  amount       Float
+  type         String          @default("Payment") // Payment | Scholarship | Refund
+  paymentMode  String          @default("Cash") // Cash | Cheque | DD | Online | Bank Transfer
+  paymentDate  DateTime        @default(now())
+  remarks      String?
+  recordedById String?
+  recordedBy   FacultyProfile? @relation(fields: [recordedById], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([studentId])
+  @@index([academicYear])
+}
+
+// --------------------------------------
+// Library Management
+// --------------------------------------
+
+model Book {
+  id          String  @id @default(uuid())
+  isbn        String?
+  title       String
+  author      String
+  publisher   String?
+  edition     String?
+  category    String? // subject/department area, free text
+  totalCopies Int     @default(1)
+  // availableCopies is computed at read time (totalCopies - count of currently "Issued" BookIssue rows), not stored
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  issues BookIssue[]
+}
+
+model BookIssue {
+  id     String @id @default(uuid())
+  bookId String
+  book   Book   @relation(fields: [bookId], references: [id])
+
+  studentId String?
+  student   StudentProfile? @relation(fields: [studentId], references: [id])
+  facultyId String?
+  faculty   FacultyProfile? @relation("LibraryBorrower", fields: [facultyId], references: [id])
+  // exactly one of studentId/facultyId must be set - enforced in the controller, not the schema
+
+  issuedById String?
+  issuedBy   FacultyProfile? @relation("LibraryIssuedBy", fields: [issuedById], references: [id])
+
+  issueDate  DateTime  @default(now())
+  dueDate    DateTime
+  returnDate DateTime?
+  status     String    @default("Issued") // Issued | Returned | Lost
+
+  fineAmount Float     @default(0)
+  finePaid   Boolean   @default(false)
+  finePaidAt DateTime?
+  remarks    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([studentId])
+  @@index([facultyId])
+  @@index([status])
+  @@index([bookId])
+}
+
+// --------------------------------------
+// Research & Innovation
+// --------------------------------------
+
+model StudentInnovation {
+  id           String         @id @default(uuid())
+  studentId    String
+  student      StudentProfile @relation(fields: [studentId], references: [id])
+  title        String
+  description  String
+  category     String? // Product | Process | Software | Social Innovation | Startup Idea
+  academicYear String
+
+  mentorId String?
+  mentor   FacultyProfile? @relation("InnovationMentor", fields: [mentorId], references: [id])
+
+  status        String    @default("Submitted") // Submitted | UnderReview | Approved | Rejected
+  reviewRemarks String?
+  reviewedAt    DateTime?
+  ipFiled       Boolean   @default(false) // informational only - no FK to Patent
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([studentId])
+  @@index([status])
+}
+
+// --------------------------------------
+// Accreditation
+// --------------------------------------
+
+model DepartmentProfile {
+  id               String  @id @default(uuid())
+  department       String  @unique
+  vision           String?
+  mission          String?
+  sanctionedIntake Int?
+  establishedYear  Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ProgramEducationalObjective {
+  id          String @id @default(uuid())
+  peoId       String // "PEO1", "PEO2"...
+  description String
+  department  String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([peoId, department])
+  @@index([department])
+}
+
+model AcademicAudit {
+  id           String   @id @default(uuid())
+  department   String
+  academicYear String
+  auditDate    DateTime
+  auditors     String? // names of the audit committee, free text
+  findings     String
+  actionTaken  String?
+  status       String   @default("Open") // Open | Closed
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([department])
+  @@index([status])
+}
+
+// --------------------------------------
+// Faculty Performance Management System (FPMS)
+// --------------------------------------
+
+model FpmsCycle {
+  id              String    @id @default(uuid())
+  appraisalPeriod String    @unique // "2025-2026"
+  startDate       DateTime?
+  endDate         DateTime?
+  status          String    @default("Open") // Open | Closed
+  createdAt       DateTime  @default(now())
+
+  appraisals FpmsAppraisal[]
+}
+
+model FpmsAppraisal {
+  id        String         @id @default(uuid())
+  cycleId   String
+  cycle     FpmsCycle      @relation(fields: [cycleId], references: [id])
+  facultyId String
+  faculty   FacultyProfile @relation("FpmsAppraisals", fields: [facultyId], references: [id])
+  cadre     String // "Professor" | "Associate Professor" | "Assistant Professor" - snapshot of
+  // FacultyProfile.designation at creation time, stable even if promoted mid-cycle
+
+  status String @default("Draft") // Draft -> SelfAppraised -> RptOReviewed -> RevOFinalized -> Communicated
+
+  finalQuantScore     Float?
+  finalQualScore      Float?
+  finalScore          Float? // 0.75*finalQuantScore + 0.25*finalQualScore
+  finalGrade          String? // A+ / A / B+ / B / C
+  performanceStanding String? // Outstanding / Excellent / Good / Needs Improvement / Unsatisfactory
+
+  rptoUserId     String?
+  rptoComments   String?
+  rptoReviewedAt DateTime?
+
+  revoUserId        String? // User.id of an ADMIN/SUPERADMIN account
+  revoJustification String?
+  revoFinalizedAt   DateTime?
+
+  communicatedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  kpiScores         FpmsKpiScore[]
+  qualitativeScores FpmsQualitativeScore[]
+  grievances        FpmsGrievance[]
+
+  @@unique([cycleId, facultyId])
+  @@index([facultyId])
+  @@index([status])
+}
+
+model FpmsKpiScore {
+  id          String        @id @default(uuid())
+  appraisalId String
+  appraisal   FpmsAppraisal @relation(fields: [appraisalId], references: [id], onDelete: Cascade)
+  kpiId       String // "A.1".."E.5" - matches server/src/config/fpmsKpiConfig.ts (static, not a DB FK)
+  category    String // "A".."E", denormalized for fast per-category subtotal queries
+
+  selfClaimedPct Int? // 0/25/50/75/100 band
+  selfScore      Float? // band% * maxMarks(kpiId, cadre) from config
+  evidenceUrl    String?
+  evidenceNote   String?
+
+  rptoAwardedPct Int? // must be <= selfClaimedPct, enforced server-side
+  rptoScore      Float?
+  rptoRemark     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([appraisalId, kpiId])
+  @@index([appraisalId])
+}
+
+model FpmsQualitativeScore {
+  id            String        @id @default(uuid())
+  appraisalId   String
+  appraisal     FpmsAppraisal @relation(fields: [appraisalId], references: [id], onDelete: Cascade)
+  parameterId   String // "Q1".."Q8"
+  parameterName String
+
+  selfScore     Int?
+  selfNarrative String?
+  rptoScore     Int?
+  rptoRemark    String?
+  revoScore     Int?
+  revoRemark    String?
+
+  @@unique([appraisalId, parameterId])
+  @@index([appraisalId])
+}
+
+model FpmsGrievance {
+  id            String          @id @default(uuid())
+  appraisalId   String
+  appraisal     FpmsAppraisal   @relation(fields: [appraisalId], references: [id])
+  submittedById String
+  submittedBy   FacultyProfile  @relation("FpmsGrievanceSubmitter", fields: [submittedById], references: [id])
+  reason        String
+  status        String          @default("Pending") // Pending | UnderReview | Resolved | Rejected
+  submittedAt   DateTime        @default(now())
+  resolvedAt    DateTime?
+  resolvedById  String?
+  resolvedBy    FacultyProfile? @relation("FpmsGrievanceResolver", fields: [resolvedById], references: [id])
+  remarks       String?
+
+  @@index([appraisalId])
+  @@index([status])
 }

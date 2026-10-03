@@ -38,10 +38,7 @@ const fileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCa
   if (extname && mimetype) {
     return cb(null, true);
   } else {
-    // Corrected: Log warning and ALLOW the file for now.
-    console.warn(`[Upload Warning] File type mismatch but ALLOWING upload for debugging.`);
-    console.warn(`[Upload Warning] File: ${file.originalname}, Mime: ${file.mimetype}`);
-    return cb(null, true);
+    cb(new Error(`Unsupported file type: ${file.originalname} (${file.mimetype}). Allowed types: jpeg, jpg, png, pdf, doc, docx.`));
   }
 };
 

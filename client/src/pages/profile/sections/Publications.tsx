@@ -27,7 +27,10 @@ const getAcademicYears = () => {
   return years;
 };
 
+import { useProfile } from '../ProfileContext';
+
 const Publications = () => {
+  const { facultyId, getApiUrl } = useProfile();
   const [publications, setPublications] = useState<any[]>([]);
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -61,17 +64,18 @@ const Publications = () => {
 
   const [formData, setFormData] = useState(initialForm);
 
-  // Fetch from the NEW publication endpoint
+  // Fetch from the publication endpoint
   const fetchData = async () => {
     try {
-      const res = await axios.get('/api/publications', {
+      const url = getApiUrl('/api/publications');
+      const res = await axios.get(url, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setPublications(res.data);
     } catch (err) { console.error(err); }
   };
 
-  useEffect(() => { fetchData(); }, []);
+  useEffect(() => { fetchData(); }, [facultyId]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -83,12 +87,13 @@ const Publications = () => {
       return;
     }
     try {
+      const payload = { ...formData, facultyId };
       if (editingId) {
-        await axios.put(`/api/publications/${editingId}`, formData, {
+        await axios.put(`/api/publications/${editingId}`, payload, {
           headers: { Authorization: `Bearer ${token}` }
         });
       } else {
-        await axios.post('/api/publications', formData, {
+        await axios.post('/api/publications', payload, {
           headers: { Authorization: `Bearer ${token}` }
         });
       }

@@ -13,6 +13,8 @@ import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store/store';
 
+import { useProfile } from '../ProfileContext';
+
 interface Qualification {
   id: string;
   degree: string;
@@ -22,6 +24,7 @@ interface Qualification {
 }
 
 const Qualifications = () => {
+  const { facultyId } = useProfile();
   const [quals, setQuals] = useState<Qualification[]>([]);
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -34,7 +37,8 @@ const Qualifications = () => {
 
   const fetchData = async () => {
     try {
-      const res = await axios.get('/api/profile/me', {
+      const url = facultyId ? `/api/profile/${facultyId}` : '/api/profile/me';
+      const res = await axios.get(url, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.data.qualifications) {
@@ -45,16 +49,17 @@ const Qualifications = () => {
     }
   };
 
-  useEffect(() => { fetchData(); }, []);
+  useEffect(() => { fetchData(); }, [facultyId]);
 
   const handleSave = async () => {
     try {
+      const payload = { ...formData, facultyId };
       if (editingId) {
-        await axios.put(`/api/profile/qualification/${editingId}`, formData, {
+        await axios.put(`/api/profile/qualification/${editingId}`, payload, {
           headers: { Authorization: `Bearer ${token}` }
         });
       } else {
-        await axios.post('/api/profile/qualification', formData, {
+        await axios.post('/api/profile/qualification', payload, {
           headers: { Authorization: `Bearer ${token}` }
         });
       }

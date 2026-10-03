@@ -1,21 +1,19 @@
 // server/src/controllers/patentController.ts
 import { Response } from "express";
 import { AuthRequest } from "../middlewares/authMiddleware";
-import { PrismaClient } from "@prisma/client";
+import { resolveFacultyProfile, isAuthorizedForFaculty } from "../utils/facultyHelper";
+import prisma from "../lib/prisma";
 
-const prisma = new PrismaClient();
-
-// 1. Get My Patents
+// 1. Get Patents (My or Target Faculty)
 export const getMyPatents = async (req: AuthRequest, res: Response) => {
   try {
-    const userId = req.user!.userId;
-    const profile = await prisma.facultyProfile.findUnique({ where: { userId } });
+    const profile = await resolveFacultyProfile(req);
 
     if (!profile) return res.status(404).send("Profile not found");
 
     const patents = await prisma.patent.findMany({
       where: { facultyId: profile.id },
-      //orderBy: { createdAt: 'desc' }
+      orderBy: { fileDate: 'desc' }
     });
     res.json(patents);
   } catch (error) {
@@ -26,12 +24,10 @@ export const getMyPatents = async (req: AuthRequest, res: Response) => {
 // 2. Add Patent
 export const createPatent = async (req: AuthRequest, res: Response) => {
   try {
-    const userId = req.user!.userId;
-    const profile = await prisma.facultyProfile.findUnique({ where: { userId } });
+    const profile = await resolveFacultyProfile(req);
 
     if (!profile) return res.status(404).send("Profile not found");
 
-    // Helper to parse dates safely
     const parseDate = (d: any) => (d && d !== '') ? new Date(d) : null;
 
     const patent = await prisma.patent.create({
@@ -39,20 +35,18 @@ export const createPatent = async (req: AuthRequest, res: Response) => {
         facultyId: profile.id,
         academicYear: req.body.academicYear,
         patentType: req.body.patentType,
-        patentTitle: req.body.patentTitle,
+        patentTitle: req.body.patentTitle || req.body.title,
         department: req.body.department,
 
-        facultyPI: req.body.facultyPI,
-        details: req.body.details,
+        facultyPI: req.body.facultyPI || req.body.inventors,
+        details: req.body.details || req.body.assignee,
 
-        patentAgency: req.body.patentAgency,
+        patentAgency: req.body.patentAgency || req.body.country,
         registrationType: req.body.registrationType,
         applicationNo: req.body.applicationNo,
 
-        // Required Date
         fileDate: new Date(req.body.fileDate),
 
-        // Optional Dates & Fields
         publishedDate: parseDate(req.body.publishedDate),
         publishedReference: req.body.publishedReference,
 
@@ -60,7 +54,7 @@ export const createPatent = async (req: AuthRequest, res: Response) => {
         grantedDate: parseDate(req.body.grantedDate),
         grantedReference: req.body.grantedReference,
 
-        currentStatus: req.body.currentStatus,
+        currentStatus: req.body.currentStatus || req.body.status || 'Filed',
         refLink: req.body.refLink
       }
     });
@@ -76,6 +70,17 @@ export const createPatent = async (req: AuthRequest, res: Response) => {
 export const deletePatent = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
+
+    const patent = await prisma.patent.findUnique({ where: { id } });
+    if (!patent) return res.status(404).json({ message: "Patent not found" });
+
+    if (!isAuthorizedForFaculty(req, patent.facultyId)) {
+      const profile = await prisma.facultyProfile.findUnique({ where: { userId: req.user!.userId } });
+      if (!profile || patent.facultyId !== profile.id) {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+    }
+
     await prisma.patent.delete({ where: { id } });
     res.json({ message: "Patent deleted" });
   } catch (error) {
@@ -87,17 +92,19 @@ export const deletePatent = async (req: AuthRequest, res: Response) => {
 export const updatePatent = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const userId = req.user!.userId;
-    const profile = await prisma.facultyProfile.findUnique({ where: { userId } });
-
-    if (!profile) return res.status(404).send("Profile not found");
 
     const patent = await prisma.patent.findUnique({ where: { id } });
-    if (!patent || patent.facultyId !== profile.id) {
-      return res.status(404).json({ message: "Patent not found or unauthorized" });
+    if (!patent) {
+      return res.status(404).json({ message: "Patent not found" });
     }
 
-    // Helper to parse dates safely
+    if (!isAuthorizedForFaculty(req, patent.facultyId)) {
+      const profile = await prisma.facultyProfile.findUnique({ where: { userId: req.user!.userId } });
+      if (!profile || patent.facultyId !== profile.id) {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+    }
+
     const parseDate = (d: any) => (d && d !== '') ? new Date(d) : null;
 
     const updatedPatent = await prisma.patent.update({
@@ -105,20 +112,20 @@ export const updatePatent = async (req: AuthRequest, res: Response) => {
       data: {
         academicYear: req.body.academicYear,
         patentType: req.body.patentType,
-        patentTitle: req.body.patentTitle,
+        patentTitle: req.body.patentTitle || req.body.title,
         department: req.body.department,
-        facultyPI: req.body.facultyPI,
-        details: req.body.details,
-        patentAgency: req.body.patentAgency,
+        facultyPI: req.body.facultyPI || req.body.inventors,
+        details: req.body.details || req.body.assignee,
+        patentAgency: req.body.patentAgency || req.body.country,
         registrationType: req.body.registrationType,
         applicationNo: req.body.applicationNo,
-        fileDate: new Date(req.body.fileDate), // Required
+        fileDate: new Date(req.body.fileDate),
         publishedDate: parseDate(req.body.publishedDate),
         publishedReference: req.body.publishedReference,
         patentNo: req.body.patentNo,
         grantedDate: parseDate(req.body.grantedDate),
         grantedReference: req.body.grantedReference,
-        currentStatus: req.body.currentStatus,
+        currentStatus: req.body.currentStatus || req.body.status,
         refLink: req.body.refLink
       }
     });

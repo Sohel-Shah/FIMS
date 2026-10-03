@@ -1,21 +1,14 @@
 // server/src/controllers/qualificationController.ts
 import { Response } from "express";
-import { PrismaClient } from "@prisma/client";
 import { AuthRequest } from "../middlewares/authMiddleware";
-
-const prisma = new PrismaClient();
+import { resolveFacultyProfile, isAuthorizedForFaculty } from "../utils/facultyHelper";
+import prisma from "../lib/prisma";
 
 // 1. Add a New Qualification
-// server/src/controllers/qualificationController.ts
-
 export const addQualification = async (req: AuthRequest, res: Response) => {
   try {
     const { degree, specialization, university, yearOfPassing } = req.body;
-    const userId = req.user!.userId;
-
-    const profile = await prisma.facultyProfile.findUnique({
-      where: { userId }
-    });
+    const profile = await resolveFacultyProfile(req);
 
     if (!profile) {
       return res.status(400).json({ message: "Please save Personal Info first" });
@@ -23,12 +16,11 @@ export const addQualification = async (req: AuthRequest, res: Response) => {
 
     const newQual = await prisma.qualification.create({
       data: {
-        facultyId: profile.id, // <--- Correct Key
+        facultyId: profile.id,
         degree,
-        specialization,        // <--- Matches schema
-        university,            // <--- Matches schema
-        yearOfPassing: parseInt(yearOfPassing), // <--- Must be an Integer
-        // proofUrl is optional, so we can skip it for now
+        specialization,
+        university,
+        yearOfPassing: parseInt(yearOfPassing),
       }
     });
 
@@ -42,7 +34,17 @@ export const addQualification = async (req: AuthRequest, res: Response) => {
 // 2. Delete a Qualification
 export const deleteQualification = async (req: AuthRequest, res: Response) => {
   try {
-    const { id } = req.params; // Get the ID from the URL
+    const { id } = req.params;
+
+    const qualification = await prisma.qualification.findUnique({ where: { id } });
+    if (!qualification) return res.status(404).json({ message: "Qualification not found" });
+
+    if (!isAuthorizedForFaculty(req, qualification.facultyId)) {
+      const profile = await prisma.facultyProfile.findUnique({ where: { userId: req.user!.userId } });
+      if (!profile || qualification.facultyId !== profile.id) {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+    }
 
     await prisma.qualification.delete({
       where: { id }
@@ -59,16 +61,15 @@ export const updateQualification = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { degree, specialization, university, yearOfPassing } = req.body;
-    const userId = req.user!.userId;
 
-    const profile = await prisma.facultyProfile.findUnique({ where: { userId } });
-
-    if (!profile) return res.status(400).json({ message: "Profile not found" });
-
-    // Verify ownership
     const qualification = await prisma.qualification.findUnique({ where: { id } });
-    if (!qualification || qualification.facultyId !== profile.id) {
-      return res.status(404).json({ message: "Qualification not found or unauthorized" });
+    if (!qualification) return res.status(404).json({ message: "Qualification not found" });
+
+    if (!isAuthorizedForFaculty(req, qualification.facultyId)) {
+      const profile = await prisma.facultyProfile.findUnique({ where: { userId: req.user!.userId } });
+      if (!profile || qualification.facultyId !== profile.id) {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
     }
 
     const updatedQual = await prisma.qualification.update({

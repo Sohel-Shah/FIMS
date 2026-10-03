@@ -13,9 +13,12 @@ import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store/store';
 
+import { useProfile } from '../ProfileContext';
+
 const STATUS_OPTIONS = ["Filed", "Published", "Granted"];
 
 const Patents = () => {
+  const { facultyId, getApiUrl } = useProfile();
   const [patents, setPatents] = useState<any[]>([]);
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -36,14 +39,15 @@ const Patents = () => {
 
   const fetchData = async () => {
     try {
-      const res = await axios.get('/api/patents', {
+      const url = getApiUrl('/api/patents');
+      const res = await axios.get(url, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setPatents(res.data);
     } catch (err) { console.error(err); }
   };
 
-  useEffect(() => { fetchData(); }, []);
+  useEffect(() => { fetchData(); }, [facultyId]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -56,12 +60,13 @@ const Patents = () => {
     }
 
     try {
+      const payload = { ...formData, facultyId };
       if (editingId) {
-        await axios.put(`/api/patents/${editingId}`, formData, {
+        await axios.put(`/api/patents/${editingId}`, payload, {
           headers: { Authorization: `Bearer ${token}` }
         });
       } else {
-        await axios.post('/api/patents', formData, {
+        await axios.post('/api/patents', payload, {
           headers: { Authorization: `Bearer ${token}` }
         });
       }

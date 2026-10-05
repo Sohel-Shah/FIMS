@@ -1514,13 +1514,13 @@ export const getDepartmentSummary = async (req: AuthRequest, res: Response) => {
 
     profiles.forEach(p => {
       // Qualifications
-      const hasPhd = p.qualifications.some(q =>
-        q.degree.toLowerCase().includes('ph') || q.degree.toLowerCase().includes('doc')
+      const hasPhd = (p.qualifications || []).some(q =>
+        q.degree && (q.degree.toLowerCase().includes('ph') || q.degree.toLowerCase().includes('doc'))
       );
       if (hasPhd) phds++;
 
       // Designation
-      const desig = p.designation.toLowerCase();
+      const desig = (p.designation || '').toLowerCase();
       if (desig.includes('associate professor')) associateProfs++;
       else if (desig.includes('assistant professor')) assistantProfs++;
       else if (desig.includes('professor') && !desig.includes('assistant') && !desig.includes('associate')) professors++;

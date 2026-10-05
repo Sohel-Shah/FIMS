@@ -281,7 +281,7 @@ const Consultancy = () => {
                     <Box sx={{ display: 'flex', gap: 1 }}>
                       {row.hyperlinkDoc && (
                         <Tooltip title="View Sanction / Report Document">
-                          <IconButton href={`http://localhost:5001/${row.hyperlinkDoc}`} target="_blank" size="small" color="primary">
+                          <IconButton href={`/${row.hyperlinkDoc.replace(/^\/+/, '')}`} target="_blank" size="small" color="primary">
                             <AttachFileIcon fontSize="small" />
                           </IconButton>
                         </Tooltip>

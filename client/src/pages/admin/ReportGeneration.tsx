@@ -215,10 +215,7 @@ export const ReportGeneration = () => {
     if (!path) return undefined;
     const cleanPath = path.replace(/\\/g, '/');
     if (cleanPath.startsWith('http')) return cleanPath;
-    const hostname = window.location.hostname;
-    const baseUrl = `http://${hostname}:5001`;
-    const relativePath = cleanPath.startsWith('/') ? cleanPath : `/${cleanPath}`;
-    return `${baseUrl}${relativePath}`;
+    return cleanPath.startsWith('/') ? cleanPath : `/${cleanPath}`;
   };
 
   // --- Faculty CV Download Handler ---

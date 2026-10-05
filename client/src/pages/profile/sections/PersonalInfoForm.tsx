@@ -118,11 +118,8 @@ const PersonalInfoForm = () => {
         const getUrl = (path: string) => {
           if (!path) return '';
           if (path.startsWith('http')) return path;
-          // Robust Fix: Construct Key API URL dynamically
-          const hostname = window.location.hostname;
-          const baseUrl = `http://${hostname}:5001`;
           const relativePath = path.startsWith('/') ? path : `/${path}`;
-          return `${baseUrl}${relativePath.replace(/\\/g, '/')}`;
+          return relativePath.replace(/\\/g, '/');
         };
 
         setUrls({

@@ -9,12 +9,6 @@ import {
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../store/store';
 
-// Helper to get robust API URL
-const getApiUrl = () => {
-    const hostname = window.location.hostname;
-    return `http://${hostname}:5001`;
-};
-
 const departments = [
     "All Departments",
     "Computer Engineering",
@@ -43,8 +37,7 @@ const SuperAdminDashboard = () => {
     const fetchStats = async (dept: string) => {
         setLoading(true);
         try {
-            const baseUrl = getApiUrl();
-            const response = await axios.get(`${baseUrl}/api/profile/summary`, {
+            const response = await axios.get('/api/profile/summary', {
                 headers,
                 params: { department: dept }
             });
@@ -136,7 +129,7 @@ const SuperAdminDashboard = () => {
                                             <TableRow key={profile.id} hover>
                                                 <TableCell>
                                                     <Avatar
-                                                        src={profile.photoUrl ? `${getApiUrl()}/${profile.photoUrl}` : undefined}
+                                                        src={profile.photoUrl ? (profile.photoUrl.startsWith('http') ? profile.photoUrl : `/${profile.photoUrl.replace(/^\/+/, '')}`) : undefined}
                                                         alt={profile.name}
                                                     >
                                                         {profile.name[0]}

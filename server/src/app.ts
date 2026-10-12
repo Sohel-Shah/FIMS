@@ -32,6 +32,8 @@ import curriculumRoutes from "./routes/curriculumRoutes";
 import grievanceRoutes from "./routes/grievanceRoutes";
 import academicPlannerRoutes from "./routes/academicPlannerRoutes";
 import studioApiRoutes from "./routes/studioApiRoutes";
+import authorityRoutes from "./routes/authorityRoutes";
+import programRoutes from "./routes/programRoutes";
 
 const app = express();
 
@@ -103,6 +105,8 @@ app.use("/api/curriculum", curriculumRoutes);
 app.use("/api/grievances", grievanceRoutes);
 app.use("/api/v2/academic-planner", academicPlannerRoutes);
 app.use("/api/academic-planner", academicPlannerRoutes);
+app.use("/api/authorities", authorityRoutes);
+app.use("/api/programs", programRoutes);
 app.use("/api", studioApiRoutes);
 
 // API Health Check

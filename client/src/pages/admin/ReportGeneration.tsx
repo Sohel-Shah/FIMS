@@ -22,14 +22,22 @@ import {
   AssignmentInd as AdvisorIcon,
   Assessment as AssessmentIcon,
   Sort as SortIcon,
-  RestartAlt as RestartAltIcon
+  RestartAlt as RestartAltIcon,
+  PlayArrow as PlayArrowIcon
 } from '@mui/icons-material';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import { useNavigate, useLocation } from 'react-router-dom';
 import type { RootState } from '../../store/store';
 import StudentAcademicsDialog from './StudentAcademicsDialog';
-import { getBranchLabel } from '../../utils/studentGrouping';
+import {
+  getBranchLabel,
+  matchAcademicLevel,
+  getLevelCategory,
+  getAvailableYearLevels,
+  matchBranch
+} from '../../utils/studentGrouping';
+import { getCurrentAcademicYear } from '../../utils/academicYear';
 
 const STANDARD_DEPARTMENTS = [
   "All Departments",
@@ -56,7 +64,9 @@ const STANDARD_FACULTY_DESIGNATIONS = [
   "Professor of Practice",
   "Tenure Assistant Professor",
   "Assistant Professor (Contractual)",
+  "Emeritus Professor",
   "Adjunct Faculty",
+  "Visiting Faculty",
   "Lab Assistant",
   "Non-Teaching Staff",
   "Chief Warden / Hostel Manager",
@@ -65,21 +75,24 @@ const STANDARD_FACULTY_DESIGNATIONS = [
   "Clerk"
 ];
 
-const STANDARD_STUDENT_YEARS = [
-  "All Years",
-  "First Year",
-  "Second Year",
-  "Third Year",
-  "Final Year",
-  "Graduated"
-];
 
 const STUDENT_ADMISSION_TYPES = [
   "All Types",
   "Regular",
   "Lateral Entry",
+  "Transfer",
   "Supernumerary",
-  "Multiple Entry"
+  "Multiple Entry",
+  "Other"
+];
+
+const STUDENT_STATUS_OPTIONS = [
+  "All Statuses",
+  "Active",
+  "Inactive",
+  "Graduated",
+  "Terminated",
+  "Suspended"
 ];
 
 const FACULTY_QUICK_TAGS = [
@@ -87,10 +100,21 @@ const FACULTY_QUICK_TAGS = [
   "PhD Holders", "HODs", "Active Grants", "Patents", "Mechanical", "Computer"
 ];
 
-const STUDENT_QUICK_TAGS = [
-  "All", "First Year", "Second Year", "Third Year", "Final Year",
-  "Regular", "Lateral Entry", "Robotics & AI", "Active", "Mechanical"
-];
+const formatDivisionBadge = (division?: string | null) => {
+  if (!division) return '-';
+  const d = division.trim();
+  if (d.toUpperCase().startsWith('DIV')) return d;
+  return `Div ${d}`;
+};
+
+const getViewableAcademicYears = () => {
+  const years = [];
+  const current = new Date().getFullYear();
+  for (let i = -2; i < 8; i++) years.push(`${current - i}-${current - i + 1}`);
+  return years;
+};
+
+const getDefaultAcademicYear = getCurrentAcademicYear;
 
 export const ReportGeneration = () => {
   const navigate = useNavigate();
@@ -109,6 +133,33 @@ export const ReportGeneration = () => {
     }
   }, [location.pathname]);
 
+  // Read URL search params to preserve context when navigating from other sections (e.g., Student Directory)
+  useEffect(() => {
+    if (!location.search) return;
+    const params = new URLSearchParams(location.search);
+    const qDept = params.get('department');
+    const qAcademicYear = params.get('academicYear');
+    const qAcademicLevel = params.get('academicLevel') || params.get('level');
+    const qYear = params.get('currentYear') || params.get('year');
+    const qBranch = params.get('branch');
+    const qDivision = params.get('division');
+    const qAdmissionType = params.get('admissionType');
+    const qStatus = params.get('status');
+    const qQuery = params.get('query') || params.get('search');
+    const qAdvisor = params.get('advisor') || params.get('facultyAdvisorId');
+
+    if (qDept) setSelectedDept(qDept);
+    if (qAcademicYear) setSelectedAcademicYear(qAcademicYear);
+    if (qAcademicLevel) setSelectedAcademicLevel(qAcademicLevel);
+    if (qBranch) setSelectedBranch(qBranch);
+    if (qYear) setStudentYear(qYear);
+    if (qDivision) setSelectedDivision(qDivision);
+    if (qAdmissionType) setStudentAdmissionType(qAdmissionType);
+    if (qStatus) setStudentStatus(qStatus);
+    if (qQuery) setSearchTerm(qQuery);
+    if (qAdvisor) setSelectedAdvisor(qAdvisor);
+  }, [location.search]);
+
   // --- Shared Filter State ---
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDept, setSelectedDept] = useState('All Departments');
@@ -123,11 +174,20 @@ export const ReportGeneration = () => {
   const [facultyGroupBy, setFacultyGroupBy] = useState<'department' | 'designation' | 'qualification' | 'none'>('department');
   const [facultySortBy, setFacultySortBy] = useState<'name_asc' | 'name_desc' | 'dept_asc' | 'pub_desc' | 'grant_desc' | 'pat_desc' | 'desig_hier'>('name_asc');
 
-  // --- Student Specific State ---
+  // --- Student Specific State (Aligned with Student Directory) ---
   const [studentList, setStudentList] = useState<any[]>([]);
   const [loadingStudents, setLoadingStudents] = useState(false);
+  const [hasGeneratedStudentReport, setHasGeneratedStudentReport] = useState(false);
+  const [selectedAcademicYear, setSelectedAcademicYear] = useState(getDefaultAcademicYear());
+  const [selectedAcademicLevel, setSelectedAcademicLevel] = useState('All Levels');
   const [studentYear, setStudentYear] = useState('All Years');
+  const [selectedDivision, setSelectedDivision] = useState('All Divisions');
   const [studentAdmissionType, setStudentAdmissionType] = useState('All Types');
+  const [studentStatus, setStudentStatus] = useState('All Statuses');
+  const [selectedAdvisor, setSelectedAdvisor] = useState('All Advisors');
+  const [selectedBranch, setSelectedBranch] = useState('All Branches');
+  const [allAdvisorsList, setAllAdvisorsList] = useState<any[]>([]);
+  const [programs, setPrograms] = useState<any[]>([]);
   const [studentGroupBy, setStudentGroupBy] = useState<'branch_year' | 'department' | 'currentYear' | 'none'>('branch_year');
   const [studentSortBy, setStudentSortBy] = useState<'name_asc' | 'name_desc' | 'prn_asc' | 'year_asc' | 'branch_asc' | 'div_asc'>('name_asc');
   const [academicsStudent, setAcademicsStudent] = useState<any | null>(null);
@@ -141,6 +201,75 @@ export const ReportGeneration = () => {
     return ['All Departments', ...Array.from(depts).sort()];
   }, [facultyList, studentList]);
 
+  // 1. Department -> Academic Level: populate Academic Level with only those levels actually configured/available for that department
+  const availableAcademicLevels = useMemo(() => {
+    const levels = new Set<string>();
+    programs.forEach((p) => {
+      const matchDept = selectedDept === 'All Departments' || p.department?.toLowerCase() === selectedDept.toLowerCase();
+      if (matchDept) {
+        const cat = getLevelCategory(p.level || p.name);
+        if (cat) levels.add(cat);
+      }
+    });
+    studentList.forEach((s) => {
+      const matchDept = selectedDept === 'All Departments' || s.department?.toLowerCase() === selectedDept.toLowerCase();
+      if (matchDept) {
+        const cat = getLevelCategory(s.program);
+        if (cat) levels.add(cat);
+      }
+    });
+    const ordered = ["Undergraduate (UG)", "Postgraduate (PG)", "Doctoral (PhD)", "Diploma"];
+    const found = ordered.filter((lvl) => levels.has(lvl));
+    return ["All Levels", ...(found.length > 0 ? found : ordered)];
+  }, [programs, studentList, selectedDept]);
+
+  useEffect(() => {
+    if (selectedAcademicLevel !== 'All Levels' && !availableAcademicLevels.includes(selectedAcademicLevel)) {
+      setSelectedAcademicLevel('All Levels');
+    }
+  }, [availableAcademicLevels, selectedAcademicLevel]);
+
+  // 2. Academic Level -> Branch / Program: dynamically filter Branch options
+  const branchOptions = useMemo(() => {
+    const branches = new Set<string>();
+    programs.forEach((p) => {
+      const matchDept = selectedDept === 'All Departments' || p.department?.toLowerCase() === selectedDept.toLowerCase();
+      const matchLevel = matchAcademicLevel(selectedAcademicLevel, p.name, p.level);
+      if (matchDept && matchLevel) {
+        if (p.name) branches.add(p.name);
+        const label = getBranchLabel(p.department, p.name);
+        if (label) branches.add(label);
+      }
+    });
+    studentList.forEach((s) => {
+      const matchDept = selectedDept === 'All Departments' || s.department?.toLowerCase() === selectedDept.toLowerCase();
+      const matchLevel = matchAcademicLevel(selectedAcademicLevel, s.program);
+      if (matchDept && matchLevel) {
+        if (s.program) branches.add(s.program);
+        const label = getBranchLabel(s.department, s.program);
+        if (label) branches.add(label);
+      }
+    });
+    return ['All Branches', ...Array.from(branches).sort()];
+  }, [programs, studentList, selectedDept, selectedAcademicLevel]);
+
+  useEffect(() => {
+    if (selectedBranch !== 'All Branches' && !branchOptions.includes(selectedBranch)) {
+      setSelectedBranch('All Branches');
+    }
+  }, [branchOptions, selectedBranch]);
+
+  // 3. Branch / Program -> Year Level options based on program duration
+  const availableYearLevels = useMemo(() => {
+    return getAvailableYearLevels(selectedAcademicLevel, selectedBranch, programs);
+  }, [selectedAcademicLevel, selectedBranch, programs]);
+
+  useEffect(() => {
+    if (studentYear !== 'All Years' && !availableYearLevels.includes(studentYear)) {
+      setStudentYear('All Years');
+    }
+  }, [availableYearLevels, studentYear]);
+
   // --- Dynamic Faculty Designation Options ---
   const availableDesignations = useMemo(() => {
     const desigs = new Set<string>();
@@ -149,15 +278,69 @@ export const ReportGeneration = () => {
     return ['All Designations', ...Array.from(desigs).sort()];
   }, [facultyList]);
 
-  // --- Dynamic Student Year Options ---
-  const availableStudentYears = useMemo(() => {
-    const years = new Set<string>();
-    STANDARD_STUDENT_YEARS.forEach(y => y !== 'All Years' && years.add(y));
-    studentList.forEach(s => s.currentYear && years.add(s.currentYear.trim()));
-    return ['All Years', ...Array.from(years)];
-  }, [studentList]);
+  // 4. Branch / Program / Level -> Dynamic Division Filter Options
+  const divisionOptions = useMemo(() => {
+    const configuredDivs = new Set<string>();
 
-  // --- Fetch Faculty Data ---
+    let relevantPrograms = programs;
+    if (selectedDept !== 'All Departments') {
+      relevantPrograms = relevantPrograms.filter(
+        (p) => p.department?.toLowerCase() === selectedDept.toLowerCase()
+      );
+    }
+    if (selectedAcademicLevel !== 'All Levels') {
+      relevantPrograms = relevantPrograms.filter(
+        (p) => matchAcademicLevel(selectedAcademicLevel, p.name, p.level)
+      );
+    }
+    if (selectedBranch !== 'All Branches') {
+      relevantPrograms = relevantPrograms.filter(
+        (p) =>
+          p.name === selectedBranch ||
+          getBranchLabel(p.department, p.name) === selectedBranch ||
+          p.code === selectedBranch ||
+          p.specialization === selectedBranch
+      );
+    }
+
+    relevantPrograms.forEach((p) => {
+      if (Array.isArray(p.divisions) && p.divisions.length > 0) {
+        p.divisions.forEach((d: string) => {
+          if (d && d.trim()) {
+            configuredDivs.add(formatDivisionBadge(d));
+          }
+        });
+      }
+    });
+
+    studentList.forEach((s) => {
+      const matchDept = selectedDept === 'All Departments' || s.department?.toLowerCase() === selectedDept.toLowerCase();
+      const matchLevel = matchAcademicLevel(selectedAcademicLevel, s.program);
+      const matchBr = matchBranch(selectedBranch, s.department, s.program);
+      if (matchDept && matchLevel && matchBr && s.division && s.division.trim()) {
+        configuredDivs.add(formatDivisionBadge(s.division));
+      }
+    });
+
+    if (configuredDivs.size === 0) {
+      if (selectedAcademicLevel === 'Postgraduate (PG)' || selectedAcademicLevel === 'Doctoral (PhD)') {
+        configuredDivs.add('Div I');
+      } else {
+        configuredDivs.add('Div I');
+        configuredDivs.add('Div II');
+      }
+    }
+
+    return ["All Divisions", ...Array.from(configuredDivs)];
+  }, [programs, selectedDept, selectedAcademicLevel, selectedBranch, studentList]);
+
+  useEffect(() => {
+    if (selectedDivision !== 'All Divisions' && !divisionOptions.includes(selectedDivision)) {
+      setSelectedDivision('All Divisions');
+    }
+  }, [divisionOptions, selectedDivision]);
+
+  // --- Fetch Faculty Data (for Faculty Tab) ---
   const fetchFaculty = async () => {
     try {
       setLoadingFaculty(true);
@@ -172,27 +355,73 @@ export const ReportGeneration = () => {
     }
   };
 
-  // --- Fetch Students Data ---
-  const fetchStudents = async () => {
+  // --- Fetch Advisors and Academic Programs Metadata on mount ---
+  const fetchMetadata = async () => {
     try {
-      setLoadingStudents(true);
-      const res = await axios.get('/api/students', {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setStudentList(res.data || []);
+      const [advisorsRes, programsRes] = await Promise.allSettled([
+        axios.get('/api/profile/search', {
+          headers: { Authorization: `Bearer ${token}` },
+          params: { query: '', academicYear: getDefaultAcademicYear() }
+        }),
+        axios.get('/api/programs', {
+          headers: { Authorization: `Bearer ${token}` }
+        })
+      ]);
+
+      if (advisorsRes.status === 'fulfilled') {
+        setAllAdvisorsList(advisorsRes.value.data || []);
+      }
+      if (programsRes.status === 'fulfilled') {
+        const list = programsRes.value.data?.data || programsRes.value.data?.programs || (Array.isArray(programsRes.value.data) ? programsRes.value.data : []);
+        setPrograms(list);
+      }
     } catch (err) {
-      console.error("Failed to fetch students list", err);
-    } finally {
-      setLoadingStudents(false);
+      console.error("Failed to fetch report metadata", err);
     }
   };
 
   useEffect(() => {
     if (token) {
       fetchFaculty();
-      fetchStudents();
+      fetchMetadata();
     }
   }, [token]);
+
+  // --- On-Demand Dynamic Student Report Generator ---
+  const handleGenerateStudentReport = async () => {
+    try {
+      setLoadingStudents(true);
+      const params: any = {
+        academicYear: selectedAcademicYear
+      };
+
+      if (searchTerm.trim()) params.query = searchTerm.trim();
+      if (selectedDept !== 'All Departments') params.department = selectedDept;
+      if (selectedAcademicLevel !== 'All Levels') params.academicLevel = selectedAcademicLevel;
+      if (studentYear !== 'All Years') params.currentYear = studentYear;
+      if (selectedDivision !== 'All Divisions') params.division = selectedDivision;
+      if (studentAdmissionType !== 'All Types') params.admissionType = studentAdmissionType;
+      if (studentStatus !== 'All Statuses') params.status = studentStatus;
+      if (selectedAdvisor !== 'All Advisors') {
+        if (selectedAdvisor === 'Unassigned') {
+          params.facultyAdvisorId = 'Unassigned';
+        } else {
+          params.facultyAdvisorId = selectedAdvisor;
+        }
+      }
+
+      const res = await axios.get('/api/students', {
+        headers: { Authorization: `Bearer ${token}` },
+        params
+      });
+      setStudentList(res.data || []);
+      setHasGeneratedStudentReport(true);
+    } catch (err) {
+      console.error("Failed to generate student report", err);
+    } finally {
+      setLoadingStudents(false);
+    }
+  };
 
   const handleTabChange = (_event: React.SyntheticEvent, newValue: 'faculty' | 'student') => {
     setActiveTab(newValue);
@@ -203,12 +432,22 @@ export const ReportGeneration = () => {
   const handleResetFilters = () => {
     setSearchTerm('');
     setSelectedDept('All Departments');
+    setSelectedBranch('All Branches');
     setSelectedQuickTag('All');
     setFacultyDesignation('All Designations');
+    setSelectedAcademicYear(getDefaultAcademicYear());
+    setSelectedAcademicLevel('All Levels');
     setStudentYear('All Years');
+    setSelectedDivision('All Divisions');
     setStudentAdmissionType('All Types');
+    setStudentStatus('All Statuses');
+    setSelectedAdvisor('All Advisors');
     setFacultySortBy('name_asc');
     setStudentSortBy('name_asc');
+    if (activeTab === 'student') {
+      setStudentList([]);
+      setHasGeneratedStudentReport(false);
+    }
   };
 
   const getImageUrl = (path?: string) => {
@@ -376,10 +615,26 @@ export const ReportGeneration = () => {
       list = list.filter((s) => (s.department || '').toLowerCase().trim() === deptKey);
     }
 
+    // Academic Level filter
+    if (selectedAcademicLevel !== 'All Levels') {
+      list = list.filter((s) => matchAcademicLevel(selectedAcademicLevel, s.program));
+    }
+
+    // Branch filter
+    if (selectedBranch !== 'All Branches') {
+      list = list.filter((s) => matchBranch(selectedBranch, s.department, s.program));
+    }
+
     // Year filter
     if (studentYear !== 'All Years') {
       const yearKey = studentYear.toLowerCase().trim();
       list = list.filter((s) => (s.currentYear || '').toLowerCase().trim() === yearKey);
+    }
+
+    // Division filter
+    if (selectedDivision !== 'All Divisions') {
+      const divKey = formatDivisionBadge(selectedDivision).toLowerCase();
+      list = list.filter((s) => formatDivisionBadge(s.division).toLowerCase() === divKey);
     }
 
     // Admission Type filter
@@ -388,27 +643,18 @@ export const ReportGeneration = () => {
       list = list.filter((s) => (s.admissionType || '').toLowerCase().trim() === admKey);
     }
 
-    // Quick Tag filter
-    if (selectedQuickTag && selectedQuickTag !== 'All') {
-      const tag = selectedQuickTag.toLowerCase();
-      if (tag === 'first year') {
-        list = list.filter((s) => (s.currentYear || '').toLowerCase().includes('first'));
-      } else if (tag === 'second year') {
-        list = list.filter((s) => (s.currentYear || '').toLowerCase().includes('second'));
-      } else if (tag === 'third year') {
-        list = list.filter((s) => (s.currentYear || '').toLowerCase().includes('third'));
-      } else if (tag === 'final year') {
-        list = list.filter((s) => (s.currentYear || '').toLowerCase().includes('final'));
-      } else if (tag === 'regular') {
-        list = list.filter((s) => (s.admissionType || '').toLowerCase() === 'regular');
-      } else if (tag === 'lateral entry') {
-        list = list.filter((s) => (s.admissionType || '').toLowerCase().includes('lateral'));
-      } else if (tag === 'active') {
-        list = list.filter((s) => (s.status || '').toLowerCase() === 'active');
-      } else if (tag === 'robotics & ai' || tag === 'robotics') {
-        list = list.filter((s) => (s.program || '').toLowerCase().includes('robotics'));
-      } else if (tag === 'mechanical') {
-        list = list.filter((s) => (s.department || '').toLowerCase().includes('mech'));
+    // Status filter
+    if (studentStatus !== 'All Statuses') {
+      const statusKey = studentStatus.toLowerCase().trim();
+      list = list.filter((s) => (s.status || '').toLowerCase().trim() === statusKey);
+    }
+
+    // Faculty Advisor filter
+    if (selectedAdvisor !== 'All Advisors') {
+      if (selectedAdvisor === 'Unassigned') {
+        list = list.filter((s) => !s.facultyAdvisorId && !s.facultyAdvisor);
+      } else {
+        list = list.filter((s) => s.facultyAdvisorId === selectedAdvisor || s.facultyAdvisor?.id === selectedAdvisor);
       }
     }
 
@@ -449,7 +695,7 @@ export const ReportGeneration = () => {
     });
 
     return list;
-  }, [studentList, selectedDept, studentYear, studentAdmissionType, selectedQuickTag, searchTerm, studentSortBy]);
+  }, [studentList, selectedDept, selectedAcademicLevel, selectedBranch, studentYear, selectedDivision, studentAdmissionType, studentStatus, selectedAdvisor, searchTerm, studentSortBy]);
 
   // --- Grouped Students Data ---
   const groupedStudents = useMemo(() => {
@@ -505,24 +751,29 @@ export const ReportGeneration = () => {
       link.click();
       link.remove();
     } else {
-      const headers = ['PRN', 'Full Name', 'Department', 'Program / Branch', 'Current Year', 'Division', 'Email', 'Admission Type', 'Status', 'Faculty Advisor'];
+      if (!hasGeneratedStudentReport || filteredStudents.length === 0) {
+        alert("Please generate a student report first before exporting.");
+        return;
+      }
+      const headers = ['PRN', 'Full Name', 'Department', 'Program / Branch', 'Academic Year', 'Current Year', 'Division', 'Email', 'Admission Type', 'Status', 'Faculty Advisor'];
       const rows = filteredStudents.map(s => [
         `"${s.prn || ''}"`,
         `"${s.firstName || ''} ${s.lastName || ''}"`,
         `"${s.department || ''}"`,
         `"${getBranchLabel(s.department, s.program)}"`,
+        `"${s.admissionYear || selectedAcademicYear || ''}"`,
         `"${s.currentYear || ''}"`,
-        `"${s.division || ''}"`,
+        `"${formatDivisionBadge(s.division)}"`,
         `"${s.user?.email || s.email || ''}"`,
         `"${s.admissionType || ''}"`,
         `"${s.status || ''}"`,
-        `"${s.facultyAdvisor ? `${s.facultyAdvisor.firstName} ${s.facultyAdvisor.lastName}` : ''}"`
+        `"${s.facultyAdvisor ? `${s.facultyAdvisor.firstName} ${s.facultyAdvisor.lastName}` : 'Unassigned'}"`
       ]);
       const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
       const encodedUri = encodeURI(csvContent);
       const link = document.createElement('a');
       link.setAttribute('href', encodedUri);
-      link.setAttribute('download', `Student_Report_${selectedDept.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.csv`);
+      link.setAttribute('download', `Student_Report_${selectedDept.replace(/\s+/g, '_')}_${selectedAcademicYear}_${new Date().toISOString().split('T')[0]}.csv`);
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -531,6 +782,10 @@ export const ReportGeneration = () => {
 
   // --- Dynamic Print Report ---
   const handlePrint = () => {
+    if (activeTab === 'student' && (!hasGeneratedStudentReport || filteredStudents.length === 0)) {
+      alert("Please generate a student report first before printing.");
+      return;
+    }
     window.print();
   };
 
@@ -658,7 +913,7 @@ export const ReportGeneration = () => {
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                   <span>Student Reports</span>
                   <Chip
-                    label={studentList.length}
+                    label={hasGeneratedStudentReport ? studentList.length : 0}
                     size="small"
                     sx={{ bgcolor: 'rgba(255, 255, 255, 0.25)', color: 'white', fontWeight: 'bold', height: 22 }}
                   />
@@ -682,57 +937,53 @@ export const ReportGeneration = () => {
           bgcolor: '#ffffff'
         }}
       >
-        {/* Top Filter Row: Search Bar & Core Selectors */}
-        <Grid container spacing={2} alignItems="center">
-          {/* Universal Search Bar */}
-          <Grid size={{ xs: 12, md: 4 }}>
-            <TextField
-              fullWidth
-              size="small"
-              placeholder={
-                activeTab === 'faculty'
-                  ? "Search by faculty name, designation, department, email, research, Ph.D..."
-                  : "Search by student name, PRN, branch, year, division, advisor..."
-              }
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchIcon color="primary" />
-                  </InputAdornment>
-                ),
-                endAdornment: searchTerm ? (
-                  <InputAdornment position="end">
-                    <IconButton size="small" onClick={() => setSearchTerm('')}>
-                      <ClearIcon fontSize="small" />
-                    </IconButton>
-                  </InputAdornment>
-                ) : null
-              }}
-              sx={{ bgcolor: '#f8fafc' }}
-            />
-          </Grid>
+        {activeTab === 'faculty' ? (
+          /* --- Faculty Filter Bar --- */
+          <Grid container spacing={2} alignItems="center">
+            {/* Universal Search Bar */}
+            <Grid size={{ xs: 12, md: 4 }}>
+              <TextField
+                fullWidth
+                size="small"
+                placeholder="Search by faculty name, designation, department, email, research, Ph.D..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <SearchIcon color="primary" />
+                    </InputAdornment>
+                  ),
+                  endAdornment: searchTerm ? (
+                    <InputAdornment position="end">
+                      <IconButton size="small" onClick={() => setSearchTerm('')}>
+                        <ClearIcon fontSize="small" />
+                      </IconButton>
+                    </InputAdornment>
+                  ) : null
+                }}
+                sx={{ bgcolor: '#f8fafc' }}
+              />
+            </Grid>
 
-          {/* Department Filter */}
-          <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
-            <TextField
-              select
-              fullWidth
-              size="small"
-              label="Filter Department"
-              value={selectedDept}
-              onChange={(e) => setSelectedDept(e.target.value)}
-              sx={{ bgcolor: '#f8fafc' }}
-            >
-              {availableDepartments.map((dept) => (
-                <MenuItem key={dept} value={dept}>{dept}</MenuItem>
-              ))}
-            </TextField>
-          </Grid>
+            {/* Department Filter */}
+            <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
+              <TextField
+                select
+                fullWidth
+                size="small"
+                label="Filter Department"
+                value={selectedDept}
+                onChange={(e) => setSelectedDept(e.target.value)}
+                sx={{ bgcolor: '#f8fafc' }}
+              >
+                {availableDepartments.map((dept) => (
+                  <MenuItem key={dept} value={dept}>{dept}</MenuItem>
+                ))}
+              </TextField>
+            </Grid>
 
-          {/* Sub-Filter (Designation for Faculty, Year & Admission for Students) */}
-          {activeTab === 'faculty' ? (
+            {/* Designation */}
             <Grid size={{ xs: 12, sm: 6, md: 2 }}>
               <TextField
                 select
@@ -748,44 +999,9 @@ export const ReportGeneration = () => {
                 ))}
               </TextField>
             </Grid>
-          ) : (
-            <>
-              <Grid size={{ xs: 12, sm: 6, md: 1.5 }}>
-                <TextField
-                  select
-                  fullWidth
-                  size="small"
-                  label="Academic Class"
-                  value={studentYear}
-                  onChange={(e) => setStudentYear(e.target.value)}
-                  sx={{ bgcolor: '#f8fafc' }}
-                >
-                  {availableStudentYears.map((yr) => (
-                    <MenuItem key={yr} value={yr}>{yr}</MenuItem>
-                  ))}
-                </TextField>
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6, md: 1.5 }}>
-                <TextField
-                  select
-                  fullWidth
-                  size="small"
-                  label="Admission Type"
-                  value={studentAdmissionType}
-                  onChange={(e) => setStudentAdmissionType(e.target.value)}
-                  sx={{ bgcolor: '#f8fafc' }}
-                >
-                  {STUDENT_ADMISSION_TYPES.map((type) => (
-                    <MenuItem key={type} value={type}>{type}</MenuItem>
-                  ))}
-                </TextField>
-              </Grid>
-            </>
-          )}
 
-          {/* Sorting Dropdown */}
-          <Grid size={{ xs: 12, sm: 6, md: activeTab === 'faculty' ? 1.8 : 1.5 }}>
-            {activeTab === 'faculty' ? (
+            {/* Sorting Dropdown */}
+            <Grid size={{ xs: 12, sm: 6, md: 1.8 }}>
               <TextField
                 select
                 fullWidth
@@ -806,32 +1022,10 @@ export const ReportGeneration = () => {
                 <MenuItem value="dept_asc">Department (A-Z)</MenuItem>
                 <MenuItem value="desig_hier">Designation Hierarchy</MenuItem>
               </TextField>
-            ) : (
-              <TextField
-                select
-                fullWidth
-                size="small"
-                label="Sort By"
-                value={studentSortBy}
-                onChange={(e) => setStudentSortBy(e.target.value as any)}
-                InputProps={{
-                  startAdornment: <InputAdornment position="start"><SortIcon fontSize="small" /></InputAdornment>
-                }}
-                sx={{ bgcolor: '#f8fafc' }}
-              >
-                <MenuItem value="name_asc">Name (A → Z)</MenuItem>
-                <MenuItem value="name_desc">Name (Z → A)</MenuItem>
-                <MenuItem value="prn_asc">PRN (Ascending)</MenuItem>
-                <MenuItem value="branch_asc">Branch (A-Z)</MenuItem>
-                <MenuItem value="year_asc">Year (1st → Final)</MenuItem>
-                <MenuItem value="div_asc">Division (A-Z)</MenuItem>
-              </TextField>
-            )}
-          </Grid>
+            </Grid>
 
-          {/* Grouping / Segregation Dropdown */}
-          <Grid size={{ xs: 12, sm: 6, md: activeTab === 'faculty' ? 1.7 : 1.3 }}>
-            {activeTab === 'faculty' ? (
+            {/* Grouping / Segregation Dropdown */}
+            <Grid size={{ xs: 12, sm: 6, md: 1.7 }}>
               <TextField
                 select
                 fullWidth
@@ -846,55 +1040,340 @@ export const ReportGeneration = () => {
                 <MenuItem value="qualification">By Qualification</MenuItem>
                 <MenuItem value="none">Flat (No Group)</MenuItem>
               </TextField>
-            ) : (
-              <TextField
-                select
-                fullWidth
-                size="small"
-                label="Segregate"
-                value={studentGroupBy}
-                onChange={(e) => setStudentGroupBy(e.target.value as any)}
-                sx={{ bgcolor: '#f8fafc' }}
-              >
-                <MenuItem value="branch_year">Branch & Year</MenuItem>
-                <MenuItem value="department">Department</MenuItem>
-                <MenuItem value="currentYear">Year</MenuItem>
-                <MenuItem value="none">Flat</MenuItem>
-              </TextField>
-            )}
+            </Grid>
           </Grid>
-        </Grid>
+        ) : (
+          /* --- Student Dynamic Filter Bar (Fully Aligned with Student Directory) --- */
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {/* Row 1: Search Bar, Academic Year, Department, Academic Level, Branch */}
+            <Grid container spacing={2} alignItems="center">
+              {/* 1. Search Bar */}
+              <Grid size={{ xs: 12, md: 3.5 }}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  placeholder="Search by Name, PRN / MIS, Email, or Contact..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleGenerateStudentReport();
+                  }}
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <SearchIcon color="primary" />
+                      </InputAdornment>
+                    ),
+                    endAdornment: searchTerm ? (
+                      <InputAdornment position="end">
+                        <IconButton size="small" onClick={() => setSearchTerm('')}>
+                          <ClearIcon fontSize="small" />
+                        </IconButton>
+                      </InputAdornment>
+                    ) : null
+                  }}
+                  sx={{ bgcolor: '#f8fafc' }}
+                />
+              </Grid>
 
-        {/* Quick Keyword Chips Row */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 2, flexWrap: 'wrap' }}>
-          <Typography variant="caption" fontWeight="bold" color="text.secondary" sx={{ mr: 0.5 }}>
-            QUICK FILTERS:
-          </Typography>
-          {(activeTab === 'faculty' ? FACULTY_QUICK_TAGS : STUDENT_QUICK_TAGS).map((tag) => {
-            const isSelected = selectedQuickTag === tag;
+              {/* 2. Academic Year */}
+              <Grid size={{ xs: 6, sm: 3, md: 1.75 }}>
+                <TextField
+                  select
+                  fullWidth
+                  size="small"
+                  label="Academic Year"
+                  value={selectedAcademicYear}
+                  onChange={(e) => setSelectedAcademicYear(e.target.value)}
+                  sx={{ bgcolor: '#f8fafc' }}
+                >
+                  {getViewableAcademicYears().map((y) => (
+                    <MenuItem key={y} value={y}>{y}</MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
 
-            return (
-              <Chip
-                key={tag}
-                label={tag}
+              {/* 3. Department */}
+              <Grid size={{ xs: 12, sm: 6, md: 2.25 }}>
+                <TextField
+                  select
+                  fullWidth
+                  size="small"
+                  label="Department"
+                  value={selectedDept}
+                  onChange={(e) => {
+                    setSelectedDept(e.target.value);
+                    setSelectedAcademicLevel('All Levels');
+                    setSelectedBranch('All Branches');
+                    setStudentYear('All Years');
+                    setSelectedDivision('All Divisions');
+                  }}
+                  sx={{ bgcolor: '#f8fafc' }}
+                >
+                  {availableDepartments.map((dept) => (
+                    <MenuItem key={dept} value={dept}>{dept}</MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+
+              {/* 4. Academic Level */}
+              <Grid size={{ xs: 6, sm: 3, md: 2.25 }}>
+                <TextField
+                  select
+                  fullWidth
+                  size="small"
+                  label="Academic Level"
+                  value={selectedAcademicLevel}
+                  onChange={(e) => {
+                    setSelectedAcademicLevel(e.target.value);
+                    setSelectedBranch('All Branches');
+                    setStudentYear('All Years');
+                    setSelectedDivision('All Divisions');
+                  }}
+                  sx={{ bgcolor: '#f8fafc' }}
+                >
+                  {availableAcademicLevels.map((lvl) => (
+                    <MenuItem key={lvl} value={lvl}>{lvl}</MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+
+              {/* 5. Branch */}
+              <Grid size={{ xs: 12, sm: 6, md: 2.25 }}>
+                <TextField
+                  select
+                  fullWidth
+                  size="small"
+                  label="Branch"
+                  value={selectedBranch}
+                  onChange={(e) => {
+                    setSelectedBranch(e.target.value);
+                    setStudentYear('All Years');
+                    setSelectedDivision('All Divisions');
+                  }}
+                  sx={{ bgcolor: '#f8fafc' }}
+                >
+                  {branchOptions.map((branch) => (
+                    <MenuItem key={branch} value={branch}>{branch}</MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+            </Grid>
+
+            {/* Row 2: Year Level, Division, Admission Type, Status, Faculty Advisor, Sort By, Segregate, and Generate Report Button */}
+            <Grid container spacing={2} alignItems="center">
+              {/* 6. Year Level */}
+              <Grid size={{ xs: 6, sm: 3, md: 1.5 }}>
+                <TextField
+                  select
+                  fullWidth
+                  size="small"
+                  label="Year Level"
+                  value={studentYear}
+                  onChange={(e) => setStudentYear(e.target.value)}
+                  sx={{ bgcolor: '#f8fafc' }}
+                >
+                  {availableYearLevels.map((yr) => (
+                    <MenuItem key={yr} value={yr}>{yr}</MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+
+              {/* 7. Division */}
+              <Grid size={{ xs: 6, sm: 3, md: 1.5 }}>
+                <TextField
+                  select
+                  fullWidth
+                  size="small"
+                  label="Division"
+                  value={selectedDivision}
+                  onChange={(e) => setSelectedDivision(e.target.value)}
+                  sx={{ bgcolor: '#f8fafc' }}
+                >
+                  {divisionOptions.map((div) => (
+                    <MenuItem key={div} value={div}>{div}</MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+
+              {/* 8. Admission Type */}
+              <Grid size={{ xs: 6, sm: 3, md: 1.5 }}>
+                <TextField
+                  select
+                  fullWidth
+                  size="small"
+                  label="Admission Type"
+                  value={studentAdmissionType}
+                  onChange={(e) => setStudentAdmissionType(e.target.value)}
+                  sx={{ bgcolor: '#f8fafc' }}
+                >
+                  {STUDENT_ADMISSION_TYPES.map((type) => (
+                    <MenuItem key={type} value={type}>{type}</MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+
+              {/* 9. Status */}
+              <Grid size={{ xs: 6, sm: 3, md: 1.5 }}>
+                <TextField
+                  select
+                  fullWidth
+                  size="small"
+                  label="Status"
+                  value={studentStatus}
+                  onChange={(e) => setStudentStatus(e.target.value)}
+                  sx={{ bgcolor: '#f8fafc' }}
+                >
+                  {STUDENT_STATUS_OPTIONS.map((status) => (
+                    <MenuItem key={status} value={status}>{status}</MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+
+              {/* 10. Faculty Advisor */}
+              <Grid size={{ xs: 12, sm: 4, md: 2 }}>
+                <TextField
+                  select
+                  fullWidth
+                  size="small"
+                  label="Faculty Advisor"
+                  value={selectedAdvisor}
+                  onChange={(e) => setSelectedAdvisor(e.target.value)}
+                  sx={{ bgcolor: '#f8fafc' }}
+                >
+                  <MenuItem value="All Advisors">All Advisors</MenuItem>
+                  <MenuItem value="Unassigned">Unassigned (No Advisor)</MenuItem>
+                  {allAdvisorsList.map((a: any) => (
+                    <MenuItem key={a.id} value={a.id}>
+                      {a.firstName} {a.lastName} ({a.department?.split(' ')[0] || ''})
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+
+              {/* 11. Sort By */}
+              <Grid size={{ xs: 6, sm: 3, md: 1.25 }}>
+                <TextField
+                  select
+                  fullWidth
+                  size="small"
+                  label="Sort By"
+                  value={studentSortBy}
+                  onChange={(e) => setStudentSortBy(e.target.value as any)}
+                  InputProps={{
+                    startAdornment: <InputAdornment position="start"><SortIcon fontSize="small" /></InputAdornment>
+                  }}
+                  sx={{ bgcolor: '#f8fafc' }}
+                >
+                  <MenuItem value="name_asc">Name (A → Z)</MenuItem>
+                  <MenuItem value="name_desc">Name (Z → A)</MenuItem>
+                  <MenuItem value="prn_asc">PRN (Ascending)</MenuItem>
+                  <MenuItem value="branch_asc">Branch (A-Z)</MenuItem>
+                  <MenuItem value="year_asc">Year (1st → Final)</MenuItem>
+                  <MenuItem value="div_asc">Division (A-Z)</MenuItem>
+                </TextField>
+              </Grid>
+
+              {/* 12. Segregate Dropdown */}
+              <Grid size={{ xs: 6, sm: 3, md: 1.25 }}>
+                <TextField
+                  select
+                  fullWidth
+                  size="small"
+                  label="Segregate"
+                  value={studentGroupBy}
+                  onChange={(e) => setStudentGroupBy(e.target.value as any)}
+                  sx={{ bgcolor: '#f8fafc' }}
+                >
+                  <MenuItem value="branch_year">Branch & Year</MenuItem>
+                  <MenuItem value="department">Department</MenuItem>
+                  <MenuItem value="currentYear">Year</MenuItem>
+                  <MenuItem value="none">Flat</MenuItem>
+                </TextField>
+              </Grid>
+
+              {/* 13. Prominent Generate Report Button */}
+              <Grid size={{ xs: 12, sm: 6, md: 1.5 }}>
+                <Button
+                  variant="contained"
+                  fullWidth
+                  onClick={handleGenerateStudentReport}
+                  disabled={loadingStudents}
+                  startIcon={loadingStudents ? <CircularProgress size={16} color="inherit" /> : <PlayArrowIcon />}
+                  sx={{
+                    height: 40,
+                    bgcolor: '#1a237e',
+                    color: 'white',
+                    fontWeight: 700,
+                    textTransform: 'none',
+                    borderRadius: 1.5,
+                    boxShadow: '0 4px 12px rgba(26, 35, 126, 0.25)',
+                    '&:hover': { bgcolor: '#0d47a1' }
+                  }}
+                >
+                  {loadingStudents ? 'Generating...' : 'Generate Report'}
+                </Button>
+              </Grid>
+            </Grid>
+          </Box>
+        )}
+
+        {/* Mode Toggle & Optional Faculty Quick Filters */}
+        {activeTab === 'faculty' ? (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 2, flexWrap: 'wrap' }}>
+            <Typography variant="caption" fontWeight="bold" color="text.secondary" sx={{ mr: 0.5 }}>
+              QUICK FILTERS:
+            </Typography>
+            {FACULTY_QUICK_TAGS.map((tag) => {
+              const isSelected = selectedQuickTag === tag;
+
+              return (
+                <Chip
+                  key={tag}
+                  label={tag}
+                  size="small"
+                  clickable
+                  color={isSelected ? "primary" : "default"}
+                  variant={isSelected ? "filled" : "outlined"}
+                  onClick={() => {
+                    setSelectedQuickTag(tag);
+                  }}
+                  sx={{
+                    fontWeight: 600,
+                    fontSize: '0.75rem',
+                    borderRadius: 1.5,
+                    transition: 'all 0.15s ease'
+                  }}
+                />
+              );
+            })}
+
+            <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1.5 }}>
+              <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                View Mode:
+              </Typography>
+              <ToggleButtonGroup
                 size="small"
-                clickable
-                color={isSelected ? "primary" : "default"}
-                variant={isSelected ? "filled" : "outlined"}
-                onClick={() => {
-                  setSelectedQuickTag(tag);
-                }}
-                sx={{
-                  fontWeight: 600,
-                  fontSize: '0.75rem',
-                  borderRadius: 1.5,
-                  transition: 'all 0.15s ease'
-                }}
-              />
-            );
-          })}
-
-          <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                value={viewMode}
+                exclusive
+                onChange={(_e, val) => val && setViewMode(val)}
+                sx={{ height: 32 }}
+              >
+                <ToggleButton value="cards" aria-label="Segregated Cards">
+                  <Tooltip title="Segregated Cards View">
+                    <ViewModuleIcon fontSize="small" />
+                  </Tooltip>
+                </ToggleButton>
+                <ToggleButton value="table" aria-label="Structured Table">
+                  <Tooltip title="Structured Table View">
+                    <ViewListIcon fontSize="small" />
+                  </Tooltip>
+                </ToggleButton>
+              </ToggleButtonGroup>
+            </Box>
+          </Box>
+        ) : (
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1.5, mt: 1.5, pt: 1.5, borderTop: '1px solid #f1f5f9' }}>
             <Typography variant="caption" color="text.secondary" fontWeight={600}>
               View Mode:
             </Typography>
@@ -917,7 +1396,7 @@ export const ReportGeneration = () => {
               </ToggleButton>
             </ToggleButtonGroup>
           </Box>
-        </Box>
+        )}
       </Paper>
 
       {/* ============================================================ */}
@@ -930,10 +1409,12 @@ export const ReportGeneration = () => {
               Matching Records
             </Typography>
             <Typography variant="h4" fontWeight="bold" color="primary.main" sx={{ mt: 0.5 }}>
-              {activeTab === 'faculty' ? filteredFaculty.length : filteredStudents.length}
+              {activeTab === 'faculty' ? filteredFaculty.length : (hasGeneratedStudentReport ? filteredStudents.length : 0)}
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              {activeTab === 'faculty' ? `out of ${facultyList.length} faculty` : `out of ${studentList.length} students`}
+              {activeTab === 'faculty'
+                ? `out of ${facultyList.length} faculty`
+                : (hasGeneratedStudentReport ? `out of ${studentList.length} students` : "Click 'Generate Report' to view")}
             </Typography>
           </Paper>
         </Grid>
@@ -944,10 +1425,10 @@ export const ReportGeneration = () => {
               Segregated Groups
             </Typography>
             <Typography variant="h4" fontWeight="bold" sx={{ color: '#6a1b9a', mt: 0.5 }}>
-              {activeTab === 'faculty' ? groupedFaculty.length : groupedStudents.length}
+              {activeTab === 'faculty' ? groupedFaculty.length : (hasGeneratedStudentReport ? groupedStudents.length : 0)}
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              Categories according to chosen segregation
+              {hasGeneratedStudentReport || activeTab === 'faculty' ? "Categories according to chosen segregation" : "Pending report generation"}
             </Typography>
           </Paper>
         </Grid>
@@ -960,11 +1441,13 @@ export const ReportGeneration = () => {
             <Typography variant="h4" fontWeight="bold" sx={{ color: '#16a34a', mt: 0.5 }}>
               {activeTab === 'faculty'
                 ? filteredFaculty.filter(f => (f.highestQualification || '').toLowerCase().includes('ph') || (f.qualifications || []).some((q: any) => (q.degree || '').toLowerCase().includes('ph'))).length
-                : filteredStudents.filter(s => s.admissionType === 'Regular').length
+                : (hasGeneratedStudentReport ? filteredStudents.filter(s => s.admissionType === 'Regular').length : 0)
               }
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              {activeTab === 'faculty' ? "Doctoral degree credentials" : "Standard 4-year intake"}
+              {activeTab === 'faculty'
+                ? "Doctoral degree credentials"
+                : (hasGeneratedStudentReport ? "Standard 4-year intake" : "Pending report generation")}
             </Typography>
           </Paper>
         </Grid>
@@ -977,11 +1460,13 @@ export const ReportGeneration = () => {
             <Typography variant="h4" fontWeight="bold" sx={{ color: '#d97706', mt: 0.5 }}>
               {activeTab === 'faculty'
                 ? filteredFaculty.reduce((acc, f) => acc + (f._count?.publications || 0), 0)
-                : filteredStudents.filter(s => s.admissionType === 'Lateral Entry').length
+                : (hasGeneratedStudentReport ? filteredStudents.filter(s => s.admissionType === 'Lateral Entry').length : 0)
               }
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              {activeTab === 'faculty' ? "Indexed research papers" : "Direct second year intake"}
+              {activeTab === 'faculty'
+                ? "Indexed research papers"
+                : (hasGeneratedStudentReport ? "Direct second year intake" : "Pending report generation")}
             </Typography>
           </Paper>
         </Grid>
@@ -1239,15 +1724,87 @@ export const ReportGeneration = () => {
       {/* 5. MAIN CONTENT AREA (STUDENT TAB) */}
       {/* ============================================================ */}
       {activeTab === 'student' && (
-        loadingStudents ? (
-          <Box sx={{ p: 6, textAlign: 'center' }}>
-            <CircularProgress />
-            <Typography sx={{ mt: 2 }} color="text.secondary">Loading student directory...</Typography>
+        !hasGeneratedStudentReport && !loadingStudents ? (
+          /* --- INITIAL PROMPT STATE (ON-DEMAND GENERATION) --- */
+          <Paper
+            elevation={0}
+            sx={{
+              p: { xs: 4, sm: 6 },
+              textAlign: 'center',
+              borderRadius: 3,
+              border: '2px dashed #cbd5e1',
+              bgcolor: '#f8fafc',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: 320
+            }}
+          >
+            <Box
+              sx={{
+                width: 72,
+                height: 72,
+                borderRadius: '50%',
+                bgcolor: '#e0e7ff',
+                color: '#1a237e',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                mb: 2.5,
+                boxShadow: '0 4px 14px rgba(26, 35, 126, 0.12)'
+              }}
+            >
+              <SchoolIcon sx={{ fontSize: 38 }} />
+            </Box>
+            <Typography variant="h5" fontWeight="bold" color="#1e293b" gutterBottom>
+              Dynamic Student Report Generation
+            </Typography>
+            <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 540, mb: 3 }}>
+              Select filters and click <strong>'Generate Report'</strong> to view student data.
+            </Typography>
+            <Button
+              variant="contained"
+              size="large"
+              startIcon={<PlayArrowIcon />}
+              onClick={handleGenerateStudentReport}
+              disabled={loadingStudents}
+              sx={{
+                bgcolor: '#1a237e',
+                color: 'white',
+                fontWeight: 700,
+                px: 4,
+                py: 1.2,
+                borderRadius: 2,
+                textTransform: 'none',
+                boxShadow: '0 6px 16px rgba(26, 35, 126, 0.25)',
+                '&:hover': { bgcolor: '#0d47a1' }
+              }}
+            >
+              Generate Report
+            </Button>
+          </Paper>
+        ) : loadingStudents ? (
+          /* --- LOADING STATE --- */
+          <Box sx={{ p: 8, textAlign: 'center' }}>
+            <CircularProgress size={44} />
+            <Typography sx={{ mt: 2.5 }} variant="h6" color="text.secondary">
+              Generating student report...
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Querying matching student records across departments and academic tiers
+            </Typography>
           </Box>
         ) : filteredStudents.length === 0 ? (
-          <Paper sx={{ p: 5, textAlign: 'center', borderRadius: 2 }}>
-            <Typography variant="h6" color="text.secondary">No student records match your current search/filters.</Typography>
-            <Button sx={{ mt: 2 }} variant="outlined" onClick={handleResetFilters}>
+          /* --- EMPTY RESULT STATE --- */
+          <Paper sx={{ p: 5, textAlign: 'center', borderRadius: 2.5, border: '1px solid #e2e8f0' }}>
+            <Typography variant="h6" color="text.secondary" fontWeight={600}>
+              No student records match your generated report filters.
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 2 }}>
+              Try adjusting your search criteria, department, academic year, or division.
+            </Typography>
+            <Button variant="outlined" startIcon={<RestartAltIcon />} onClick={handleResetFilters}>
               Reset Filters
             </Button>
           </Paper>
@@ -1317,9 +1874,9 @@ export const ReportGeneration = () => {
                             sx={{ fontSize: '0.7rem', height: 20 }}
                           />
                           <Chip
-                            label={`${stud.currentYear || 'FY'} (Div ${stud.division || 'A'})`}
+                            label={`${stud.currentYear || 'FY'} (${formatDivisionBadge(stud.division)})`}
                             size="small"
-                            sx={{ fontSize: '0.7rem', height: 20, bgcolor: '#e0f2fe', color: '#0369a1' }}
+                            sx={{ fontSize: '0.7rem', height: 20, bgcolor: '#e0f2fe', color: '#0369a1', fontWeight: 600 }}
                           />
                           <Chip
                             label={stud.admissionType || 'Regular'}
@@ -1368,12 +1925,14 @@ export const ReportGeneration = () => {
             <Table size="small">
               <TableHead sx={{ bgcolor: '#f8fafc' }}>
                 <TableRow>
-                  <TableCell sx={{ fontWeight: 'bold' }}>PRN</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold' }}>PRN / Roll</TableCell>
                   <TableCell sx={{ fontWeight: 'bold' }}>Student Name</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold' }}>Branch / Program</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold' }}>Year & Division</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold' }}>Department / Program</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold' }}>Year</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold' }}>Division</TableCell>
                   <TableCell sx={{ fontWeight: 'bold' }}>Email Address</TableCell>
                   <TableCell sx={{ fontWeight: 'bold' }}>Admission Type</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold' }}>Status</TableCell>
                   <TableCell sx={{ fontWeight: 'bold' }}>Faculty Advisor</TableCell>
                   <TableCell sx={{ fontWeight: 'bold' }} align="center">Actions</TableCell>
                 </TableRow>
@@ -1389,16 +1948,31 @@ export const ReportGeneration = () => {
                     </TableCell>
                     <TableCell>{getBranchLabel(stud.department, stud.program)}</TableCell>
                     <TableCell>
-                      <Chip label={`${stud.currentYear} - ${stud.division || 'A'}`} size="small" variant="outlined" />
+                      <Chip label={stud.currentYear || '—'} size="small" variant="outlined" />
                     </TableCell>
-                    <TableCell>{stud.user?.email || stud.email}</TableCell>
+                    <TableCell>
+                      <Chip
+                        label={formatDivisionBadge(stud.division)}
+                        size="small"
+                        sx={{ bgcolor: '#e0f2fe', color: '#0369a1', fontWeight: 600 }}
+                      />
+                    </TableCell>
+                    <TableCell>{stud.user?.email || stud.email || '—'}</TableCell>
                     <TableCell>
                       <Chip label={stud.admissionType || 'Regular'} size="small" />
                     </TableCell>
                     <TableCell>
+                      <Chip
+                        label={stud.status || 'Active'}
+                        size="small"
+                        color={(stud.status || 'Active').toLowerCase() === 'active' ? 'success' : 'default'}
+                        sx={{ height: 22, fontSize: '0.72rem' }}
+                      />
+                    </TableCell>
+                    <TableCell>
                       {stud.facultyAdvisor
                         ? `${stud.facultyAdvisor.firstName} ${stud.facultyAdvisor.lastName}`
-                        : '—'}
+                        : 'Unassigned'}
                     </TableCell>
                     <TableCell align="center">
                       <Button

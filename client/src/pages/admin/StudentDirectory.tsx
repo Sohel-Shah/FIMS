@@ -16,30 +16,46 @@ import FilterAltIcon from '@mui/icons-material/FilterAlt';
 import FilterAltOffIcon from '@mui/icons-material/FilterAltOff';
 import LockResetIcon from '@mui/icons-material/LockReset';
 import PersonIcon from '@mui/icons-material/Person';
+import AssessmentIcon from '@mui/icons-material/Assessment';
+import ClearIcon from '@mui/icons-material/Clear';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
 import type { RootState } from '../../store/store';
 import StudentAcademicsDialog from './StudentAcademicsDialog';
 import ChangePasswordDialog from '../../components/ChangePasswordDialog';
-import { getBranchLabel, groupStudents } from '../../utils/studentGrouping';
+import {
+  getBranchLabel,
+  groupStudents,
+  matchAcademicLevel,
+  getLevelCategory,
+  getAvailableYearLevels,
+  matchBranch
+} from '../../utils/studentGrouping';
 import { getCurrentAcademicYear } from '../../utils/academicYear';
 
 const DEPARTMENTS = [
   "All Departments",
   "Computer Engineering", "Mechanical Engineering", "Civil Engineering",
-  "Electrical Engineering", "E&TC Engineering", "Instrumentation & Control"
+  "Electrical Engineering", "E&TC Engineering", "Instrumentation & Control",
+  "Metallurgy & Materials Science", "Manufacturing Engineering", "Applied Science",
+  "Hostel Administration", "Library Services", "Estate Office", "Administration"
 ];
 
-const YEARS = ["All Years", "First Year", "Second Year", "Third Year", "Final Year", "Graduated"];
 const FORM_YEARS = ["First Year", "Second Year", "Third Year", "Final Year"];
 
-const DIVISIONS = ["All Divisions", "A", "B", "C", "D", "E"];
-
-const ADMISSION_TYPES = ["All Types", "Regular", "Lateral Entry", "Supernumerary", "Multiple Entry"];
+const ADMISSION_TYPES = ["All Types", "Regular", "Lateral Entry", "Transfer", "Supernumerary", "Multiple Entry", "Other"];
 const FORM_ADMISSION_TYPES = ["Regular", "Lateral Entry", "Supernumerary", "Multiple Entry"];
 
-const STATUS_OPTIONS = ["All Statuses", "Active", "Graduated", "Dropped", "Migrated"];
+const STATUS_OPTIONS = ["All Statuses", "Active", "Inactive", "Graduated", "Terminated", "Suspended"];
 const FORM_STATUS_OPTIONS = ["Active", "Graduated", "Dropped", "Migrated"];
+
+const formatDivisionBadge = (division?: string | null) => {
+  if (!division) return '-';
+  const d = division.trim();
+  if (d.toUpperCase().startsWith('DIV')) return d;
+  return `Div ${d}`;
+};
 
 const getAcademicYears = () => {
   const years = [];
@@ -61,11 +77,13 @@ const StudentDirectory = () => {
   const [students, setStudents] = useState<any[]>([]);
   const [advisors, setAdvisors] = useState<any[]>([]);
   const [allAdvisorsList, setAllAdvisorsList] = useState<any[]>([]);
+  const [programs, setPrograms] = useState<any[]>([]);
 
   // Filter States
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDept, setSelectedDept] = useState('All Departments');
   const [selectedAcademicYear, setSelectedAcademicYear] = useState(getDefaultAcademicYear());
+  const [selectedAcademicLevel, setSelectedAcademicLevel] = useState('All Levels');
   const [selectedYear, setSelectedYear] = useState('All Years');
   const [selectedDivision, setSelectedDivision] = useState('All Divisions');
   const [selectedAdmissionType, setSelectedAdmissionType] = useState('All Types');
@@ -84,12 +102,30 @@ const StudentDirectory = () => {
   const [passwordTargetStudent, setPasswordTargetStudent] = useState<any>(null);
 
   const token = useSelector((state: RootState) => state.auth.token);
+  const navigate = useNavigate();
+
+  const handleNavigateToReports = () => {
+    const params = new URLSearchParams();
+    if (selectedDept !== 'All Departments') params.set('department', selectedDept);
+    if (selectedAcademicYear) params.set('academicYear', selectedAcademicYear);
+    if (selectedAcademicLevel !== 'All Levels') params.set('academicLevel', selectedAcademicLevel);
+    if (selectedBranch !== 'All Branches') params.set('branch', selectedBranch);
+    if (selectedYear !== 'All Years') params.set('currentYear', selectedYear);
+    if (selectedDivision !== 'All Divisions') params.set('division', selectedDivision);
+    if (selectedAdmissionType !== 'All Types') params.set('admissionType', selectedAdmissionType);
+    if (selectedStatus !== 'All Statuses') params.set('status', selectedStatus);
+    if (selectedAdvisor !== 'All Advisors') params.set('advisor', selectedAdvisor);
+    if (searchTerm.trim()) params.set('query', searchTerm.trim());
+
+    const queryString = params.toString();
+    navigate(`/admin/reports/student${queryString ? `?${queryString}` : ''}`);
+  };
 
   const initialForm = {
     email: '', prn: '', firstName: '', middleName: '', lastName: '',
     gender: '', contactNo: '', personalEmail: '',
     department: 'Computer Engineering', program: '', admissionYear: getAcademicYears()[0],
-    currentYear: 'First Year', division: 'A', semester: '1',
+    currentYear: 'First Year', division: 'Div I', semester: '1',
     admissionType: 'Regular', status: 'Active', dateOfAdmission: '',
     facultyAdvisorId: ''
   };
@@ -103,6 +139,7 @@ const StudentDirectory = () => {
       };
 
       if (selectedDept !== 'All Departments') params.department = selectedDept;
+      if (selectedAcademicLevel !== 'All Levels') params.academicLevel = selectedAcademicLevel;
       if (selectedYear !== 'All Years') params.currentYear = selectedYear;
       if (selectedDivision !== 'All Divisions') params.division = selectedDivision;
       if (selectedAdmissionType !== 'All Types') params.admissionType = selectedAdmissionType;
@@ -116,6 +153,18 @@ const StudentDirectory = () => {
       setStudents(res.data);
     } catch (err) {
       console.error(err);
+    }
+  };
+
+  const fetchPrograms = async () => {
+    try {
+      const res = await axios.get('/api/programs', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const list = res.data?.data || res.data?.programs || (Array.isArray(res.data) ? res.data : []);
+      setPrograms(list);
+    } catch (err) {
+      console.error('Failed to load programs for dynamic divisions:', err);
     }
   };
 
@@ -138,6 +187,7 @@ const StudentDirectory = () => {
 
   useEffect(() => {
     fetchAdvisors();
+    fetchPrograms();
   }, [token]);
 
   useEffect(() => {
@@ -147,6 +197,7 @@ const StudentDirectory = () => {
     searchTerm,
     selectedDept,
     selectedAcademicYear,
+    selectedAcademicLevel,
     selectedYear,
     selectedDivision,
     selectedAdmissionType,
@@ -168,6 +219,7 @@ const StudentDirectory = () => {
     setSearchTerm('');
     setSelectedDept('All Departments');
     setSelectedAcademicYear(getDefaultAcademicYear());
+    setSelectedAcademicLevel('All Levels');
     setSelectedYear('All Years');
     setSelectedDivision('All Divisions');
     setSelectedAdmissionType('All Types');
@@ -179,6 +231,7 @@ const StudentDirectory = () => {
   const hasActiveFilters =
     searchTerm !== '' ||
     selectedDept !== 'All Departments' ||
+    selectedAcademicLevel !== 'All Levels' ||
     selectedYear !== 'All Years' ||
     selectedDivision !== 'All Divisions' ||
     selectedAdmissionType !== 'All Types' ||
@@ -261,11 +314,141 @@ const StudentDirectory = () => {
     resetForm();
   };
 
-  const branchOptions = [...new Set(students.map((s) => getBranchLabel(s.department, s.program)))].sort();
-  const filteredStudents = selectedBranch === 'All Branches'
-    ? students
-    : students.filter((s) => getBranchLabel(s.department, s.program) === selectedBranch);
+  // 1. Department -> Academic Level: dynamically populate Academic Level options based on selected department
+  const availableAcademicLevels = React.useMemo(() => {
+    const levels = new Set<string>();
+    programs.forEach((p) => {
+      if (selectedDept === 'All Departments' || p.department?.toLowerCase() === selectedDept.toLowerCase()) {
+        const cat = getLevelCategory(p.level || p.name);
+        if (cat) levels.add(cat);
+      }
+    });
+    students.forEach((s) => {
+      if (selectedDept === 'All Departments' || s.department?.toLowerCase() === selectedDept.toLowerCase()) {
+        const cat = getLevelCategory(s.program);
+        if (cat) levels.add(cat);
+      }
+    });
+    const ordered = ["Undergraduate (UG)", "Postgraduate (PG)", "Doctoral (PhD)", "Diploma"];
+    const found = ordered.filter((lvl) => levels.has(lvl));
+    return ["All Levels", ...(found.length > 0 ? found : ordered)];
+  }, [programs, students, selectedDept]);
+
+  useEffect(() => {
+    if (selectedAcademicLevel !== 'All Levels' && !availableAcademicLevels.includes(selectedAcademicLevel)) {
+      setSelectedAcademicLevel('All Levels');
+    }
+  }, [availableAcademicLevels, selectedAcademicLevel]);
+
+  // 2. Academic Level -> Branch / Program: dynamically filter Branch options
+  const branchOptions = React.useMemo(() => {
+    const branches = new Set<string>();
+    programs.forEach((p) => {
+      const matchDept = selectedDept === 'All Departments' || p.department?.toLowerCase() === selectedDept.toLowerCase();
+      const matchLevel = matchAcademicLevel(selectedAcademicLevel, p.name, p.level);
+      if (matchDept && matchLevel) {
+        if (p.name) branches.add(p.name);
+        const label = getBranchLabel(p.department, p.name);
+        if (label) branches.add(label);
+      }
+    });
+    students.forEach((s) => {
+      const matchDept = selectedDept === 'All Departments' || s.department?.toLowerCase() === selectedDept.toLowerCase();
+      const matchLevel = matchAcademicLevel(selectedAcademicLevel, s.program);
+      if (matchDept && matchLevel) {
+        if (s.program) branches.add(s.program);
+        const label = getBranchLabel(s.department, s.program);
+        if (label) branches.add(label);
+      }
+    });
+    return ["All Branches", ...Array.from(branches).sort()];
+  }, [programs, students, selectedDept, selectedAcademicLevel]);
+
+  useEffect(() => {
+    if (selectedBranch !== 'All Branches' && !branchOptions.includes(selectedBranch)) {
+      setSelectedBranch('All Branches');
+    }
+  }, [branchOptions, selectedBranch]);
+
+  // 3. Branch / Program -> Year Level options based on program duration
+  const availableYearLevels = React.useMemo(() => {
+    return getAvailableYearLevels(selectedAcademicLevel, selectedBranch, programs);
+  }, [selectedAcademicLevel, selectedBranch, programs]);
+
+  useEffect(() => {
+    if (selectedYear !== 'All Years' && !availableYearLevels.includes(selectedYear)) {
+      setSelectedYear('All Years');
+    }
+  }, [availableYearLevels, selectedYear]);
+
+  // 4. Filtered students matching current scope
+  const filteredStudents = React.useMemo(() => {
+    return students.filter((s) => {
+      const matchLevel = matchAcademicLevel(selectedAcademicLevel, s.program);
+      const matchBr = matchBranch(selectedBranch, s.department, s.program);
+      return matchLevel && matchBr;
+    });
+  }, [students, selectedBranch, selectedAcademicLevel]);
   const groups = groupStudents(filteredStudents);
+
+  // 5. Branch / Program / Level -> Division options
+  const divisionOptions = React.useMemo(() => {
+    const configuredDivs = new Set<string>();
+
+    let relevantPrograms = programs;
+    if (selectedDept !== 'All Departments') {
+      relevantPrograms = relevantPrograms.filter(
+        (p) => p.department?.toLowerCase() === selectedDept.toLowerCase()
+      );
+    }
+    if (selectedAcademicLevel !== 'All Levels') {
+      relevantPrograms = relevantPrograms.filter(
+        (p) => matchAcademicLevel(selectedAcademicLevel, p.name, p.level)
+      );
+    }
+    if (selectedBranch !== 'All Branches') {
+      relevantPrograms = relevantPrograms.filter(
+        (p) =>
+          p.name === selectedBranch ||
+          getBranchLabel(p.department, p.name) === selectedBranch ||
+          p.code === selectedBranch ||
+          p.specialization === selectedBranch
+      );
+    }
+
+    relevantPrograms.forEach((p) => {
+      if (Array.isArray(p.divisions) && p.divisions.length > 0) {
+        p.divisions.forEach((d: string) => {
+          if (d && d.trim()) {
+            configuredDivs.add(formatDivisionBadge(d));
+          }
+        });
+      }
+    });
+
+    filteredStudents.forEach((s) => {
+      if (s.division && s.division.trim()) {
+        configuredDivs.add(formatDivisionBadge(s.division));
+      }
+    });
+
+    if (configuredDivs.size === 0) {
+      if (selectedAcademicLevel === 'Postgraduate (PG)' || selectedAcademicLevel === 'Doctoral (PhD)') {
+        configuredDivs.add('Div I');
+      } else {
+        configuredDivs.add('Div I');
+        configuredDivs.add('Div II');
+      }
+    }
+
+    return ["All Divisions", ...Array.from(configuredDivs)];
+  }, [programs, selectedBranch, selectedDept, selectedAcademicLevel, filteredStudents]);
+
+  useEffect(() => {
+    if (selectedDivision !== 'All Divisions' && !divisionOptions.includes(selectedDivision)) {
+      setSelectedDivision('All Divisions');
+    }
+  }, [divisionOptions, selectedDivision]);
 
   return (
     <Container maxWidth="xl" sx={{ mt: 4, mb: 6 }}>
@@ -280,7 +463,7 @@ const StudentDirectory = () => {
           </Typography>
         </Box>
 
-        <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
+        <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', flexWrap: 'wrap' }}>
           <Chip
             label={`${filteredStudents.length} Students Found`}
             color="primary"
@@ -288,11 +471,27 @@ const StudentDirectory = () => {
             sx={{ fontWeight: 'bold', height: 36, px: 1 }}
           />
           <Button
+            variant="outlined"
+            color="primary"
+            startIcon={<AssessmentIcon />}
+            onClick={handleNavigateToReports}
+            sx={{
+              height: 40,
+              textTransform: 'none',
+              fontWeight: 600,
+              borderRadius: 1.5,
+              borderWidth: 1.5,
+              '&:hover': { borderWidth: 1.5 }
+            }}
+          >
+            View Student Reports
+          </Button>
+          <Button
             variant="contained"
             color="primary"
             startIcon={<AddIcon />}
             onClick={() => { resetForm(); setOpen(true); }}
-            sx={{ height: 40, textTransform: 'none', fontWeight: 600 }}
+            sx={{ height: 40, textTransform: 'none', fontWeight: 600, borderRadius: 1.5 }}
           >
             Add Student
           </Button>
@@ -331,15 +530,15 @@ const StudentDirectory = () => {
           )}
         </Box>
 
-        {/* Filter Rows */}
+        {/* Filter Rows: Exact Sequential Order (1..10) */}
         <Grid container spacing={1.5} alignItems="center">
           {/* 1. Search Bar */}
-          <Grid size={{ xs: 12, md: 4 }}>
+          <Grid size={{ xs: 12, md: 3.5 }}>
             <TextField
               size="small"
               fullWidth
               sx={{ bgcolor: 'white' }}
-              placeholder="Search by name, PRN, email, or phone..."
+              placeholder="Search by Name, PRN / MIS, Email, or Contact..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               InputProps={{
@@ -347,30 +546,20 @@ const StudentDirectory = () => {
                   <InputAdornment position="start">
                     <SearchIcon color="action" fontSize="small" />
                   </InputAdornment>
-                )
+                ),
+                endAdornment: searchTerm ? (
+                  <InputAdornment position="end">
+                    <IconButton size="small" onClick={() => setSearchTerm('')}>
+                      <ClearIcon fontSize="small" />
+                    </IconButton>
+                  </InputAdornment>
+                ) : null
               }}
             />
           </Grid>
 
-          {/* 2. Department */}
-          <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
-            <TextField
-              select
-              size="small"
-              fullWidth
-              sx={{ bgcolor: 'white' }}
-              label="Department"
-              value={selectedDept}
-              onChange={(e) => setSelectedDept(e.target.value)}
-            >
-              {DEPARTMENTS.map((d) => (
-                <MenuItem key={d} value={d}>{d}</MenuItem>
-              ))}
-            </TextField>
-          </Grid>
-
-          {/* 3. Academic Year */}
-          <Grid size={{ xs: 12, sm: 6, md: 2 }}>
+          {/* 2. Academic Year */}
+          <Grid size={{ xs: 6, sm: 3, md: 1.75 }}>
             <TextField
               select
               size="small"
@@ -386,8 +575,74 @@ const StudentDirectory = () => {
             </TextField>
           </Grid>
 
-          {/* 4. Year Filter (First Year, Second Year, etc.) */}
-          <Grid size={{ xs: 6, sm: 3, md: 1.75 }}>
+          {/* 3. Department */}
+          <Grid size={{ xs: 12, sm: 6, md: 2.25 }}>
+            <TextField
+              select
+              size="small"
+              fullWidth
+              sx={{ bgcolor: 'white' }}
+              label="Department"
+              value={selectedDept}
+              onChange={(e) => {
+                setSelectedDept(e.target.value);
+                setSelectedAcademicLevel('All Levels');
+                setSelectedBranch('All Branches');
+                setSelectedYear('All Years');
+                setSelectedDivision('All Divisions');
+              }}
+            >
+              {DEPARTMENTS.map((d) => (
+                <MenuItem key={d} value={d}>{d}</MenuItem>
+              ))}
+            </TextField>
+          </Grid>
+
+          {/* 4. Academic Level */}
+          <Grid size={{ xs: 6, sm: 3, md: 2.25 }}>
+            <TextField
+              select
+              size="small"
+              fullWidth
+              sx={{ bgcolor: 'white' }}
+              label="Academic Level"
+              value={selectedAcademicLevel}
+              onChange={(e) => {
+                setSelectedAcademicLevel(e.target.value);
+                setSelectedBranch('All Branches');
+                setSelectedYear('All Years');
+                setSelectedDivision('All Divisions');
+              }}
+            >
+              {availableAcademicLevels.map((lvl) => (
+                <MenuItem key={lvl} value={lvl}>{lvl}</MenuItem>
+              ))}
+            </TextField>
+          </Grid>
+
+          {/* 5. Branch */}
+          <Grid size={{ xs: 12, sm: 6, md: 2.25 }}>
+            <TextField
+              select
+              size="small"
+              fullWidth
+              sx={{ bgcolor: 'white' }}
+              label="Branch"
+              value={selectedBranch}
+              onChange={(e) => {
+                setSelectedBranch(e.target.value);
+                setSelectedYear('All Years');
+                setSelectedDivision('All Divisions');
+              }}
+            >
+              {branchOptions.map((b) => (
+                <MenuItem key={b} value={b}>{b}</MenuItem>
+              ))}
+            </TextField>
+          </Grid>
+
+          {/* 6. Year Level */}
+          <Grid size={{ xs: 6, sm: 3, md: 2 }}>
             <TextField
               select
               size="small"
@@ -397,14 +652,14 @@ const StudentDirectory = () => {
               value={selectedYear}
               onChange={(e) => setSelectedYear(e.target.value)}
             >
-              {YEARS.map((y) => (
+              {availableYearLevels.map((y) => (
                 <MenuItem key={y} value={y}>{y}</MenuItem>
               ))}
             </TextField>
           </Grid>
 
-          {/* 5. Division Filter */}
-          <Grid size={{ xs: 6, sm: 3, md: 1.75 }}>
+          {/* 7. Division */}
+          <Grid size={{ xs: 6, sm: 3, md: 2 }}>
             <TextField
               select
               size="small"
@@ -414,15 +669,14 @@ const StudentDirectory = () => {
               value={selectedDivision}
               onChange={(e) => setSelectedDivision(e.target.value)}
             >
-              {DIVISIONS.map((div) => (
+              {divisionOptions.map((div) => (
                 <MenuItem key={div} value={div}>{div}</MenuItem>
               ))}
             </TextField>
           </Grid>
 
-          {/* Row 2 Filters */}
-          {/* 6. Admission Type Filter */}
-          <Grid size={{ xs: 12, sm: 4, md: 3 }}>
+          {/* 8. Admission Type */}
+          <Grid size={{ xs: 6, sm: 3, md: 2 }}>
             <TextField
               select
               size="small"
@@ -438,8 +692,8 @@ const StudentDirectory = () => {
             </TextField>
           </Grid>
 
-          {/* 7. Status Filter */}
-          <Grid size={{ xs: 12, sm: 4, md: 2.5 }}>
+          {/* 9. Status */}
+          <Grid size={{ xs: 6, sm: 3, md: 2 }}>
             <TextField
               select
               size="small"
@@ -455,8 +709,8 @@ const StudentDirectory = () => {
             </TextField>
           </Grid>
 
-          {/* 8. Faculty Advisor Filter */}
-          <Grid size={{ xs: 12, sm: 4, md: 3.5 }}>
+          {/* 10. Faculty Advisor */}
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
             <TextField
               select
               size="small"
@@ -475,26 +729,6 @@ const StudentDirectory = () => {
               ))}
             </TextField>
           </Grid>
-
-          {/* 9. Branch filter if available */}
-          {branchOptions.length > 1 && (
-            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <TextField
-                select
-                size="small"
-                fullWidth
-                sx={{ bgcolor: 'white' }}
-                label="Branch"
-                value={selectedBranch}
-                onChange={(e) => setSelectedBranch(e.target.value)}
-              >
-                <MenuItem value="All Branches">All Branches</MenuItem>
-                {branchOptions.map((b) => (
-                  <MenuItem key={b} value={b}>{b}</MenuItem>
-                ))}
-              </TextField>
-            </Grid>
-          )}
         </Grid>
       </Card>
 
@@ -506,7 +740,8 @@ const StudentDirectory = () => {
               <TableCell><strong>PRN / Roll</strong></TableCell>
               <TableCell><strong>Name</strong></TableCell>
               <TableCell><strong>Department / Program</strong></TableCell>
-              <TableCell><strong>Year & Div</strong></TableCell>
+              <TableCell><strong>Year</strong></TableCell>
+              <TableCell><strong>Division</strong></TableCell>
               <TableCell><strong>Admission</strong></TableCell>
               <TableCell><strong>Status</strong></TableCell>
               <TableCell><strong>Faculty Advisor</strong></TableCell>
@@ -519,7 +754,7 @@ const StudentDirectory = () => {
             {groups.map((group) => (
               <React.Fragment key={`${group.branch}::${group.year}`}>
                 <TableRow>
-                  <TableCell colSpan={9} sx={{ bgcolor: 'primary.light', py: 0.75 }}>
+                  <TableCell colSpan={10} sx={{ bgcolor: 'primary.light', py: 0.75 }}>
                     <Typography variant="subtitle2" sx={{ color: 'primary.contrastText', fontWeight: 'bold' }}>
                       {group.branch} — {group.year} ({group.students.length} students)
                     </Typography>
@@ -551,7 +786,7 @@ const StudentDirectory = () => {
 
                     <TableCell>
                       <Chip
-                        label={`${row.currentYear}${row.division ? ' • Div ' + row.division : ''}`}
+                        label={row.currentYear || '-'}
                         size="small"
                         color="primary"
                         variant="outlined"
@@ -561,6 +796,19 @@ const StudentDirectory = () => {
                         <Typography variant="caption" color="text.secondary" display="block">
                           Sem {row.semester}
                         </Typography>
+                      )}
+                    </TableCell>
+
+                    <TableCell>
+                      {row.division ? (
+                        <Chip
+                          label={formatDivisionBadge(row.division)}
+                          size="small"
+                          variant="outlined"
+                          sx={{ fontSize: '0.75rem', height: 24, fontWeight: 500, borderColor: '#94a3b8', color: '#1e293b' }}
+                        />
+                      ) : (
+                        <Typography variant="caption" color="text.secondary">-</Typography>
                       )}
                     </TableCell>
 
@@ -667,7 +915,7 @@ const StudentDirectory = () => {
 
             {filteredStudents.length === 0 && (
               <TableRow>
-                <TableCell colSpan={9} align="center" sx={{ py: 5 }}>
+                <TableCell colSpan={10} align="center" sx={{ py: 5 }}>
                   <Typography variant="body1" color="text.secondary" fontWeight="medium">
                     No students match the selected filters.
                   </Typography>
@@ -794,14 +1042,35 @@ const StudentDirectory = () => {
               </TextField>
             </Grid>
             <Grid size={{ xs: 12, sm: 4 }}>
-              <TextField
-                label="Program"
-                fullWidth
-                name="program"
-                value={formData.program}
-                onChange={handleChange}
-                placeholder="e.g. B.Tech Computer Engineering"
-              />
+              {programs.filter(p => p.department === formData.department).length > 0 ? (
+                <TextField
+                  select
+                  label="Academic Program / Sub-Branch"
+                  fullWidth
+                  name="program"
+                  value={formData.program}
+                  onChange={handleChange}
+                >
+                  <MenuItem value="">Select Program</MenuItem>
+                  {programs.filter(p => p.department === formData.department).map(p => (
+                    <MenuItem key={p.id} value={p.name}>
+                      {p.name}
+                    </MenuItem>
+                  ))}
+                  {formData.program && !programs.some(p => p.name === formData.program && p.department === formData.department) && (
+                    <MenuItem value={formData.program}>{formData.program}</MenuItem>
+                  )}
+                </TextField>
+              ) : (
+                <TextField
+                  label="Program"
+                  fullWidth
+                  name="program"
+                  value={formData.program}
+                  onChange={handleChange}
+                  placeholder="e.g. BTech Computer Engineering"
+                />
+              )}
             </Grid>
             <Grid size={{ xs: 12, sm: 4 }}>
               <TextField
@@ -835,14 +1104,36 @@ const StudentDirectory = () => {
               </TextField>
             </Grid>
             <Grid size={{ xs: 12, sm: 3 }}>
-              <TextField
-                label="Division"
-                fullWidth
-                name="division"
-                value={formData.division}
-                onChange={handleChange}
-                placeholder="e.g. A, B, C"
-              />
+              {(() => {
+                const prog = programs.find(p => p.name === formData.program || p.code === formData.program);
+                const configuredDivs = prog?.divisions && prog.divisions.length > 0 ? prog.divisions.map(formatDivisionBadge) : [];
+                if (configuredDivs.length > 0) {
+                  return (
+                    <TextField
+                      select
+                      label="Division"
+                      fullWidth
+                      name="division"
+                      value={formData.division ? formatDivisionBadge(formData.division) : configuredDivs[0]}
+                      onChange={handleChange}
+                    >
+                      {configuredDivs.map((div: string) => (
+                        <MenuItem key={div} value={div}>{div}</MenuItem>
+                      ))}
+                    </TextField>
+                  );
+                }
+                return (
+                  <TextField
+                    label="Division"
+                    fullWidth
+                    name="division"
+                    value={formData.division}
+                    onChange={handleChange}
+                    placeholder="e.g. Div I, Div II"
+                  />
+                );
+              })()}
             </Grid>
             <Grid size={{ xs: 12, sm: 3 }}>
               <TextField

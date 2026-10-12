@@ -111,6 +111,7 @@ model FacultyProfile {
   apaarId                   String?
   designationAtJoining      String?
   dateDesignatedAsProfessor DateTime?
+  dateOfJoiningDepartment   DateTime? // Date of Joining in the Department (in case of transfer from one Department to another)
   natureOfAssociation       String    @default("Regular") // Regular/Contract/Ad-hoc
   contractType              String? // Full time / Part time
   currentlyAssociated       String    @default("Yes") // "Yes" or "No"
@@ -167,6 +168,9 @@ model FacultyProfile {
 
   // --- Infrastructure & Estate: maintenance requests this faculty reported ---
   reportedMaintenanceRequests MaintenanceRequest[]
+
+  // --- Institutional Authority & Designations ---
+  institutionalAuthorities InstitutionalAuthority[]
 
   @@index([department])
 }
@@ -1590,3 +1594,74 @@ model FpmsGrievance {
   @@index([appraisalId])
   @@index([status])
 }
+
+// --------------------------------------
+// 27. INSTITUTIONAL AUTHORITIES & DESIGNATIONS
+// --------------------------------------
+
+model InstitutionalAuthority {
+  id            String          @id @default(uuid())
+  roleKey       String          // VICE_CHANCELLOR, REGISTRAR, DEAN_ACADEMICS, DEAN_RND, DEAN_STUDENTS, DEAN_FACULTY_WELFARE, ASSOCIATE_DEAN, HOD, PURCHASE_COORDINATOR, CUSTOM
+  title         String          // Vice Chancellor, Dean Academics, Head of Department, etc.
+  category      String          @default("Executive") // Executive, Deanery, Departmental, Coordination, Custom
+  department    String?         // Set if department-specific (e.g. "Mechanical Engineering") or null for institute-wide
+  facultyId     String?         // Appointed faculty member
+  faculty       FacultyProfile? @relation(fields: [facultyId], references: [id], onDelete: SetNull)
+  termStartDate DateTime?
+  termEndDate   DateTime?
+  status        String          @default("Active") // Active, Vacant, Expired, Suspended
+  permissions   String?         // Description or JSON of granted permissions/responsibilities
+  notes         String?
+  assignedBy    String?         // Email/Username of Superadmin who assigned
+  assignedAt    DateTime        @default(now())
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  auditLogs AuthorityAuditLog[]
+
+  @@index([roleKey])
+  @@index([department])
+  @@index([facultyId])
+  @@index([status])
+}
+
+model AuthorityAuditLog {
+  id          String                 @id @default(uuid())
+  authorityId String
+  authority   InstitutionalAuthority @relation(fields: [authorityId], references: [id], onDelete: Cascade)
+  action      String                 // "ASSIGNED", "UPDATED", "REVOKED", "CREATED", "DELETED"
+  roleTitle   String
+  facultyName String?
+  department  String?
+  performedBy String
+  details     String?
+  timestamp   DateTime               @default(now())
+
+  @@index([authorityId])
+}
+
+// --------------------------------------
+// 28. DEPARTMENT SUB-BRANCHES & DEGREE PROGRAMS
+// --------------------------------------
+
+model DepartmentProgram {
+  id             String   @id @default(uuid())
+  department     String   // e.g. "Mechanical Engineering"
+  level          String   // "UG", "PG", "PhD", "Diploma"
+  code           String   @unique // e.g. "MECH-UG", "RAI-UG", "MTECH-DES", "MTECH-THM", "MTECH-AUTO"
+  name           String   // e.g. "BTech Mechanical Engineering", "BTech Robotics & AI (R&AI)", "MTech - Design Engineering"
+  specialization String?  // e.g. "Design Engineering", "Robotics & AI"
+  degree         String   @default("BTech") // "BTech", "MTech", "PhD", "Diploma"
+  intakeCapacity Int      @default(60)
+  durationYears  Int      @default(4)
+  divisions      String[] @default([]) // e.g. ["Div I", "Div II"] or ["A", "B"]
+  status         String   @default("Active") // "Active", "Disabled"
+  description    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([department])
+  @@index([level])
+  @@index([status])
+}
+

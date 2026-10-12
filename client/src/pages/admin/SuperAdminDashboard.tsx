@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import {
     Box, Typography, Paper, FormControl, InputLabel, Select, MenuItem,
     Card, CardContent, Table, TableBody, TableCell, TableContainer,
-    TableHead, TableRow, Avatar, Chip, CircularProgress,
+    TableHead, TableRow, Avatar, Chip, CircularProgress, Button,
     Grid
 } from '@mui/material';
+import {
+    Security as SecurityIcon,
+    AccountTree as AccountTreeIcon
+} from '@mui/icons-material';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../store/store';
 
@@ -27,6 +32,7 @@ const departments = [
 ];
 
 const SuperAdminDashboard = () => {
+    const navigate = useNavigate();
     const token = useSelector((state: RootState) => state.auth.token);
     const [selectedDept, setSelectedDept] = useState('All Departments');
     const [loading, setLoading] = useState(false);
@@ -93,7 +99,7 @@ const SuperAdminDashboard = () => {
             ) : stats ? (
                 <>
                     {/* Summary Cards */}
-                    <Grid container spacing={3} sx={{ mb: 4 }}>
+                    <Grid container spacing={3} sx={{ mb: 3 }}>
                         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                             <StatCard title="Total Faculty" value={stats.totalFaculty} color="#1976d2" />
                         </Grid>
@@ -105,6 +111,81 @@ const SuperAdminDashboard = () => {
                         </Grid>
                         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                             <StatCard title="Professors" value={stats.professors} color="#9c27b0" />
+                        </Grid>
+                    </Grid>
+
+                    {/* Quick Access Portals */}
+                    <Grid container spacing={2.5} sx={{ mb: 4 }}>
+                        <Grid size={{ xs: 12, md: 6 }}>
+                            <Card
+                                elevation={2}
+                                sx={{
+                                    p: 1.5,
+                                    cursor: 'pointer',
+                                    border: '1px solid #e2e8f0',
+                                    borderRadius: 2,
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    bgcolor: '#f8fafc',
+                                    transition: 'all 0.2s',
+                                    '&:hover': { bgcolor: '#eff6ff', transform: 'translateY(-2px)', borderColor: '#0d1b4c' }
+                                }}
+                                onClick={() => navigate('/admin/authorities')}
+                            >
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                                    <Avatar sx={{ bgcolor: '#0d1b4c', width: 44, height: 44 }}>
+                                        <SecurityIcon />
+                                    </Avatar>
+                                    <Box>
+                                        <Typography variant="subtitle1" fontWeight="bold" color="#0d1b4c">
+                                            Institutional Roles & Authorities
+                                        </Typography>
+                                        <Typography variant="body2" color="text.secondary">
+                                            Assign VC, Registrar, Deans, HoDs & custom statutory positions
+                                        </Typography>
+                                    </Box>
+                                </Box>
+                                <Button size="small" variant="outlined" sx={{ borderColor: '#0d1b4c', color: '#0d1b4c' }}>
+                                    Manage &rarr;
+                                </Button>
+                            </Card>
+                        </Grid>
+
+                        <Grid size={{ xs: 12, md: 6 }}>
+                            <Card
+                                elevation={2}
+                                sx={{
+                                    p: 1.5,
+                                    cursor: 'pointer',
+                                    border: '1px solid #e2e8f0',
+                                    borderRadius: 2,
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    bgcolor: '#f8fafc',
+                                    transition: 'all 0.2s',
+                                    '&:hover': { bgcolor: '#f0fdf4', transform: 'translateY(-2px)', borderColor: '#2e7d32' }
+                                }}
+                                onClick={() => navigate('/admin/programs')}
+                            >
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                                    <Avatar sx={{ bgcolor: '#2e7d32', width: 44, height: 44 }}>
+                                        <AccountTreeIcon />
+                                    </Avatar>
+                                    <Box>
+                                        <Typography variant="subtitle1" fontWeight="bold" color="#2e7d32">
+                                            Department Sub-Branches & Degrees
+                                        </Typography>
+                                        <Typography variant="body2" color="text.secondary">
+                                            Configure nested UG/PG/PhD branches (e.g. Robotics, Thermal)
+                                        </Typography>
+                                    </Box>
+                                </Box>
+                                <Button size="small" variant="outlined" color="success">
+                                    Configure &rarr;
+                                </Button>
+                            </Card>
                         </Grid>
                     </Grid>
 

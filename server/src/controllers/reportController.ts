@@ -1514,9 +1514,12 @@ export const getDepartmentSummary = async (req: AuthRequest, res: Response) => {
 
     profiles.forEach(p => {
       // Qualifications
-      const hasPhd = (p.qualifications || []).some(q =>
+      const hq = (p.highestQualification || '').toLowerCase();
+      const hasPhdInHighest = hq.includes('ph') || hq.includes('doc');
+      const hasPhdInList = (p.qualifications || []).some(q =>
         q.degree && (q.degree.toLowerCase().includes('ph') || q.degree.toLowerCase().includes('doc'))
       );
+      const hasPhd = hasPhdInHighest || hasPhdInList;
       if (hasPhd) phds++;
 
       // Designation
@@ -1544,6 +1547,7 @@ export const getDepartmentSummary = async (req: AuthRequest, res: Response) => {
         name: `${p.firstName} ${p.lastName}`,
         designation: p.designation,
         department: p.department,
+        highestQualification: p.highestQualification,
         isHOD: p.isHOD,
         photoUrl: p.photoUrl
       }))

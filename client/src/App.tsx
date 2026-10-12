@@ -40,6 +40,8 @@ import SeatMatrix from './pages/admin/SeatMatrix';
 import FeeStructure from './pages/admin/FeeStructure';
 import CurriculumOversight from './pages/admin/CurriculumOversight';
 import ReportGeneration from './pages/admin/ReportGeneration';
+import RolesAndAuthorities from './pages/admin/RolesAndAuthorities';
+import DepartmentPrograms from './pages/admin/DepartmentPrograms';
 
 // Library portal
 import LibraryLogin from './pages/library/LibraryLogin';
@@ -197,6 +199,8 @@ function App() {
         <Route path="/admin/report-maintenance" element={<ReportMaintenance />} />
         <Route path="/admin/grievances" element={<GrievanceReview />} />
         <Route path="/admin/hostel" element={<HostelManagement />} />
+        <Route path="/admin/authorities" element={<RolesAndAuthorities />} />
+        <Route path="/admin/programs" element={<DepartmentPrograms />} />
       </Route>
 
       {/* ============ Library Portal ============ */}

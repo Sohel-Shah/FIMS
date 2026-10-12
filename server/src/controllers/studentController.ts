@@ -75,7 +75,43 @@ export const createStudent = async (req: AuthRequest, res: Response) => {
   }
 };
 
-// --- List / Search Students (Admin/HOD) ---
+// Helper to normalize year string representations
+const normalizeYearFilter = (yr: string) => {
+  const y = yr.trim().toLowerCase();
+  if (y === "fy" || y === "f.y." || y === "first year" || y === "1st year" || y === "fe") return "First Year";
+  if (y === "sy" || y === "s.y." || y === "second year" || y === "2nd year" || y === "se") return "Second Year";
+  if (y === "ty" || y === "t.y." || y === "third year" || y === "3rd year" || y === "te") return "Third Year";
+  if (y === "final year" || y === "final" || y === "b.tech final year" || y === "be" || y === "4th year") return "Final Year";
+  return yr;
+};
+
+// Helper to normalize academic level matching
+const matchLevel = (levelFilter?: string, programStr?: string | null) => {
+  if (!levelFilter || levelFilter === 'All Levels') return true;
+  const s = (programStr || '').toLowerCase();
+  const lvl = levelFilter.toLowerCase();
+  if (lvl.includes('phd') || lvl.includes('ph.d') || lvl.includes('doctoral')) {
+    return s.includes('phd') || s.includes('ph.d') || s.includes('doctoral');
+  }
+  if (lvl.includes('pg') || lvl.includes('postgraduate') || lvl.includes('master')) {
+    return (
+      (s.includes('pg') || s.includes('postgraduate') || s.includes('mtech') || s.includes('m.tech') || s.includes('master') || s.includes('m.e') || s.includes('me ') || s.includes('msc') || s.includes('m.sc') || s.includes('mba')) &&
+      !s.includes('btech') && !s.includes('b.tech')
+    );
+  }
+  if (lvl.includes('diploma') || lvl.includes('polytechnic')) {
+    return s.includes('diploma') || s.includes('polytechnic');
+  }
+  if (lvl.includes('ug') || lvl.includes('undergraduate')) {
+    const isPg = (s.includes('pg') || s.includes('postgraduate') || s.includes('mtech') || s.includes('m.tech') || s.includes('master'));
+    const isPhd = (s.includes('phd') || s.includes('ph.d') || s.includes('doctoral'));
+    const isDip = (s.includes('diploma') || s.includes('polytechnic'));
+    return !isPg && !isPhd && !isDip;
+  }
+  return true;
+};
+
+// --- List / Search Students (Admin/HOD/Faculty) ---
 export const getAllStudents = async (req: AuthRequest, res: Response) => {
   try {
     const {
@@ -86,14 +122,27 @@ export const getAllStudents = async (req: AuthRequest, res: Response) => {
       admissionType,
       status,
       facultyAdvisorId,
-      academicYear
+      academicYear,
+      academicLevel,
+      level
     } = req.query;
     const targetAcademicYear = academicYear ? String(academicYear) : getCurrentAcademicYear();
 
     const where: any = {};
     const dept = department && department !== "All Departments" ? String(department) : undefined;
     if (dept) where.department = dept;
-    if (division && division !== "All Divisions") where.division = String(division);
+
+    if (division && division !== "All Divisions") {
+      const divStr = String(division).trim();
+      const cleanDiv = divStr.replace(/^(Div|Division)\s*/i, "").trim();
+      where.OR = [
+        { division: { equals: divStr, mode: "insensitive" } },
+        { division: { equals: cleanDiv, mode: "insensitive" } },
+        { division: { equals: `Div ${cleanDiv}`, mode: "insensitive" } },
+        { division: { equals: `Division ${cleanDiv}`, mode: "insensitive" } }
+      ];
+    }
+
     if (admissionType && admissionType !== "All Types") where.admissionType = String(admissionType);
     if (status && status !== "All Statuses") where.status = String(status);
 
@@ -107,7 +156,7 @@ export const getAllStudents = async (req: AuthRequest, res: Response) => {
 
     if (query) {
       const q = String(query).trim();
-      where.OR = [
+      const queryConditions = [
         { firstName: { contains: q, mode: "insensitive" } },
         { middleName: { contains: q, mode: "insensitive" } },
         { lastName: { contains: q, mode: "insensitive" } },
@@ -116,6 +165,16 @@ export const getAllStudents = async (req: AuthRequest, res: Response) => {
         { contactNo: { contains: q, mode: "insensitive" } },
         { user: { email: { contains: q, mode: "insensitive" } } }
       ];
+
+      if (where.OR) {
+        where.AND = [
+          { OR: where.OR },
+          { OR: queryConditions }
+        ];
+        delete where.OR;
+      } else {
+        where.OR = queryConditions;
+      }
     }
 
     const students = await prisma.studentProfile.findMany({
@@ -135,7 +194,25 @@ export const getAllStudents = async (req: AuthRequest, res: Response) => {
     }));
 
     if (currentYear && currentYear !== "All Years") {
-      withComputedYear = withComputedYear.filter((s) => s.currentYear === String(currentYear));
+      const targetYearNorm = normalizeYearFilter(String(currentYear));
+      withComputedYear = withComputedYear.filter((s) => {
+        const sNorm = normalizeYearFilter(s.currentYear || "");
+        if (sNorm.toLowerCase() === targetYearNorm.toLowerCase() || s.currentYear === String(currentYear)) {
+          return true;
+        }
+        if (targetYearNorm.toLowerCase() === "m.tech" && s.program?.toLowerCase().includes("m.tech")) {
+          return true;
+        }
+        if (targetYearNorm.toLowerCase() === "ph.d." && (s.program?.toLowerCase().includes("ph.d") || s.program?.toLowerCase().includes("phd"))) {
+          return true;
+        }
+        return false;
+      });
+    }
+
+    const targetLevel = (academicLevel || level) ? String(academicLevel || level) : undefined;
+    if (targetLevel && targetLevel !== "All Levels") {
+      withComputedYear = withComputedYear.filter((s) => matchLevel(targetLevel, s.program));
     }
 
     res.json(withComputedYear);
@@ -243,6 +320,70 @@ export const getMyAdvisees = async (req: AuthRequest, res: Response) => {
   } catch (error) {
     console.error("Get My Advisees Error:", error);
     res.status(500).json({ message: "Error fetching advisees" });
+  }
+};
+
+// --- Assign Advisees (Faculty / Admin / Superadmin) ---
+export const assignAdvisees = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user!.userId;
+    let targetAdvisorId = req.body.facultyAdvisorId;
+
+    if (!targetAdvisorId) {
+      const profile = await prisma.facultyProfile.findUnique({ where: { userId } });
+      if (!profile) return res.status(400).json({ message: "Faculty profile not found" });
+      targetAdvisorId = profile.id;
+    }
+
+    const { studentIds } = req.body;
+    if (!studentIds || !Array.isArray(studentIds) || studentIds.length === 0) {
+      return res.status(400).json({ message: "studentIds array is required and must not be empty" });
+    }
+
+    const updateResult = await prisma.studentProfile.updateMany({
+      where: { id: { in: studentIds } },
+      data: { facultyAdvisorId: targetAdvisorId }
+    });
+
+    res.json({
+      message: `Successfully assigned ${updateResult.count} advisee(s)`,
+      count: updateResult.count
+    });
+  } catch (error) {
+    console.error("Assign Advisees Error:", error);
+    res.status(500).json({ message: "Error assigning advisees" });
+  }
+};
+
+// --- Unassign Advisees (Faculty / Admin / Superadmin) ---
+export const unassignAdvisees = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user!.userId;
+    const profile = await prisma.facultyProfile.findUnique({ where: { userId } });
+    const isElevated = req.user?.role === "ADMIN" || req.user?.role === "SUPERADMIN";
+
+    const { studentIds } = req.body;
+    if (!studentIds || !Array.isArray(studentIds) || studentIds.length === 0) {
+      return res.status(400).json({ message: "studentIds array is required" });
+    }
+
+    const whereClause: any = { id: { in: studentIds } };
+    if (!isElevated && profile) {
+      whereClause.facultyAdvisorId = profile.id;
+    }
+
+    const updateResult = await prisma.studentProfile.updateMany({
+      where: whereClause,
+      data: { facultyAdvisorId: null }
+    });
+
+    res.json({
+      message: `Successfully removed ${updateResult.count} advisee(s)`,
+      count: updateResult.count
+    });
+  } catch (error) {
+    console.error("Unassign Advisees Error:", error);
+    res.status(500).json({ message: "Error unassigning advisees" });
   }
 };
 

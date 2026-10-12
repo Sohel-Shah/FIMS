@@ -27,7 +27,9 @@ import {
   ReportProblem as ReportProblemIcon,
   Hotel as HotelIcon,
   Assessment as AssessmentIcon,
-  Logout as LogoutIcon
+  Logout as LogoutIcon,
+  Security as SecurityIcon,
+  AccountTree as AccountTreeIcon
 } from '@mui/icons-material';
 import { logout } from '../store/authSlice';
 import type { RootState } from '../store/store';
@@ -83,6 +85,7 @@ const AdminLayout = () => {
     {
       section: 'Academics Oversight',
       items: [
+        { text: 'Department Sub-Branches', icon: <AccountTreeIcon />, path: '/admin/programs' },
         { text: 'CO-PO Attainment & Planner', icon: <MenuBookIcon />, path: '/admin/copo-studio' },
         { text: 'Question Paper Approvals', icon: <FactCheckIcon />, path: '/admin/question-paper-approvals' },
         { text: 'Hall Tickets', icon: <ConfirmationNumberIcon />, path: '/admin/hall-tickets' },
@@ -110,6 +113,7 @@ const AdminLayout = () => {
     {
       section: 'Governance',
       items: [
+        { text: 'Roles & Authorities', icon: <SecurityIcon />, path: '/admin/authorities' },
         { text: 'Accreditation', icon: <VerifiedIcon />, path: '/admin/accreditation' },
         { text: 'Report Generation', icon: <AssessmentIcon />, path: '/admin/reports' },
         { text: 'Faculty Reports', icon: <PeopleIcon />, path: '/admin/reports/faculty' },
@@ -136,6 +140,7 @@ const AdminLayout = () => {
     {
       section: 'Academics Oversight',
       items: [
+        { text: 'Department Sub-Branches', icon: <AccountTreeIcon />, path: '/admin/programs' },
         { text: 'CO-PO Attainment & Planner', icon: <MenuBookIcon />, path: '/admin/copo-studio' },
         { text: 'Question Paper Approvals', icon: <FactCheckIcon />, path: '/admin/question-paper-approvals' },
         { text: 'Hall Tickets', icon: <ConfirmationNumberIcon />, path: '/admin/hall-tickets' },

@@ -166,7 +166,17 @@ export const getDashboard = async (req: AuthRequest, res: Response) => {
       labCount, openAuditCount
     ] = await Promise.all([
       prisma.facultyProfile.count({ where: { department } }),
-      prisma.facultyProfile.count({ where: { department, highestQualification: { contains: "Ph.D", mode: "insensitive" } } }),
+      prisma.facultyProfile.count({
+        where: {
+          department,
+          OR: [
+            { highestQualification: { contains: "Ph.D", mode: "insensitive" } },
+            { highestQualification: { contains: "PhD", mode: "insensitive" } },
+            { highestQualification: { contains: "Doc", mode: "insensitive" } },
+            { qualifications: { some: { degree: { contains: "Ph", mode: "insensitive" } } } }
+          ]
+        }
+      }),
       prisma.studentProfile.count({ where: { department } }),
       prisma.publication.count({ where: { faculty: { department } } }),
       prisma.patent.count({ where: { faculty: { department } } }),

@@ -141,6 +141,7 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
       // Dates
       initialDateOfJoining, dateOfJoining, dateOfRetirement,
       promotionDate, dateDesignatedAsProfessor, dateOfLeaving,
+      dateOfJoiningDepartment,
 
       // Association
       designationAtJoining, natureOfAssociation, contractType, currentlyAssociated
@@ -190,6 +191,7 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
       contractType: natureOfAssociation === 'Regular' ? null : contractType,
       currentlyAssociated,
       dateDesignatedAsProfessor: parseDate(dateDesignatedAsProfessor),
+      dateOfJoiningDepartment: parseDate(dateOfJoiningDepartment),
       dateOfLeaving: parseDate(dateOfLeaving)
     };
 
@@ -303,6 +305,7 @@ export const getAllProfiles = async (req: AuthRequest, res: Response) => {
         status: true,
         user: { select: { id: true, email: true, role: true } },
         dateOfJoining: true,
+        dateOfJoiningDepartment: true,
         dateOfLeaving: true,
         qualifications: {
           select: {

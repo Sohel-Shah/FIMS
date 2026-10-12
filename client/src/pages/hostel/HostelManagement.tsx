@@ -1,17 +1,16 @@
 // client/src/pages/hostel/HostelManagement.tsx
 // COEP Tech Hostel — Admission, Merit List & Room Allotment System
 // Styled to match FIMS Theme (Navy #0d1b4c, Maroon #a91d3a, Slate & Crisp MUI components)
-import { useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
-import { logout } from '../../store/authSlice';
+import { useState, useEffect } from 'react';
+import { useSelector } from 'react-redux';
+import axios from 'axios';
 import type { RootState } from '../../store/store';
 import {
   Box, Typography, Paper, Chip, Button, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, TextField, Select, MenuItem,
   FormControl, InputLabel, Dialog, DialogTitle, DialogContent, DialogActions,
   Divider, LinearProgress, Avatar, Stack, Card, CardContent, CardHeader,
-  Switch, FormControlLabel
+  Switch, FormControlLabel, Tabs, Tab, Autocomplete, CircularProgress, Alert
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import {
@@ -22,7 +21,8 @@ import {
   LocalLaundryService as LaundryIcon, Build as AssetsIcon,
   Badge as VisitorsIcon, ReportProblem as ComplaintsIcon,
   Assessment as ReportsIcon, Add as AddIcon, Bed as BedIcon,
-  Print as PrintIcon, Visibility, Logout as LogoutIcon
+  Print as PrintIcon, Visibility,
+  Hotel as HotelIcon, Search as SearchIcon
 } from '@mui/icons-material';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -244,15 +244,6 @@ const VIEW_DESCRIPTIONS: Record<string, string> = {
 };
 
 export default function HostelManagement() {
-  const dispatch = useDispatch();
-  const navigate = useNavigate();
-  const user = useSelector((state: RootState) => state.auth.user);
-
-  const handleLogout = () => {
-    dispatch(logout());
-    navigate('/hostel/login');
-  };
-
   const [activeView, setActiveView] = useState('dashboard');
   const [academicYear, setAcademicYear] = useState('2026-27');
   const [students, setStudents] = useState<Student[]>(INIT_STUDENTS);
@@ -298,6 +289,69 @@ export default function HostelManagement() {
     categoryPriority: true,
     incomePriority: true,
   });
+
+  const mapDeptToBranchCode = (dept?: string) => {
+    if (!dept) return 'CS';
+    const d = dept.toLowerCase();
+    if (d.includes('comp')) return 'CS';
+    if (d.includes('info') || d.includes('it')) return 'IT';
+    if (d.includes('tele') || d.includes('e&tc') || d.includes('entc') || d.includes('electronics')) return 'ENTC';
+    if (d.includes('mech')) return 'MECH';
+    if (d.includes('civil')) return 'CIVIL';
+    if (d.includes('elect')) return 'ELEC';
+    if (d.includes('meta')) return 'META';
+    if (d.includes('prod')) return 'PROD';
+    if (d.includes('ai') || d.includes('data')) return 'AI_DS';
+    return 'CS';
+  };
+
+  const token = useSelector((state: RootState) => state.auth.token);
+  const [dbStudents, setDbStudents] = useState<any[]>([]);
+  const [loadingDbStudents, setLoadingDbStudents] = useState(false);
+  const [selectedDbStudent, setSelectedDbStudent] = useState<any | null>(null);
+  const [autoFetchMsg, setAutoFetchMsg] = useState('');
+
+  // Fetch student database for auto-complete on hostel admission
+  useEffect(() => {
+    if (newAppOpen && token) {
+      setLoadingDbStudents(true);
+      axios.get('/api/student', { headers: { Authorization: `Bearer ${token}` } })
+        .then(res => {
+          setDbStudents(Array.isArray(res.data) ? res.data : []);
+        })
+        .catch(err => {
+          console.error("Error fetching students for hostel admission:", err);
+        })
+        .finally(() => setLoadingDbStudents(false));
+    }
+  }, [newAppOpen, token]);
+
+  const handleSelectDbStudent = (student: any | null) => {
+    setSelectedDbStudent(student);
+    if (student) {
+      const fullName = `${student.firstName || ''} ${student.middleName ? student.middleName + ' ' : ''}${student.lastName || ''}`.trim();
+      const branchCode = mapDeptToBranchCode(student.department);
+      const genderVal = (student.gender && student.gender.toLowerCase().startsWith('f')) ? 'Female' : 'Male';
+      const yearVal = student.currentYear || 'First Year';
+      const guardianPhone = student.guardianContact || student.contactNo || '';
+      const addressVal = student.address || '';
+      const guardianNameVal = student.guardianName || '';
+
+      setAppForm(prev => ({
+        ...prev,
+        name: fullName,
+        gender: genderVal,
+        branch: branchCode,
+        year: yearVal,
+        guardianName: guardianNameVal,
+        guardianContact: guardianPhone,
+        address: addressVal,
+      }));
+      setAutoFetchMsg(`Auto-fetched details for ${fullName} (PRN: ${student.prn || '—'}, Dept: ${student.department || '—'})`);
+    } else {
+      setAutoFetchMsg('');
+    }
+  };
 
   // Calculate Metrics
   const activeCount = students.filter(s => s.status === 'Active').length;
@@ -436,153 +490,73 @@ export default function HostelManagement() {
   };
 
   return (
-    <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: '#f8fafc' }}>
-      {/* ─── SIDEBAR NAVIGATION (Matching HTML Structure) ─── */}
-      <Box
+    <Box sx={{ p: { xs: 2, sm: 3 }, bgcolor: '#f8fafc', minHeight: '100%' }}>
+      {/* ─── FIMS HOSTEL HEADER BANNER ─── */}
+      <Paper
+        elevation={0}
         sx={{
-          width: 250,
-          flexShrink: 0,
-          bgcolor: '#0d1b4c',
-          color: '#e2e8f0',
-          display: 'flex',
-          flexDirection: 'column',
-          borderRight: '1px solid rgba(255, 255, 255, 0.08)'
+          p: { xs: 2.5, md: 3 },
+          mb: 3,
+          borderRadius: 2.5,
+          background: 'linear-gradient(135deg, #0d1b4c 0%, #1e3a8a 100%)',
+          color: '#ffffff',
+          boxShadow: '0 4px 20px rgba(13, 27, 76, 0.15)'
         }}
       >
-        {/* Brand */}
-        <Box sx={{ p: 2.5, borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-          <Typography variant="h6" fontWeight="bold" sx={{ color: '#fff', lineHeight: 1.2, fontFamily: 'serif' }}>
-            COEP Tech<br />Hostel System
-          </Typography>
-          <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block', mt: 0.5 }}>
-            Admission, Merit List &amp; Room Allotment
-          </Typography>
-        </Box>
-
-        {/* Navigation List */}
-        <Box sx={{ flex: 1, overflowY: 'auto', p: 1.5 }}>
-          {VIEWS.map((v) => {
-            const isActive = activeView === v.id;
-            return (
-              <Button
-                key={v.id}
-                fullWidth
-                onClick={() => setActiveView(v.id)}
-                startIcon={v.icon}
-                sx={{
-                  justifyContent: 'flex-start',
-                  color: isActive ? '#fff' : '#cbd5e1',
-                  bgcolor: isActive ? '#a91d3a' : 'transparent',
-                  fontWeight: isActive ? 700 : 500,
-                  fontSize: '0.82rem',
-                  py: 1,
-                  px: 1.5,
-                  mb: 0.5,
-                  borderRadius: 1.5,
-                  textTransform: 'none',
-                  boxShadow: isActive ? '0 2px 8px rgba(169, 29, 58, 0.4)' : 'none',
-                  '&:hover': {
-                    bgcolor: isActive ? '#a91d3a' : 'rgba(255, 255, 255, 0.08)',
-                    color: '#fff'
-                  }
-                }}
-              >
-                <span style={{ flex: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {v.label}
-                </span>
-                {v.id === 'admissions' && appliedCount > 0 && (
-                  <Chip label={appliedCount} size="small" sx={{ height: 18, fontSize: '0.65rem', bgcolor: '#f59e0b', color: '#000', fontWeight: 'bold' }} />
-                )}
-                {v.id === 'complaints' && openComplaintsCount > 0 && (
-                  <Chip label={openComplaintsCount} size="small" sx={{ height: 18, fontSize: '0.65rem', bgcolor: '#ef4444', color: '#fff', fontWeight: 'bold' }} />
-                )}
-              </Button>
-            );
-          })}
-        </Box>
-
-        {/* Database Status Card */}
-        <Box sx={{ m: 1.5, p: 1.5, bgcolor: 'rgba(255,255,255,0.06)', borderRadius: 2, border: '1px solid rgba(255,255,255,0.1)' }}>
-          <Stack direction="row" spacing={1} alignItems="center">
-            <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#10b981' }} />
-            <Typography variant="caption" fontWeight="bold" sx={{ color: '#f1f5f9' }}>
-              Database: Connected
-            </Typography>
-          </Stack>
-          <Typography variant="caption" sx={{ color: '#94a3b8', fontSize: '0.68rem', display: 'block', mt: 0.5 }}>
-            PostgreSQL · Live Academic Records
-          </Typography>
-        </Box>
-
-        {/* Sidebar Footer with User Details & Sign Out */}
-        <Box sx={{ p: 2, borderTop: '1px solid rgba(255,255,255,0.08)', bgcolor: 'rgba(0,0,0,0.18)' }}>
-          <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 1.5 }}>
-            <Avatar sx={{ width: 34, height: 34, bgcolor: '#a91d3a', fontSize: '0.85rem', fontWeight: 'bold' }}>
-              {user?.email ? user.email[0].toUpperCase() : 'H'}
-            </Avatar>
-            <Box sx={{ minWidth: 0, flex: 1 }}>
-              <Typography variant="body2" fontWeight="bold" sx={{ color: '#fff', fontSize: '0.82rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {user?.email || 'Hostel Manager'}
-              </Typography>
-              <Chip
-                label={user?.role === 'ADMIN' || user?.role === 'SUPERADMIN' ? 'ADMIN' : 'HOSTEL MANAGER'}
-                size="small"
-                sx={{ height: 18, fontSize: '0.62rem', fontWeight: 'bold', bgcolor: 'rgba(255,255,255,0.12)', color: '#cbd5e1' }}
-              />
-            </Box>
-          </Stack>
-
-          <Button
-            fullWidth
-            variant="contained"
-            color="error"
-            size="small"
-            onClick={handleLogout}
-            startIcon={<LogoutIcon fontSize="small" />}
-            sx={{
-              textTransform: 'none',
-              fontWeight: 600,
-              fontSize: '0.78rem',
-              borderRadius: 1.5,
-              py: 0.7,
-              bgcolor: 'rgba(239, 68, 68, 0.18)',
-              color: '#fca5a5',
-              border: '1px solid rgba(239, 68, 68, 0.35)',
-              '&:hover': {
-                bgcolor: '#ef4444',
-                color: '#ffffff'
-              }
-            }}
-          >
-            Sign Out
-          </Button>
-        </Box>
-      </Box>
-
-      {/* ─── MAIN CONTENT AREA ─── */}
-      <Box sx={{ flex: 1, minWidth: 0, p: { xs: 2.5, md: 4 }, overflowY: 'auto' }}>
-        {/* Topbar */}
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2, mb: 3 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: { xs: 'flex-start', md: 'center' }, flexWrap: 'wrap', gap: 2 }}>
           <Box>
             <Stack direction="row" spacing={1.5} alignItems="center">
-              <Typography variant="h4" fontWeight="bold" sx={{ color: '#0f172a', fontFamily: 'serif' }}>
-                {VIEWS.find(v => v.id === activeView)?.label}
-              </Typography>
-              <Chip
-                label={`AY ${academicYear}`}
-                size="small"
-                sx={{ bgcolor: '#0d1b4c', color: '#fff', fontWeight: 'bold', fontFamily: 'monospace' }}
-              />
+              <Avatar sx={{ bgcolor: 'rgba(255,255,255,0.15)', color: '#fff', width: 44, height: 44 }}>
+                <HotelIcon fontSize="medium" />
+              </Avatar>
+              <Box>
+                <Typography variant="h5" fontWeight="bold" sx={{ color: '#fff', letterSpacing: '-0.02em' }}>
+                  Hostel Management
+                </Typography>
+                <Typography variant="body2" sx={{ color: '#cbd5e1', mt: 0.3 }}>
+                  COEP Tech Hostel System · Occupancy, Admissions, Merit Lists, Allotments &amp; Facilities
+                </Typography>
+              </Box>
             </Stack>
-            <Typography variant="body2" sx={{ color: '#64748b', mt: 0.5, maxWidth: 750 }}>
-              {VIEW_DESCRIPTIONS[activeView]}
-            </Typography>
           </Box>
 
-          <Stack direction="row" spacing={1.5} alignItems="center">
-            <FormControl size="small" sx={{ minWidth: 130 }}>
-              <InputLabel>Academic Year</InputLabel>
-              <Select value={academicYear} label="Academic Year" onChange={e => setAcademicYear(e.target.value)}>
+          <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap">
+            {/* Quick Section Selector */}
+            <FormControl size="small" sx={{ minWidth: 220, bgcolor: 'rgba(255,255,255,0.12)', borderRadius: 1.5 }}>
+              <InputLabel sx={{ color: '#e2e8f0', '&.Mui-focused': { color: '#fff' } }}>Jump to Section</InputLabel>
+              <Select
+                value={activeView}
+                label="Jump to Section"
+                onChange={(e) => setActiveView(e.target.value)}
+                sx={{
+                  color: '#fff',
+                  '.MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(255,255,255,0.3)' },
+                  '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#fff' },
+                  '.MuiSvgIcon-root': { color: '#fff' }
+                }}
+              >
+                {VIEWS.map((v) => (
+                  <MenuItem key={v.id} value={v.id}>
+                    {v.label}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
+            {/* Academic Year Selector */}
+            <FormControl size="small" sx={{ minWidth: 150, bgcolor: 'rgba(255,255,255,0.12)', borderRadius: 1.5 }}>
+              <InputLabel sx={{ color: '#e2e8f0', '&.Mui-focused': { color: '#fff' } }}>Academic Year</InputLabel>
+              <Select
+                value={academicYear}
+                label="Academic Year"
+                onChange={e => setAcademicYear(e.target.value)}
+                sx={{
+                  color: '#fff',
+                  '.MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(255,255,255,0.3)' },
+                  '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#fff' },
+                  '.MuiSvgIcon-root': { color: '#fff' }
+                }}
+              >
                 <MenuItem value="2026-27">2026–27 (Current)</MenuItem>
                 <MenuItem value="2025-26">2025–26</MenuItem>
                 <MenuItem value="2024-25">2024–25</MenuItem>
@@ -590,26 +564,93 @@ export default function HostelManagement() {
             </FormControl>
 
             <Button
-              variant="outlined"
+              variant="contained"
               startIcon={<PrintIcon />}
-              onClick={() => { setActiveView('reports'); }}
-              sx={{ textTransform: 'none', fontWeight: 600 }}
+              onClick={() => setActiveView('reports')}
+              sx={{
+                bgcolor: '#a91d3a',
+                color: '#fff',
+                textTransform: 'none',
+                fontWeight: 600,
+                '&:hover': { bgcolor: '#8b182f' }
+              }}
             >
-              Print Reports
-            </Button>
-
-            <Button
-              variant="outlined"
-              color="error"
-              startIcon={<LogoutIcon />}
-              onClick={handleLogout}
-              sx={{ textTransform: 'none', fontWeight: 600 }}
-            >
-              Sign Out
+              Reports
             </Button>
           </Stack>
         </Box>
+      </Paper>
 
+      {/* ─── HORIZONTAL TABS NAVIGATION ─── */}
+      <Paper
+        elevation={0}
+        sx={{
+          mb: 3,
+          borderRadius: 2,
+          border: '1px solid #e2e8f0',
+          bgcolor: '#ffffff',
+          overflow: 'hidden'
+        }}
+      >
+        <Tabs
+          value={activeView}
+          onChange={(_, val) => setActiveView(val)}
+          variant="scrollable"
+          scrollButtons="auto"
+          allowScrollButtonsMobile
+          sx={{
+            px: 1,
+            bgcolor: '#ffffff',
+            '& .MuiTabs-indicator': {
+              height: 3,
+              bgcolor: '#0d1b4c',
+              borderRadius: '3px 3px 0 0'
+            },
+            '& .MuiTab-root': {
+              textTransform: 'none',
+              fontWeight: 600,
+              fontSize: '0.85rem',
+              minHeight: 52,
+              px: 2,
+              color: '#64748b',
+              '&.Mui-selected': {
+                color: '#0d1b4c',
+                fontWeight: 700
+              }
+            }
+          }}
+        >
+          {VIEWS.map((v) => (
+            <Tab
+              key={v.id}
+              value={v.id}
+              icon={v.icon}
+              iconPosition="start"
+              label={
+                <Stack direction="row" spacing={0.8} alignItems="center">
+                  <span>{v.label}</span>
+                  {v.id === 'admissions' && appliedCount > 0 && (
+                    <Chip label={appliedCount} size="small" sx={{ height: 18, fontSize: '0.65rem', bgcolor: '#f59e0b', color: '#000', fontWeight: 'bold' }} />
+                  )}
+                  {v.id === 'complaints' && openComplaintsCount > 0 && (
+                    <Chip label={openComplaintsCount} size="small" sx={{ height: 18, fontSize: '0.65rem', bgcolor: '#ef4444', color: '#fff', fontWeight: 'bold' }} />
+                  )}
+                </Stack>
+              }
+            />
+          ))}
+        </Tabs>
+        <Divider />
+        <Box sx={{ px: 2.5, py: 1.2, bgcolor: '#f8fafc', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+          <Typography variant="body2" sx={{ color: '#64748b', fontSize: '0.84rem' }}>
+            {VIEW_DESCRIPTIONS[activeView]}
+          </Typography>
+          <Chip label={`AY ${academicYear}`} size="small" variant="outlined" sx={{ fontSize: '0.72rem', height: 22, fontWeight: 'bold' }} />
+        </Box>
+      </Paper>
+
+      {/* ─── ACTIVE VIEW CONTENT AREA ─── */}
+      <Box sx={{ minHeight: 450 }}>
         {/* ─── 1. VIEW: DASHBOARD ─── */}
         {activeView === 'dashboard' && (
           <Box>
@@ -1386,15 +1427,81 @@ export default function HostelManagement() {
           </DialogActions>
         </Dialog>
 
-        {/* New Application Modal */}
-        <Dialog open={newAppOpen} onClose={() => setNewAppOpen(false)} maxWidth="sm" fullWidth>
-          <DialogTitle sx={{ bgcolor: '#0d1b4c', color: '#fff', fontWeight: 'bold' }}>New Hostel Admission Application</DialogTitle>
+        {/* New Application Modal with Student DB Auto-Fetch */}
+        <Dialog
+          open={newAppOpen}
+          onClose={() => {
+            setNewAppOpen(false);
+            setSelectedDbStudent(null);
+            setAutoFetchMsg('');
+          }}
+          maxWidth="md"
+          fullWidth
+        >
+          <DialogTitle sx={{ bgcolor: '#0d1b4c', color: '#fff', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <AdmissionsIcon />
+            <span>New Hostel Admission Application</span>
+          </DialogTitle>
           <DialogContent sx={{ mt: 2 }}>
             <Grid container spacing={2}>
+              {/* Auto-Fetch from Database Search */}
               <Grid size={{ xs: 12 }}>
-                <TextField fullWidth size="small" label="Full Student Name" value={appForm.name} onChange={e => setAppForm(p => ({ ...p, name: e.target.value }))} />
+                <Paper variant="outlined" sx={{ p: 2, bgcolor: '#f1f5f9', borderColor: '#cbd5e1', borderRadius: 2 }}>
+                  <Typography variant="subtitle2" fontWeight="bold" color="primary" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <SearchIcon fontSize="small" />
+                    <span>Auto-Fill from Student Database (FIMS Records)</span>
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1.5 }}>
+                    Select a student name or PRN to automatically populate department, gender, guardian contact, address &amp; year of study:
+                  </Typography>
+                  <Autocomplete
+                    options={dbStudents}
+                    loading={loadingDbStudents}
+                    getOptionLabel={(option) => {
+                      if (typeof option === 'string') return option;
+                      const fullName = `${option.firstName || ''} ${option.middleName ? option.middleName + ' ' : ''}${option.lastName || ''}`.trim();
+                      return `${fullName} (${option.prn || 'PRN N/A'}) - ${option.department || 'Dept N/A'}`;
+                    }}
+                    value={selectedDbStudent}
+                    onChange={(_, newValue) => handleSelectDbStudent(newValue)}
+                    renderInput={(params) => (
+                      <TextField
+                        {...params}
+                        fullWidth
+                        size="small"
+                        label="Search Student from Database (Name or PRN)"
+                        placeholder="Type to search student in FIMS database..."
+                        InputProps={{
+                          ...params.InputProps,
+                          endAdornment: (
+                            <>
+                              {loadingDbStudents ? <CircularProgress color="inherit" size={18} /> : null}
+                              {params.InputProps.endAdornment}
+                            </>
+                          ),
+                        }}
+                      />
+                    )}
+                  />
+                  {autoFetchMsg && (
+                    <Alert severity="success" sx={{ mt: 1.5, py: 0.5, fontSize: '0.82rem' }}>
+                      {autoFetchMsg}
+                    </Alert>
+                  )}
+                </Paper>
               </Grid>
-              <Grid size={{ xs: 6 }}>
+
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  label="Full Student Name"
+                  required
+                  value={appForm.name}
+                  onChange={e => setAppForm(p => ({ ...p, name: e.target.value }))}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 3 }}>
                 <FormControl fullWidth size="small">
                   <InputLabel>Gender</InputLabel>
                   <Select value={appForm.gender} label="Gender" onChange={e => setAppForm(p => ({ ...p, gender: e.target.value as any }))}>
@@ -1403,7 +1510,7 @@ export default function HostelManagement() {
                   </Select>
                 </FormControl>
               </Grid>
-              <Grid size={{ xs: 6 }}>
+              <Grid size={{ xs: 12, sm: 3 }}>
                 <FormControl fullWidth size="small">
                   <InputLabel>Category</InputLabel>
                   <Select value={appForm.category} label="Category" onChange={e => setAppForm(p => ({ ...p, category: e.target.value as any }))}>
@@ -1411,7 +1518,7 @@ export default function HostelManagement() {
                   </Select>
                 </FormControl>
               </Grid>
-              <Grid size={{ xs: 6 }}>
+              <Grid size={{ xs: 12, sm: 4 }}>
                 <FormControl fullWidth size="small">
                   <InputLabel>Branch</InputLabel>
                   <Select value={appForm.branch} label="Branch" onChange={e => setAppForm(p => ({ ...p, branch: e.target.value }))}>
@@ -1419,13 +1526,24 @@ export default function HostelManagement() {
                   </Select>
                 </FormControl>
               </Grid>
-              <Grid size={{ xs: 6 }}>
+              <Grid size={{ xs: 12, sm: 4 }}>
+                <FormControl fullWidth size="small">
+                  <InputLabel>Year of Study</InputLabel>
+                  <Select value={appForm.year} label="Year of Study" onChange={e => setAppForm(p => ({ ...p, year: e.target.value }))}>
+                    {['First Year', 'Second Year', 'Third Year', 'Final Year'].map(y => <MenuItem key={y} value={y}>{y}</MenuItem>)}
+                  </Select>
+                </FormControl>
+              </Grid>
+              <Grid size={{ xs: 12, sm: 4 }}>
                 <TextField fullWidth size="small" type="number" label="CGPA" value={appForm.cgpa} onChange={e => setAppForm(p => ({ ...p, cgpa: parseFloat(e.target.value) || 0 }))} />
               </Grid>
-              <Grid size={{ xs: 6 }}>
+              <Grid size={{ xs: 12, sm: 4 }}>
                 <TextField fullWidth size="small" type="number" label="Family Annual Income (₹)" value={appForm.familyIncome} onChange={e => setAppForm(p => ({ ...p, familyIncome: parseInt(e.target.value) || 0 }))} />
               </Grid>
-              <Grid size={{ xs: 6 }}>
+              <Grid size={{ xs: 12, sm: 4 }}>
+                <TextField fullWidth size="small" label="Guardian Name" value={appForm.guardianName} onChange={e => setAppForm(p => ({ ...p, guardianName: e.target.value }))} />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 4 }}>
                 <TextField fullWidth size="small" label="Guardian Phone" value={appForm.guardianContact} onChange={e => setAppForm(p => ({ ...p, guardianContact: e.target.value }))} />
               </Grid>
               <Grid size={{ xs: 12 }}>
@@ -1433,9 +1551,28 @@ export default function HostelManagement() {
               </Grid>
             </Grid>
           </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setNewAppOpen(false)}>Cancel</Button>
-            <Button variant="contained" onClick={handleCreateApplication} disabled={!appForm.name}>Submit Application</Button>
+          <DialogActions sx={{ p: 2 }}>
+            <Button
+              onClick={() => {
+                setNewAppOpen(false);
+                setSelectedDbStudent(null);
+                setAutoFetchMsg('');
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="contained"
+              onClick={() => {
+                handleCreateApplication();
+                setSelectedDbStudent(null);
+                setAutoFetchMsg('');
+              }}
+              disabled={!appForm.name}
+              sx={{ bgcolor: '#0d1b4c' }}
+            >
+              Submit Application
+            </Button>
           </DialogActions>
         </Dialog>
 

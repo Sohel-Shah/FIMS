@@ -10,20 +10,30 @@ process.on('unhandledRejection', (reason, promise) => {
   console.error('UNHANDLED REJECTION:', reason);
 });
 
+import os from "os";
 import app from "./app";
 
-// Ensure this matches the port you opened in Firewall/used in frontend
-// (We used 5001 in previous steps, so I updated it here to 5001)
-const PORT = process.env.PORT || 5001;
+const PORT = Number(process.env.PORT) || 5001;
+const HOST = process.env.HOST || '0.0.0.0';
 
-// CRITICAL: This allows the specific IP 10.1.113.48 to work
-const HOST = '0.0.0.0';
+function getLocalIpAddress(): string {
+  const interfaces = os.networkInterfaces();
+  for (const name of Object.keys(interfaces)) {
+    for (const net of interfaces[name] || []) {
+      if (net.family === 'IPv4' && !net.internal) {
+        return net.address;
+      }
+    }
+  }
+  return 'localhost';
+}
 
-app.listen(Number(PORT), HOST, () => {
+app.listen(PORT, HOST, () => {
+  const lanIp = getLocalIpAddress();
   console.log(`-----------------------------------------------`);
   console.log(`🚀 Server is LIVE!`);
   console.log(`🏠 Local:   http://localhost:${PORT}`);
-  console.log(`🌐 Network: http://localhost:${PORT}`); // Use this link on this machine
+  console.log(`🌐 Network: http://${lanIp}:${PORT}`);
   console.log(`-----------------------------------------------`);
 
   // Keep the process alive explicitly

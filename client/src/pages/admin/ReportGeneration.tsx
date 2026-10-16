@@ -23,13 +23,17 @@ import {
   Assessment as AssessmentIcon,
   Sort as SortIcon,
   RestartAlt as RestartAltIcon,
-  PlayArrow as PlayArrowIcon
+  PlayArrow as PlayArrowIcon,
+  FileDownload as FileDownloadIcon
 } from '@mui/icons-material';
+import * as XLSX from 'xlsx';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import { useNavigate, useLocation } from 'react-router-dom';
 import type { RootState } from '../../store/store';
 import StudentAcademicsDialog from './StudentAcademicsDialog';
+import FacultySectionReports, { type SectionReportType } from './FacultySectionReports';
+import CustomReportBuilder from './CustomReportBuilder';
 import {
   getBranchLabel,
   matchAcademicLevel,
@@ -37,7 +41,7 @@ import {
   getAvailableYearLevels,
   matchBranch
 } from '../../utils/studentGrouping';
-import { getCurrentAcademicYear } from '../../utils/academicYear';
+import { getCurrentAcademicYear, getAcademicYears, fetchCentralAcademicYears, formatAcademicYearRelative } from '../../utils/academicYear';
 
 const STANDARD_DEPARTMENTS = [
   "All Departments",
@@ -107,12 +111,7 @@ const formatDivisionBadge = (division?: string | null) => {
   return `Div ${d}`;
 };
 
-const getViewableAcademicYears = () => {
-  const years = [];
-  const current = new Date().getFullYear();
-  for (let i = -2; i < 8; i++) years.push(`${current - i}-${current - i + 1}`);
-  return years;
-};
+const getViewableAcademicYears = () => getAcademicYears(15);
 
 const getDefaultAcademicYear = getCurrentAcademicYear;
 
@@ -120,6 +119,11 @@ export const ReportGeneration = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const token = useSelector((state: RootState) => state.auth.token);
+
+  // Sync centrally managed academic years from database
+  useEffect(() => {
+    fetchCentralAcademicYears(token || '');
+  }, [token]);
 
   // Determine active tab from URL path
   const isStudentRoute = location.pathname.includes('/student');
@@ -168,11 +172,36 @@ export const ReportGeneration = () => {
   const [downloadingCv, setDownloadingCv] = useState<{ id: string; type: 'detailed' | 'short' } | null>(null);
 
   // --- Faculty Specific State ---
+  const [facultySubTab, setFacultySubTab] = useState<string>('faculty_info');
+  const [activeExportData, setActiveExportData] = useState<{ headers: string[]; rows: (string | number)[][]; filename: string } | null>(null);
   const [facultyList, setFacultyList] = useState<any[]>([]);
   const [loadingFaculty, setLoadingFaculty] = useState(false);
   const [facultyDesignation, setFacultyDesignation] = useState('All Designations');
   const [facultyGroupBy, setFacultyGroupBy] = useState<'department' | 'designation' | 'qualification' | 'none'>('department');
   const [facultySortBy, setFacultySortBy] = useState<'name_asc' | 'name_desc' | 'dept_asc' | 'pub_desc' | 'grant_desc' | 'pat_desc' | 'desig_hier'>('name_asc');
+
+  // Applied Faculty Filters for Overview (Disable Auto-Filter on Change)
+  const [appliedFacultySearch, setAppliedFacultySearch] = useState('');
+  const [appliedFacultyDept, setAppliedFacultyDept] = useState('All Departments');
+  const [appliedFacultyDesignation, setAppliedFacultyDesignation] = useState('All Designations');
+  const [appliedFacultyTag, setAppliedFacultyTag] = useState('All');
+  const [appliedFacultySortBy, setAppliedFacultySortBy] = useState<'name_asc' | 'name_desc' | 'dept_asc' | 'pub_desc' | 'grant_desc' | 'pat_desc' | 'desig_hier'>('name_asc');
+  const [appliedFacultyGroupBy, setAppliedFacultyGroupBy] = useState<'department' | 'designation' | 'qualification' | 'none'>('department');
+
+  const [hasGeneratedFacultyOverview, setHasGeneratedFacultyOverview] = useState(false);
+
+  const handleGenerateFacultyOverview = async () => {
+    if (facultyList.length === 0) {
+      await fetchFaculty();
+    }
+    setAppliedFacultySearch(searchTerm);
+    setAppliedFacultyDept(selectedDept);
+    setAppliedFacultyDesignation(facultyDesignation);
+    setAppliedFacultyTag(selectedQuickTag);
+    setAppliedFacultySortBy(facultySortBy);
+    setAppliedFacultyGroupBy(facultyGroupBy);
+    setHasGeneratedFacultyOverview(true);
+  };
 
   // --- Student Specific State (Aligned with Student Directory) ---
   const [studentList, setStudentList] = useState<any[]>([]);
@@ -344,6 +373,18 @@ export const ReportGeneration = () => {
   const fetchFaculty = async () => {
     try {
       setLoadingFaculty(true);
+      try {
+        const res = await axios.get('/api/profile/report/faculty-data', {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (res.data && Array.isArray(res.data)) {
+          setFacultyList(res.data);
+          return;
+        }
+      } catch (err) {
+        console.warn("Comprehensive report data fallback:", err);
+      }
+
       const res = await axios.get('/api/profile/search', {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -382,7 +423,7 @@ export const ReportGeneration = () => {
 
   useEffect(() => {
     if (token) {
-      fetchFaculty();
+      // Defer bulk faculty fetching until user explicitly clicks 'Generate Report'
       fetchMetadata();
     }
   }, [token]);
@@ -444,6 +485,12 @@ export const ReportGeneration = () => {
     setSelectedAdvisor('All Advisors');
     setFacultySortBy('name_asc');
     setStudentSortBy('name_asc');
+    setAppliedFacultySearch('');
+    setAppliedFacultyDept('All Departments');
+    setAppliedFacultyDesignation('All Designations');
+    setAppliedFacultyTag('All');
+    setAppliedFacultySortBy('name_asc');
+    setAppliedFacultyGroupBy('department');
     if (activeTab === 'student') {
       setStudentList([]);
       setHasGeneratedStudentReport(false);
@@ -483,25 +530,25 @@ export const ReportGeneration = () => {
     }
   };
 
-  // --- Filtered & Sorted Faculty Data ---
+  // --- Filtered & Sorted Faculty Data (Uses Explicitly Applied Filters) ---
   const filteredFaculty = useMemo(() => {
     let list = [...facultyList];
 
     // Department filter
-    if (selectedDept !== 'All Departments') {
-      const deptKey = selectedDept.toLowerCase().trim();
+    if (appliedFacultyDept !== 'All Departments') {
+      const deptKey = appliedFacultyDept.toLowerCase().trim();
       list = list.filter((f) => (f.department || '').toLowerCase().trim() === deptKey);
     }
 
     // Designation filter
-    if (facultyDesignation !== 'All Designations') {
-      const desigKey = facultyDesignation.toLowerCase().trim();
+    if (appliedFacultyDesignation !== 'All Designations') {
+      const desigKey = appliedFacultyDesignation.toLowerCase().trim();
       list = list.filter((f) => (f.designation || '').toLowerCase().trim() === desigKey);
     }
 
     // Quick Tag filter
-    if (selectedQuickTag && selectedQuickTag !== 'All') {
-      const tag = selectedQuickTag.toLowerCase();
+    if (appliedFacultyTag && appliedFacultyTag !== 'All') {
+      const tag = appliedFacultyTag.toLowerCase();
       if (tag === 'professors') {
         list = list.filter((f) => (f.designation || '').toLowerCase().includes('professor'));
       } else if (tag === 'associate professors') {
@@ -527,8 +574,8 @@ export const ReportGeneration = () => {
     }
 
     // Multi-token Search Bar
-    if (searchTerm.trim()) {
-      const tokens = searchTerm.toLowerCase().trim().split(/\s+/);
+    if (appliedFacultySearch.trim()) {
+      const tokens = appliedFacultySearch.toLowerCase().trim().split(/\s+/);
       list = list.filter((f) => {
         const qualDegrees = (f.qualifications || []).map((q: any) => `${q.degree || ''} ${q.specialization || ''} ${q.university || ''}`).join(' ');
         const searchable = `${f.firstName || ''} ${f.middleName || ''} ${f.lastName || ''} ${f.empId || ''} ${f.user?.email || ''} ${f.department || ''} ${f.designation || ''} ${f.areaOfSpecialization || ''} ${f.highestQualification || ''} ${qualDegrees}`.toLowerCase();
@@ -538,23 +585,23 @@ export const ReportGeneration = () => {
 
     // Sorting
     list.sort((a, b) => {
-      if (facultySortBy === 'name_asc') {
+      if (appliedFacultySortBy === 'name_asc') {
         const nameA = `${a.firstName || ''} ${a.lastName || ''}`.trim();
         const nameB = `${b.firstName || ''} ${b.lastName || ''}`.trim();
         return nameA.localeCompare(nameB);
-      } else if (facultySortBy === 'name_desc') {
+      } else if (appliedFacultySortBy === 'name_desc') {
         const nameA = `${a.firstName || ''} ${a.lastName || ''}`.trim();
         const nameB = `${b.firstName || ''} ${b.lastName || ''}`.trim();
         return nameB.localeCompare(nameA);
-      } else if (facultySortBy === 'dept_asc') {
+      } else if (appliedFacultySortBy === 'dept_asc') {
         return (a.department || '').localeCompare(b.department || '');
-      } else if (facultySortBy === 'pub_desc') {
+      } else if (appliedFacultySortBy === 'pub_desc') {
         return (b._count?.publications || 0) - (a._count?.publications || 0);
-      } else if (facultySortBy === 'grant_desc') {
+      } else if (appliedFacultySortBy === 'grant_desc') {
         return (b._count?.projects || 0) - (a._count?.projects || 0);
-      } else if (facultySortBy === 'pat_desc') {
+      } else if (appliedFacultySortBy === 'pat_desc') {
         return (b._count?.patents || 0) - (a._count?.patents || 0);
-      } else if (facultySortBy === 'desig_hier') {
+      } else if (appliedFacultySortBy === 'desig_hier') {
         const getRank = (d?: string) => {
           if (!d) return 99;
           const dl = d.toLowerCase();
@@ -572,22 +619,22 @@ export const ReportGeneration = () => {
     });
 
     return list;
-  }, [facultyList, selectedDept, facultyDesignation, selectedQuickTag, searchTerm, facultySortBy]);
+  }, [facultyList, appliedFacultyDept, appliedFacultyDesignation, appliedFacultyTag, appliedFacultySearch, appliedFacultySortBy]);
 
   // --- Grouped Faculty Data ---
   const groupedFaculty = useMemo(() => {
-    if (facultyGroupBy === 'none') {
+    if (appliedFacultyGroupBy === 'none') {
       return [{ groupName: 'All Matching Faculty', items: filteredFaculty }];
     }
 
     const map = new Map<string, any[]>();
     filteredFaculty.forEach((f) => {
       let key = 'Other';
-      if (facultyGroupBy === 'department') {
+      if (appliedFacultyGroupBy === 'department') {
         key = f.department || 'Unassigned Department';
-      } else if (facultyGroupBy === 'designation') {
+      } else if (appliedFacultyGroupBy === 'designation') {
         key = f.designation || 'Unassigned Designation';
-      } else if (facultyGroupBy === 'qualification') {
+      } else if (appliedFacultyGroupBy === 'qualification') {
         const hq = (f.highestQualification || '').toUpperCase();
         if (hq.includes('PHD') || hq.includes('PH.D')) key = 'Doctorate (Ph.D.)';
         else if (hq.includes('M.TECH') || hq.includes('M.E') || hq.includes('MASTER')) key = 'Masters / Post-Graduate';
@@ -603,7 +650,7 @@ export const ReportGeneration = () => {
       groupName,
       items
     })).sort((a, b) => a.groupName.localeCompare(b.groupName));
-  }, [filteredFaculty, facultyGroupBy]);
+  }, [filteredFaculty, appliedFacultyGroupBy]);
 
   // --- Filtered & Sorted Students Data ---
   const filteredStudents = useMemo(() => {
@@ -727,6 +774,21 @@ export const ReportGeneration = () => {
 
   // --- Dynamic CSV Export ---
   const handleExportCsv = () => {
+    if (activeTab === 'faculty' && facultySubTab !== 'overview' && activeExportData) {
+      const csvContent = 'data:text/csv;charset=utf-8,' + [
+        activeExportData.headers.map(h => `"${String(h).replace(/"/g, '""')}"`).join(','),
+        ...activeExportData.rows.map(row => row.map(val => `"${String(val ?? '').replace(/"/g, '""')}"`).join(','))
+      ].join('\n');
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement('a');
+      link.setAttribute('href', encodedUri);
+      link.setAttribute('download', activeExportData.filename);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      return;
+    }
+
     if (activeTab === 'faculty') {
       const headers = ['Emp ID', 'Full Name', 'Department', 'Designation', 'Email', 'Highest Qualification', 'Specialization', 'Publications', 'Projects', 'Patents', 'HOD'];
       const rows = filteredFaculty.map(f => [
@@ -780,6 +842,103 @@ export const ReportGeneration = () => {
     }
   };
 
+  // --- Dynamic Excel Export (.xlsx) ---
+  const handleExportExcel = () => {
+    let headers: string[] = [];
+    let rows: (string | number)[][] = [];
+    let reportTitle = 'Report';
+
+    if (activeTab === 'faculty' && facultySubTab !== 'overview' && activeExportData) {
+      headers = activeExportData.headers;
+      rows = activeExportData.rows;
+      reportTitle = facultySubTab.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+    } else if (activeTab === 'faculty') {
+      headers = ['Emp ID', 'Full Name', 'Department', 'Designation', 'Email', 'Highest Qualification', 'Specialization', 'Publications', 'Projects', 'Patents', 'HOD'];
+      rows = filteredFaculty.map(f => [
+        f.empId || '',
+        `${f.firstName || ''} ${f.lastName || ''}`.trim(),
+        f.department || '',
+        f.designation || '',
+        f.user?.email || '',
+        f.highestQualification || '',
+        f.areaOfSpecialization || '',
+        f._count?.publications || 0,
+        f._count?.projects || 0,
+        f._count?.patents || 0,
+        f.isHOD ? 'Yes' : 'No'
+      ]);
+      reportTitle = 'Faculty Directory';
+    } else {
+      if (!hasGeneratedStudentReport || filteredStudents.length === 0) {
+        alert("Please generate a student report first before exporting.");
+        return;
+      }
+      headers = ['PRN', 'Full Name', 'Department', 'Program / Branch', 'Academic Year', 'Current Year', 'Division', 'Email', 'Admission Type', 'Status', 'Faculty Advisor'];
+      rows = filteredStudents.map(s => [
+        s.prn || '',
+        `${s.firstName || ''} ${s.lastName || ''}`.trim(),
+        s.department || '',
+        getBranchLabel(s.department, s.program),
+        s.admissionYear || selectedAcademicYear || '',
+        s.currentYear || '',
+        formatDivisionBadge(s.division),
+        s.user?.email || s.email || '',
+        s.admissionType || '',
+        s.status || '',
+        s.facultyAdvisor ? `${s.facultyAdvisor.firstName} ${s.facultyAdvisor.lastName}` : 'Unassigned'
+      ]);
+      reportTitle = 'Student Directory';
+    }
+
+    const cleanTitle = reportTitle.replace(/\s+Report$/i, '').trim();
+
+    // Clean metadata banner rows
+    const sheetData: any[][] = [
+      ['COLLEGE OF ENGINEERING PUNE (COEP) TECHNOLOGICAL UNIVERSITY'],
+      [`Report: ${cleanTitle}`],
+      [`Department: ${selectedDept}`, `Academic Year: ${selectedAcademicYear}`, `Total Records: ${rows.length}`],
+      [], // blank row
+      headers,
+      ...rows
+    ];
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(sheetData);
+
+    const totalCols = Math.max(headers.length, 3);
+    ws['!merges'] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: totalCols - 1 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: totalCols - 1 } }
+    ];
+
+    if (ws['A1']) {
+      ws['A1'].s = {
+        font: { sz: 16, bold: true, color: { rgb: "1A237E" } },
+        alignment: { horizontal: 'center', vertical: 'center' }
+      };
+    }
+    if (ws['A2']) {
+      ws['A2'].s = {
+        font: { sz: 13, bold: true, color: { rgb: "283593" } },
+        alignment: { horizontal: 'center', vertical: 'center' }
+      };
+    }
+    ws['!rows'] = [{ hpt: 28 }, { hpt: 20 }];
+
+    const colWidths = headers.map((h, i) => {
+      let maxLen = h.length;
+      rows.forEach(r => {
+        if (r[i] && String(r[i]).length > maxLen) maxLen = String(r[i]).length;
+      });
+      return { wch: Math.min(Math.max(maxLen + 3, 14), 45) };
+    });
+    ws['!cols'] = colWidths;
+
+    XLSX.utils.book_append_sheet(wb, ws, reportTitle.slice(0, 31));
+    const filename = `${reportTitle.replace(/\s+/g, '_')}_${selectedDept.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.xlsx`;
+    XLSX.writeFile(wb, filename);
+  };
+
   // --- Dynamic Print Report ---
   const handlePrint = () => {
     if (activeTab === 'student' && (!hasGeneratedStudentReport || filteredStudents.length === 0)) {
@@ -791,11 +950,54 @@ export const ReportGeneration = () => {
 
   return (
     <Container maxWidth="xl" sx={{ mt: 3, mb: 6 }}>
+      {/* =========================================================================
+          PRINT-ONLY OFFICIAL LETTERHEAD & BANNER (Visible ONLY during print/PDF)
+         ========================================================================= */}
+      <Box
+        className="print-only-header"
+        sx={{
+          display: 'none',
+          '@media print': {
+            display: 'block !important',
+            mb: 3,
+            pb: 2,
+            borderBottom: '2px solid #1a237e'
+          }
+        }}
+      >
+        <Typography variant="h5" align="center" sx={{ fontWeight: 800, color: '#1a237e' }}>
+          COEP TECHNOLOGICAL UNIVERSITY
+        </Typography>
+        <Typography variant="subtitle2" align="center" color="text.secondary">
+          (A Unitary Public University of Government of Maharashtra) • Pune – 411005
+        </Typography>
+        <Typography variant="h6" align="center" sx={{ fontWeight: 700, mt: 1.5, color: '#283593', letterSpacing: '0.5px' }}>
+          {activeTab === 'faculty'
+            ? (facultySubTab === 'overview'
+                ? 'FACULTY OVERVIEW DIRECTORY'
+                : `${facultySubTab.toUpperCase().replace(/_/g, ' ')} REPORT`)
+            : 'STUDENT DIRECTORY REPORT'}
+        </Typography>
+        <Box sx={{ mt: 2, p: 1.5, bgcolor: '#f5f7fa', border: '1px solid #dcdfe6', borderRadius: 1 }}>
+          <Grid container spacing={1}>
+            <Grid size={{ xs: 6 }}>
+              <Typography variant="body2"><strong>Department Filter:</strong> {selectedDept}</Typography>
+              <Typography variant="body2"><strong>Academic Year:</strong> {selectedAcademicYear}</Typography>
+            </Grid>
+            <Grid size={{ xs: 6 }}>
+              <Typography variant="body2"><strong>Filter Status:</strong> {activeTab === 'faculty' ? facultyDesignation : studentStatus}</Typography>
+              <Typography variant="body2"><strong>Total Records:</strong> {activeTab === 'faculty' ? filteredFaculty.length : filteredStudents.length}</Typography>
+            </Grid>
+          </Grid>
+        </Box>
+      </Box>
+
       {/* ============================================================ */}
       {/* 1. TOP HEADER & NAVIGATION */}
       {/* ============================================================ */}
       <Paper
         elevation={0}
+        className="no-print"
         sx={{
           p: { xs: 2.5, sm: 3 },
           mb: 3,
@@ -836,6 +1038,20 @@ export const ReportGeneration = () => {
               }}
             >
               Reset Filters
+            </Button>
+            <Button
+              variant="contained"
+              startIcon={<FileDownloadIcon />}
+              onClick={handleExportExcel}
+              sx={{
+                bgcolor: '#16a34a',
+                color: 'white',
+                fontWeight: 600,
+                textTransform: 'none',
+                '&:hover': { bgcolor: '#15803d' }
+              }}
+            >
+              Export Excel (.xlsx)
             </Button>
             <Button
               variant="contained"
@@ -924,11 +1140,168 @@ export const ReportGeneration = () => {
         </Box>
       </Paper>
 
+      {/* Print Stylesheet */}
+      <style>{`
+        @media print {
+          @page {
+            size: landscape;
+            margin: 8mm 10mm;
+          }
+          .no-print,
+          .summary-metric-cards,
+          .metric-summary-cards,
+          header,
+          nav,
+          aside,
+          .MuiDrawer-root,
+          .MuiAppBar-root,
+          .MuiTabs-root,
+          button,
+          .MuiButton-root,
+          .search-filter-panel,
+          .filter-controls {
+            display: none !important;
+          }
+          body, html, main, [role="main"], .MuiContainer-root, .MuiBox-root {
+            background: white !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            max-width: 100% !important;
+            width: 100% !important;
+            box-shadow: none !important;
+          }
+          .MuiPaper-root {
+            box-shadow: none !important;
+            border: none !important;
+          }
+          .MuiTableContainer-root {
+            width: 100% !important;
+            max-width: 100% !important;
+            overflow: visible !important;
+            box-shadow: none !important;
+            border: 1px solid #cbd5e1 !important;
+          }
+          table, .MuiTable-root {
+            font-size: 10px !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            table-layout: auto !important;
+          }
+          th, td, .MuiTableCell-root {
+            padding: 4px 6px !important;
+            font-size: 10px !important;
+            line-height: 1.3 !important;
+            word-break: break-word !important;
+            white-space: normal !important;
+          }
+          th, .MuiTableCell-head {
+            background-color: #f1f5f9 !important;
+            color: #0f172a !important;
+            font-weight: 700 !important;
+          }
+        }
+      `}</style>
+
       {/* ============================================================ */}
-      {/* 2. DYNAMIC SEARCH & FILTER CONTROLS */}
+      {/* 1B. SUB-SECTION NAVIGATION (FACULTY REPORTS) */}
       {/* ============================================================ */}
+      {activeTab === 'faculty' && (
+        <Paper
+          elevation={0}
+          className="no-print"
+          sx={{
+            p: 0.5,
+            mb: 3,
+            borderRadius: 2.5,
+            border: '1px solid #e2e8f0',
+            bgcolor: '#ffffff',
+            boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
+          }}
+        >
+          <Tabs
+            value={facultySubTab}
+            onChange={(_e, val) => setFacultySubTab(val)}
+            variant="scrollable"
+            scrollButtons="auto"
+            sx={{
+              minHeight: 44,
+              '& .MuiTabs-indicator': {
+                bgcolor: '#1a237e',
+                height: 3,
+                borderRadius: '3px 3px 0 0'
+              },
+              '& .MuiTab-root': {
+                textTransform: 'none',
+                fontWeight: 600,
+                fontSize: '0.85rem',
+                minHeight: 44,
+                py: 0.5,
+                px: 1.8,
+                color: '#64748b',
+                '&.Mui-selected': {
+                  color: '#1a237e',
+                  fontWeight: 700
+                }
+              }
+            }}
+          >
+            <Tab value="overview" label="Directory Overview" icon={<PeopleIcon sx={{ fontSize: 18 }} />} iconPosition="start" />
+            <Tab value="faculty_info" label="1. Faculty Info" />
+            <Tab value="publications" label="2. Publications" />
+            <Tab value="patents" label="3. Patents" />
+            <Tab value="projects" label="4. Research Projects" />
+            <Tab value="consultancy" label="5. Consultancy" />
+            <Tab value="events" label="6. Training & FDP" />
+            <Tab value="experience" label="7. Experience" />
+            <Tab value="memberships" label="8. Memberships" />
+            <Tab value="awards" label="9. Awards" />
+            <Tab value="industry" label="10. Industry Collaboration" />
+            <Tab value="mou" label="11. MoU" />
+            <Tab
+              value="custom"
+              label="🛠️ Custom Report Builder"
+              sx={{
+                color: '#b45309 !important',
+                fontWeight: '700 !important',
+                bgcolor: facultySubTab === 'custom' ? '#fef3c7' : 'transparent',
+                borderRadius: 1.5
+              }}
+            />
+          </Tabs>
+        </Paper>
+      )}
+
+      {/* Render Custom Report Builder when selected */}
+      {activeTab === 'faculty' && facultySubTab === 'custom' && (
+        <CustomReportBuilder
+          facultyList={facultyList}
+          availableDepartments={availableDepartments}
+          viewableAcademicYears={getViewableAcademicYears()}
+          onExportDataReady={setActiveExportData}
+        />
+      )}
+
+      {/* Render Dedicated Section Reports when selected */}
+      {activeTab === 'faculty' && facultySubTab !== 'overview' && facultySubTab !== 'custom' && (
+        <FacultySectionReports
+          reportType={facultySubTab as SectionReportType}
+          facultyList={facultyList}
+          loadingFaculty={loadingFaculty}
+          onFetchFacultyData={fetchFaculty}
+          availableDepartments={availableDepartments}
+          viewableAcademicYears={getViewableAcademicYears()}
+          onExportDataReady={setActiveExportData}
+        />
+      )}
+
+      {/* ============================================================ */}
+      {/* 2. DYNAMIC SEARCH & FILTER CONTROLS (OVERVIEW & STUDENT) */}
+      {/* ============================================================ */}
+      {(activeTab === 'student' || (activeTab === 'faculty' && facultySubTab === 'overview')) && (
+      <>
       <Paper
         elevation={0}
+        className="no-print"
         sx={{
           p: 2.5,
           mb: 3,
@@ -941,13 +1314,16 @@ export const ReportGeneration = () => {
           /* --- Faculty Filter Bar --- */
           <Grid container spacing={2} alignItems="center">
             {/* Universal Search Bar */}
-            <Grid size={{ xs: 12, md: 4 }}>
+            <Grid size={{ xs: 12, md: 3 }}>
               <TextField
                 fullWidth
                 size="small"
                 placeholder="Search by faculty name, designation, department, email, research, Ph.D..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleGenerateFacultyOverview();
+                }}
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
@@ -967,7 +1343,7 @@ export const ReportGeneration = () => {
             </Grid>
 
             {/* Department Filter */}
-            <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
               <TextField
                 select
                 fullWidth
@@ -984,7 +1360,7 @@ export const ReportGeneration = () => {
             </Grid>
 
             {/* Designation */}
-            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 1.8 }}>
               <TextField
                 select
                 fullWidth
@@ -1001,7 +1377,7 @@ export const ReportGeneration = () => {
             </Grid>
 
             {/* Sorting Dropdown */}
-            <Grid size={{ xs: 12, sm: 6, md: 1.8 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 1.7 }}>
               <TextField
                 select
                 fullWidth
@@ -1040,6 +1416,28 @@ export const ReportGeneration = () => {
                 <MenuItem value="qualification">By Qualification</MenuItem>
                 <MenuItem value="none">Flat (No Group)</MenuItem>
               </TextField>
+            </Grid>
+
+            {/* Prominent Generate Report Button */}
+            <Grid size={{ xs: 12, sm: 6, md: 1.8 }}>
+              <Button
+                variant="contained"
+                fullWidth
+                onClick={handleGenerateFacultyOverview}
+                startIcon={<PlayArrowIcon />}
+                sx={{
+                  height: 40,
+                  bgcolor: '#1a237e',
+                  color: 'white',
+                  fontWeight: 700,
+                  textTransform: 'none',
+                  borderRadius: 1.5,
+                  boxShadow: '0 4px 12px rgba(26, 35, 126, 0.25)',
+                  '&:hover': { bgcolor: '#0d47a1' }
+                }}
+              >
+                Generate Report
+              </Button>
             </Grid>
           </Grid>
         ) : (
@@ -1088,7 +1486,7 @@ export const ReportGeneration = () => {
                   sx={{ bgcolor: '#f8fafc' }}
                 >
                   {getViewableAcademicYears().map((y) => (
-                    <MenuItem key={y} value={y}>{y}</MenuItem>
+                    <MenuItem key={y} value={y}>{formatAcademicYearRelative(y)}</MenuItem>
                   ))}
                 </TextField>
               </Grid>
@@ -1400,20 +1798,30 @@ export const ReportGeneration = () => {
       </Paper>
 
       {/* ============================================================ */}
-      {/* 3. DYNAMIC METRICS SUMMARY BANNER */}
+      {/* 3. DYNAMIC METRICS SUMMARY BANNER (Screen Only - Hidden in Print View) */}
       {/* ============================================================ */}
-      <Grid container spacing={2} sx={{ mb: 3 }}>
+      <Grid
+        container
+        spacing={2}
+        className="no-print summary-metric-cards"
+        sx={{
+          mb: 3,
+          '@media print': {
+            display: 'none !important'
+          }
+        }}
+      >
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <Paper elevation={0} sx={{ p: 2, borderRadius: 2, border: '1px solid #e2e8f0', bgcolor: '#f8faff' }}>
             <Typography variant="caption" color="text.secondary" fontWeight={600} textTransform="uppercase">
               Matching Records
             </Typography>
             <Typography variant="h4" fontWeight="bold" color="primary.main" sx={{ mt: 0.5 }}>
-              {activeTab === 'faculty' ? filteredFaculty.length : (hasGeneratedStudentReport ? filteredStudents.length : 0)}
+              {activeTab === 'faculty' ? (hasGeneratedFacultyOverview ? filteredFaculty.length : 0) : (hasGeneratedStudentReport ? filteredStudents.length : 0)}
             </Typography>
             <Typography variant="caption" color="text.secondary">
               {activeTab === 'faculty'
-                ? `out of ${facultyList.length} faculty`
+                ? (hasGeneratedFacultyOverview ? `out of ${facultyList.length} faculty` : "Click 'Generate Report' to view")
                 : (hasGeneratedStudentReport ? `out of ${studentList.length} students` : "Click 'Generate Report' to view")}
             </Typography>
           </Paper>
@@ -1425,10 +1833,10 @@ export const ReportGeneration = () => {
               Segregated Groups
             </Typography>
             <Typography variant="h4" fontWeight="bold" sx={{ color: '#6a1b9a', mt: 0.5 }}>
-              {activeTab === 'faculty' ? groupedFaculty.length : (hasGeneratedStudentReport ? groupedStudents.length : 0)}
+              {activeTab === 'faculty' ? (hasGeneratedFacultyOverview ? groupedFaculty.length : 0) : (hasGeneratedStudentReport ? groupedStudents.length : 0)}
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              {hasGeneratedStudentReport || activeTab === 'faculty' ? "Categories according to chosen segregation" : "Pending report generation"}
+              {hasGeneratedStudentReport || (activeTab === 'faculty' && hasGeneratedFacultyOverview) ? "Categories according to chosen segregation" : "Pending report generation"}
             </Typography>
           </Paper>
         </Grid>
@@ -1440,13 +1848,13 @@ export const ReportGeneration = () => {
             </Typography>
             <Typography variant="h4" fontWeight="bold" sx={{ color: '#16a34a', mt: 0.5 }}>
               {activeTab === 'faculty'
-                ? filteredFaculty.filter(f => (f.highestQualification || '').toLowerCase().includes('ph') || (f.qualifications || []).some((q: any) => (q.degree || '').toLowerCase().includes('ph'))).length
+                ? (hasGeneratedFacultyOverview ? filteredFaculty.filter(f => (f.highestQualification || '').toLowerCase().includes('ph') || (f.qualifications || []).some((q: any) => (q.degree || '').toLowerCase().includes('ph'))).length : 0)
                 : (hasGeneratedStudentReport ? filteredStudents.filter(s => s.admissionType === 'Regular').length : 0)
               }
             </Typography>
             <Typography variant="caption" color="text.secondary">
               {activeTab === 'faculty'
-                ? "Doctoral degree credentials"
+                ? (hasGeneratedFacultyOverview ? "Doctoral degree credentials" : "Pending report generation")
                 : (hasGeneratedStudentReport ? "Standard 4-year intake" : "Pending report generation")}
             </Typography>
           </Paper>
@@ -1459,24 +1867,57 @@ export const ReportGeneration = () => {
             </Typography>
             <Typography variant="h4" fontWeight="bold" sx={{ color: '#d97706', mt: 0.5 }}>
               {activeTab === 'faculty'
-                ? filteredFaculty.reduce((acc, f) => acc + (f._count?.publications || 0), 0)
+                ? (hasGeneratedFacultyOverview ? filteredFaculty.reduce((acc, f) => acc + (f._count?.publications || 0), 0) : 0)
                 : (hasGeneratedStudentReport ? filteredStudents.filter(s => s.admissionType === 'Lateral Entry').length : 0)
               }
             </Typography>
             <Typography variant="caption" color="text.secondary">
               {activeTab === 'faculty'
-                ? "Indexed research papers"
+                ? (hasGeneratedFacultyOverview ? "Indexed research papers" : "Pending report generation")
                 : (hasGeneratedStudentReport ? "Direct second year intake" : "Pending report generation")}
             </Typography>
           </Paper>
         </Grid>
       </Grid>
+      </>
+      )}
 
       {/* ============================================================ */}
-      {/* 4. MAIN CONTENT AREA (FACULTY TAB) */}
+      {/* 4. MAIN CONTENT AREA (FACULTY TAB - OVERVIEW) */}
       {/* ============================================================ */}
-      {activeTab === 'faculty' && (
-        loadingFaculty ? (
+      {activeTab === 'faculty' && facultySubTab === 'overview' && (
+        !hasGeneratedFacultyOverview ? (
+          <Paper elevation={0} sx={{ p: 6, textAlign: 'center', borderRadius: 2.5, border: '1px solid #e2e8f0', bgcolor: '#ffffff' }}>
+            <Box sx={{ maxWidth: 480, mx: 'auto' }}>
+              <PeopleIcon sx={{ fontSize: 52, color: '#1a237e', opacity: 0.65, mb: 1.5 }} />
+              <Typography variant="h6" fontWeight="bold" color="#0f172a" gutterBottom>
+                Faculty Directory Overview Ready
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5, lineHeight: 1.6 }}>
+                Configure filters above and click <strong>'Generate Report'</strong> to view faculty records.
+              </Typography>
+              <Button
+                variant="contained"
+                onClick={handleGenerateFacultyOverview}
+                disabled={loadingFaculty}
+                startIcon={loadingFaculty ? <CircularProgress size={16} color="inherit" /> : <PlayArrowIcon />}
+                sx={{
+                  height: 40,
+                  bgcolor: '#1a237e',
+                  color: 'white',
+                  fontWeight: 700,
+                  textTransform: 'none',
+                  borderRadius: 1.5,
+                  px: 3,
+                  boxShadow: '0 4px 12px rgba(26, 35, 126, 0.25)',
+                  '&:hover': { bgcolor: '#0d47a1' }
+                }}
+              >
+                {loadingFaculty ? 'Generating...' : 'Generate Report'}
+              </Button>
+            </Box>
+          </Paper>
+        ) : loadingFaculty ? (
           <Box sx={{ p: 6, textAlign: 'center' }}>
             <CircularProgress />
             <Typography sx={{ mt: 2 }} color="text.secondary">Loading faculty directory...</Typography>
@@ -1488,9 +1929,11 @@ export const ReportGeneration = () => {
               Reset Filters
             </Button>
           </Paper>
-        ) : viewMode === 'cards' ? (
-          /* --- SEGREGATED CARDS VIEW (FACULTY) --- */
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        ) : (
+          <>
+            {/* --- SEGREGATED CARDS VIEW (FACULTY - SCREEN ONLY) --- */}
+            {viewMode === 'cards' && (
+              <Box className="no-print" sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {groupedFaculty.map((group) => (
               <Box key={group.groupName}>
                 {/* Category Header */}
@@ -1638,10 +2081,23 @@ export const ReportGeneration = () => {
                 </Grid>
               </Box>
             ))}
-          </Box>
-        ) : (
-          /* --- STRUCTURED TABLE VIEW (FACULTY) --- */
-          <TableContainer component={Paper} sx={{ borderRadius: 2, border: '1px solid #e2e8f0' }}>
+              </Box>
+            )}
+
+            {/* --- STRUCTURED TABLE VIEW (FACULTY - SCREEN & PRINT) --- */}
+            <TableContainer
+              component={Paper}
+              className="faculty-data-table"
+              sx={{
+                borderRadius: 2,
+                border: '1px solid #e2e8f0',
+                display: viewMode === 'table' ? 'block' : 'none',
+                '@media print': {
+                  display: 'block !important',
+                  mt: 0
+                }
+              }}
+            >
             <Table size="small">
               <TableHead sx={{ bgcolor: '#f8fafc' }}>
                 <TableRow>
@@ -1653,7 +2109,7 @@ export const ReportGeneration = () => {
                   <TableCell sx={{ fontWeight: 'bold' }} align="center">Publications</TableCell>
                   <TableCell sx={{ fontWeight: 'bold' }} align="center">Grants</TableCell>
                   <TableCell sx={{ fontWeight: 'bold' }} align="center">Patents</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold' }} align="center">Download Reports</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold' }} align="center" className="no-print">Download Reports</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -1690,7 +2146,7 @@ export const ReportGeneration = () => {
                     <TableCell align="center">
                       <Chip label={prof._count?.patents || 0} size="small" color="warning" sx={{ height: 20 }} />
                     </TableCell>
-                    <TableCell align="center">
+                    <TableCell align="center" className="no-print">
                       <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'center' }}>
                         <Button
                           size="small"
@@ -1717,6 +2173,7 @@ export const ReportGeneration = () => {
               </TableBody>
             </Table>
           </TableContainer>
+          </>
         )
       )}
 
@@ -1808,187 +2265,203 @@ export const ReportGeneration = () => {
               Reset Filters
             </Button>
           </Paper>
-        ) : viewMode === 'cards' ? (
-          /* --- SEGREGATED CARDS VIEW (STUDENT) --- */
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {groupedStudents.map((group) => (
-              <Box key={group.groupName}>
-                {/* Category Header */}
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, pb: 1, borderBottom: '2px solid #e2e8f0' }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                    <Typography variant="h6" fontWeight="bold" sx={{ color: '#0d47a1' }}>
-                      {group.groupName}
-                    </Typography>
-                    <Chip
-                      label={`${group.items.length} Students`}
-                      size="small"
-                      color="primary"
-                      sx={{ fontWeight: 'bold', fontSize: '0.75rem' }}
-                    />
-                  </Box>
-                </Box>
+        ) : (
+          <>
+            {/* --- SEGREGATED CARDS VIEW (STUDENT - SCREEN ONLY) --- */}
+            {viewMode === 'cards' && (
+              <Box className="no-print" sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {groupedStudents.map((group) => (
+                  <Box key={group.groupName}>
+                    {/* Category Header */}
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, pb: 1, borderBottom: '2px solid #e2e8f0' }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                        <Typography variant="h6" fontWeight="bold" sx={{ color: '#0d47a1' }}>
+                          {group.groupName}
+                        </Typography>
+                        <Chip
+                          label={`${group.items.length} Students`}
+                          size="small"
+                          color="primary"
+                          sx={{ fontWeight: 'bold', fontSize: '0.75rem' }}
+                        />
+                      </Box>
+                    </Box>
 
-                {/* Cards Grid */}
-                <Grid container spacing={2.5}>
-                  {group.items.map((stud: any) => (
-                    <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }} key={stud.id}>
-                      <Paper
-                        elevation={0}
-                        sx={{
-                          p: 2.5,
-                          height: '100%',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          borderRadius: 2.5,
-                          border: '1px solid #e2e8f0',
-                          transition: 'all 0.2s ease-in-out',
-                          '&:hover': {
-                            transform: 'translateY(-4px)',
-                            boxShadow: '0 8px 20px rgba(0,0,0,0.08)',
-                            borderColor: 'primary.main'
-                          }
-                        }}
-                      >
-                        {/* Avatar & Basic Info */}
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5 }}>
-                          <Avatar sx={{ width: 50, height: 50, bgcolor: '#0288d1', fontWeight: 'bold', fontSize: '1.1rem' }}>
-                            {stud.firstName?.[0] || 'S'}
-                          </Avatar>
-                          <Box sx={{ minWidth: 0, flex: 1 }}>
-                            <Typography variant="subtitle1" fontWeight="bold" noWrap title={`${stud.firstName} ${stud.lastName}`}>
-                              {stud.firstName} {stud.lastName}
-                            </Typography>
-                            <Typography variant="body2" color="primary.main" fontWeight={600} noWrap>
-                              PRN: {stud.prn}
-                            </Typography>
-                          </Box>
-                        </Box>
-
-                        {/* Branch & Class Details */}
-                        <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mb: 1.5 }}>
-                          <Chip
-                            label={getBranchLabel(stud.department, stud.program)}
-                            size="small"
-                            color="primary"
-                            variant="outlined"
-                            sx={{ fontSize: '0.7rem', height: 20 }}
-                          />
-                          <Chip
-                            label={`${stud.currentYear || 'FY'} (${formatDivisionBadge(stud.division)})`}
-                            size="small"
-                            sx={{ fontSize: '0.7rem', height: 20, bgcolor: '#e0f2fe', color: '#0369a1', fontWeight: 600 }}
-                          />
-                          <Chip
-                            label={stud.admissionType || 'Regular'}
-                            size="small"
-                            sx={{ fontSize: '0.7rem', height: 20, bgcolor: '#f1f5f9' }}
-                          />
-                        </Box>
-
-                        {/* Contact & Advisor */}
-                        <Box sx={{ mt: 'auto', pt: 1, borderTop: '1px dashed #e2e8f0', fontSize: '0.78rem', color: 'text.secondary', display: 'flex', flexDirection: 'column', gap: 0.5, mb: 1.5 }}>
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                            <EmailIcon sx={{ fontSize: 15 }} />
-                            <Typography variant="caption" noWrap>{stud.user?.email || stud.email || 'N/A'}</Typography>
-                          </Box>
-                          {stud.facultyAdvisor && (
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                              <AdvisorIcon sx={{ fontSize: 15, color: '#16a34a' }} />
-                              <Typography variant="caption" noWrap>
-                                Advisor: {stud.facultyAdvisor.firstName} {stud.facultyAdvisor.lastName}
-                              </Typography>
+                    {/* Cards Grid */}
+                    <Grid container spacing={2.5}>
+                      {group.items.map((stud: any) => (
+                        <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }} key={stud.id}>
+                          <Paper
+                            elevation={0}
+                            sx={{
+                              p: 2.5,
+                              height: '100%',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              borderRadius: 2.5,
+                              border: '1px solid #e2e8f0',
+                              transition: 'all 0.2s ease-in-out',
+                              '&:hover': {
+                                transform: 'translateY(-4px)',
+                                boxShadow: '0 8px 20px rgba(0,0,0,0.08)',
+                                borderColor: 'primary.main'
+                              }
+                            }}
+                          >
+                            {/* Avatar & Basic Info */}
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5 }}>
+                              <Avatar sx={{ width: 50, height: 50, bgcolor: '#0288d1', fontWeight: 'bold', fontSize: '1.1rem' }}>
+                                {stud.firstName?.[0] || 'S'}
+                              </Avatar>
+                              <Box sx={{ minWidth: 0, flex: 1 }}>
+                                <Typography variant="subtitle1" fontWeight="bold" noWrap title={`${stud.firstName} ${stud.lastName}`}>
+                                  {stud.firstName} {stud.lastName}
+                                </Typography>
+                                <Typography variant="body2" color="primary.main" fontWeight={600} noWrap>
+                                  PRN: {stud.prn}
+                                </Typography>
+                              </Box>
                             </Box>
-                          )}
-                        </Box>
 
-                        {/* Action Buttons */}
+                            {/* Branch & Class Details */}
+                            <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mb: 1.5 }}>
+                              <Chip
+                                label={getBranchLabel(stud.department, stud.program)}
+                                size="small"
+                                color="primary"
+                                variant="outlined"
+                                sx={{ fontSize: '0.7rem', height: 20 }}
+                              />
+                              <Chip
+                                label={`${stud.currentYear || 'FY'} (${formatDivisionBadge(stud.division)})`}
+                                size="small"
+                                sx={{ fontSize: '0.7rem', height: 20, bgcolor: '#e0f2fe', color: '#0369a1', fontWeight: 600 }}
+                              />
+                              <Chip
+                                label={stud.admissionType || 'Regular'}
+                                size="small"
+                                sx={{ fontSize: '0.7rem', height: 20, bgcolor: '#f1f5f9' }}
+                              />
+                            </Box>
+
+                            {/* Contact & Advisor */}
+                            <Box sx={{ mt: 'auto', pt: 1, borderTop: '1px dashed #e2e8f0', fontSize: '0.78rem', color: 'text.secondary', display: 'flex', flexDirection: 'column', gap: 0.5, mb: 1.5 }}>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                                <EmailIcon sx={{ fontSize: 15 }} />
+                                <Typography variant="caption" noWrap>{stud.user?.email || stud.email || 'N/A'}</Typography>
+                              </Box>
+                              {stud.facultyAdvisor && (
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                                  <AdvisorIcon sx={{ fontSize: 15, color: '#16a34a' }} />
+                                  <Typography variant="caption" noWrap>
+                                    Advisor: {stud.facultyAdvisor.firstName} {stud.facultyAdvisor.lastName}
+                                  </Typography>
+                                </Box>
+                              )}
+                            </Box>
+
+                            {/* Action Buttons */}
+                            <Button
+                              size="small"
+                              variant="outlined"
+                              color="primary"
+                              startIcon={<AssessmentIcon />}
+                              onClick={() => setAcademicsStudent(stud)}
+                              sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.75rem', width: '100%' }}
+                            >
+                              Academic Record & Transcripts
+                            </Button>
+                          </Paper>
+                        </Grid>
+                      ))}
+                    </Grid>
+                  </Box>
+                ))}
+              </Box>
+            )}
+
+            {/* --- STRUCTURED TABLE VIEW (STUDENT - SCREEN & PRINT) --- */}
+            <TableContainer
+              component={Paper}
+              className="student-data-table"
+              sx={{
+                borderRadius: 2,
+                border: '1px solid #e2e8f0',
+                display: viewMode === 'table' ? 'block' : 'none',
+                '@media print': {
+                  display: 'block !important',
+                  mt: 0
+                }
+              }}
+            >
+              <Table size="small">
+                <TableHead sx={{ bgcolor: '#f8fafc' }}>
+                  <TableRow>
+                    <TableCell sx={{ fontWeight: 'bold' }}>PRN / Roll</TableCell>
+                    <TableCell sx={{ fontWeight: 'bold' }}>Student Name</TableCell>
+                    <TableCell sx={{ fontWeight: 'bold' }}>Department / Program</TableCell>
+                    <TableCell sx={{ fontWeight: 'bold' }}>Year</TableCell>
+                    <TableCell sx={{ fontWeight: 'bold' }}>Division</TableCell>
+                    <TableCell sx={{ fontWeight: 'bold' }}>Email Address</TableCell>
+                    <TableCell sx={{ fontWeight: 'bold' }}>Admission Type</TableCell>
+                    <TableCell sx={{ fontWeight: 'bold' }}>Status</TableCell>
+                    <TableCell sx={{ fontWeight: 'bold' }}>Faculty Advisor</TableCell>
+                    <TableCell sx={{ fontWeight: 'bold' }} align="center" className="no-print">Actions</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {filteredStudents.map((stud) => (
+                    <TableRow key={stud.id} hover>
+                      <TableCell sx={{ fontWeight: 'bold' }}>{stud.prn}</TableCell>
+                      <TableCell>
+                        <Typography variant="body2" fontWeight={600}>
+                          {stud.firstName} {stud.lastName}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>{getBranchLabel(stud.department, stud.program)}</TableCell>
+                      <TableCell>
+                        <Chip label={stud.currentYear || '—'} size="small" variant="outlined" />
+                      </TableCell>
+                      <TableCell>
+                        <Chip
+                          label={formatDivisionBadge(stud.division)}
+                          size="small"
+                          sx={{ bgcolor: '#e0f2fe', color: '#0369a1', fontWeight: 600 }}
+                        />
+                      </TableCell>
+                      <TableCell>{stud.user?.email || stud.email || '—'}</TableCell>
+                      <TableCell>
+                        <Chip label={stud.admissionType || 'Regular'} size="small" />
+                      </TableCell>
+                      <TableCell>
+                        <Chip
+                          label={stud.status || 'Active'}
+                          size="small"
+                          color={(stud.status || 'Active').toLowerCase() === 'active' ? 'success' : 'default'}
+                          sx={{ height: 22, fontSize: '0.72rem' }}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        {stud.facultyAdvisor
+                          ? `${stud.facultyAdvisor.firstName} ${stud.facultyAdvisor.lastName}`
+                          : 'Unassigned'}
+                      </TableCell>
+                      <TableCell align="center" className="no-print">
                         <Button
                           size="small"
                           variant="outlined"
-                          color="primary"
-                          startIcon={<AssessmentIcon />}
                           onClick={() => setAcademicsStudent(stud)}
-                          sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.75rem', width: '100%' }}
+                          sx={{ textTransform: 'none', fontSize: '0.72rem', py: 0.25 }}
                         >
-                          Academic Record & Transcripts
+                          Academics
                         </Button>
-                      </Paper>
-                    </Grid>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </Grid>
-              </Box>
-            ))}
-          </Box>
-        ) : (
-          /* --- STRUCTURED TABLE VIEW (STUDENT) --- */
-          <TableContainer component={Paper} sx={{ borderRadius: 2, border: '1px solid #e2e8f0' }}>
-            <Table size="small">
-              <TableHead sx={{ bgcolor: '#f8fafc' }}>
-                <TableRow>
-                  <TableCell sx={{ fontWeight: 'bold' }}>PRN / Roll</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold' }}>Student Name</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold' }}>Department / Program</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold' }}>Year</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold' }}>Division</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold' }}>Email Address</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold' }}>Admission Type</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold' }}>Status</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold' }}>Faculty Advisor</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold' }} align="center">Actions</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {filteredStudents.map((stud) => (
-                  <TableRow key={stud.id} hover>
-                    <TableCell sx={{ fontWeight: 'bold' }}>{stud.prn}</TableCell>
-                    <TableCell>
-                      <Typography variant="body2" fontWeight={600}>
-                        {stud.firstName} {stud.lastName}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>{getBranchLabel(stud.department, stud.program)}</TableCell>
-                    <TableCell>
-                      <Chip label={stud.currentYear || '—'} size="small" variant="outlined" />
-                    </TableCell>
-                    <TableCell>
-                      <Chip
-                        label={formatDivisionBadge(stud.division)}
-                        size="small"
-                        sx={{ bgcolor: '#e0f2fe', color: '#0369a1', fontWeight: 600 }}
-                      />
-                    </TableCell>
-                    <TableCell>{stud.user?.email || stud.email || '—'}</TableCell>
-                    <TableCell>
-                      <Chip label={stud.admissionType || 'Regular'} size="small" />
-                    </TableCell>
-                    <TableCell>
-                      <Chip
-                        label={stud.status || 'Active'}
-                        size="small"
-                        color={(stud.status || 'Active').toLowerCase() === 'active' ? 'success' : 'default'}
-                        sx={{ height: 22, fontSize: '0.72rem' }}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      {stud.facultyAdvisor
-                        ? `${stud.facultyAdvisor.firstName} ${stud.facultyAdvisor.lastName}`
-                        : 'Unassigned'}
-                    </TableCell>
-                    <TableCell align="center">
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        onClick={() => setAcademicsStudent(stud)}
-                        sx={{ textTransform: 'none', fontSize: '0.72rem', py: 0.25 }}
-                      >
-                        Academics
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </>
         )
       )}
 

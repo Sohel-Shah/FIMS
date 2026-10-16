@@ -2,6 +2,7 @@
 import { Response } from "express";
 import { AuthRequest } from "../middlewares/authMiddleware";
 import { resolveFacultyProfile, isAuthorizedForFaculty } from "../utils/facultyHelper";
+import { renameFileWithInitials } from "../utils/fileHelper";
 import prisma from "../lib/prisma";
 
 // 1. Get Patents (My or Target Faculty)
@@ -28,34 +29,42 @@ export const createPatent = async (req: AuthRequest, res: Response) => {
 
     if (!profile) return res.status(404).send("Profile not found");
 
-    const parseDate = (d: any) => (d && d !== '') ? new Date(d) : null;
+    const parseDate = (d: any) => (d && d !== '' && d !== 'null') ? new Date(d) : null;
+
+    let proofUrl = null;
+    if (req.file) {
+      proofUrl = renameFileWithInitials(req.file, profile, "Patent");
+    } else if (req.body.proofUrl) {
+      proofUrl = req.body.proofUrl;
+    }
 
     const patent = await prisma.patent.create({
       data: {
         facultyId: profile.id,
-        academicYear: req.body.academicYear,
-        patentType: req.body.patentType,
+        academicYear: req.body.academicYear || null,
+        patentType: req.body.patentType || null,
         patentTitle: req.body.patentTitle || req.body.title,
-        department: req.body.department,
+        department: req.body.department || profile.department || null,
 
-        facultyPI: req.body.facultyPI || req.body.inventors,
-        details: req.body.details || req.body.assignee,
+        facultyPI: req.body.facultyPI || req.body.inventors || null,
+        details: req.body.details || req.body.assignee || null,
 
-        patentAgency: req.body.patentAgency || req.body.country,
-        registrationType: req.body.registrationType,
-        applicationNo: req.body.applicationNo,
+        patentAgency: req.body.patentAgency || req.body.country || 'India',
+        registrationType: req.body.registrationType || req.body.patentType || 'National',
+        applicationNo: req.body.applicationNo || null,
 
         fileDate: new Date(req.body.fileDate),
 
         publishedDate: parseDate(req.body.publishedDate),
-        publishedReference: req.body.publishedReference,
+        publishedReference: req.body.publishedReference || null,
 
-        patentNo: req.body.patentNo,
+        patentNo: req.body.patentNo || null,
         grantedDate: parseDate(req.body.grantedDate),
-        grantedReference: req.body.grantedReference,
+        grantedReference: req.body.grantedReference || null,
 
         currentStatus: req.body.currentStatus || req.body.status || 'Filed',
-        refLink: req.body.refLink
+        refLink: req.body.refLink || null,
+        proofUrl
       }
     });
 
@@ -105,28 +114,38 @@ export const updatePatent = async (req: AuthRequest, res: Response) => {
       }
     }
 
-    const parseDate = (d: any) => (d && d !== '') ? new Date(d) : null;
+    const targetProfile = await prisma.facultyProfile.findUnique({ where: { id: patent.facultyId } });
+
+    const parseDate = (d: any) => (d && d !== '' && d !== 'null') ? new Date(d) : null;
+
+    let proofUrl = patent.proofUrl;
+    if (req.file && targetProfile) {
+      proofUrl = renameFileWithInitials(req.file, targetProfile, "Patent");
+    } else if (req.body.proofUrl !== undefined) {
+      proofUrl = req.body.proofUrl;
+    }
 
     const updatedPatent = await prisma.patent.update({
       where: { id },
       data: {
-        academicYear: req.body.academicYear,
-        patentType: req.body.patentType,
-        patentTitle: req.body.patentTitle || req.body.title,
-        department: req.body.department,
-        facultyPI: req.body.facultyPI || req.body.inventors,
-        details: req.body.details || req.body.assignee,
-        patentAgency: req.body.patentAgency || req.body.country,
-        registrationType: req.body.registrationType,
-        applicationNo: req.body.applicationNo,
-        fileDate: new Date(req.body.fileDate),
-        publishedDate: parseDate(req.body.publishedDate),
-        publishedReference: req.body.publishedReference,
-        patentNo: req.body.patentNo,
-        grantedDate: parseDate(req.body.grantedDate),
-        grantedReference: req.body.grantedReference,
-        currentStatus: req.body.currentStatus || req.body.status,
-        refLink: req.body.refLink
+        academicYear: req.body.academicYear !== undefined ? req.body.academicYear : patent.academicYear,
+        patentType: req.body.patentType !== undefined ? req.body.patentType : patent.patentType,
+        patentTitle: req.body.patentTitle || req.body.title || patent.patentTitle,
+        department: req.body.department !== undefined ? req.body.department : patent.department,
+        facultyPI: req.body.facultyPI || req.body.inventors || patent.facultyPI,
+        details: req.body.details || req.body.assignee || patent.details,
+        patentAgency: req.body.patentAgency || req.body.country || patent.patentAgency,
+        registrationType: req.body.registrationType || req.body.patentType || patent.registrationType,
+        applicationNo: req.body.applicationNo !== undefined ? req.body.applicationNo : patent.applicationNo,
+        fileDate: req.body.fileDate ? new Date(req.body.fileDate) : patent.fileDate,
+        publishedDate: req.body.publishedDate !== undefined ? parseDate(req.body.publishedDate) : patent.publishedDate,
+        publishedReference: req.body.publishedReference !== undefined ? req.body.publishedReference : patent.publishedReference,
+        patentNo: req.body.patentNo !== undefined ? req.body.patentNo : patent.patentNo,
+        grantedDate: req.body.grantedDate !== undefined ? parseDate(req.body.grantedDate) : patent.grantedDate,
+        grantedReference: req.body.grantedReference !== undefined ? req.body.grantedReference : patent.grantedReference,
+        currentStatus: req.body.currentStatus || req.body.status || patent.currentStatus,
+        refLink: req.body.refLink !== undefined ? req.body.refLink : patent.refLink,
+        proofUrl
       }
     });
 

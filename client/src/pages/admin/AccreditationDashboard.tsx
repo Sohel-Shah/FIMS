@@ -12,6 +12,7 @@ import DownloadIcon from '@mui/icons-material/Download';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../store/store';
+import { getAcademicYears, formatAcademicYearRelative } from '../../utils/academicYear';
 
 interface Peo { id: string; peoId: string; description: string; department: string; }
 interface Audit { id: string; department: string; academicYear: string; auditDate: string; auditors: string | null; findings: string; actionTaken: string | null; status: string; }
@@ -26,12 +27,6 @@ const DEPARTMENTS = [
   "Electrical Engineering", "E&TC Engineering", "Instrumentation & Control"
 ];
 
-const getAuditYears = () => {
-  const years: string[] = [];
-  const current = new Date().getFullYear();
-  for (let i = -1; i < 10; i++) years.push(`${current - i}-${current - i + 1}`);
-  return years;
-};
 
 const initialPeoForm = { peoId: '', description: '' };
 const initialAuditForm = { academicYear: '', auditDate: '', auditors: '', findings: '', actionTaken: '', status: 'Open' };
@@ -225,9 +220,9 @@ const AccreditationDashboard = () => {
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
         <Typography variant="h6">Academic Audits</Typography>
         <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-          <TextField select size="small" label="Academic Year" sx={{ width: 200 }} value={auditYear} onChange={(e) => setAuditYear(e.target.value)}>
+          <TextField select size="small" label="Academic Year" sx={{ width: 220 }} value={auditYear} onChange={(e) => setAuditYear(e.target.value)}>
             <MenuItem value="All Years">All Years</MenuItem>
-            {getAuditYears().map((y) => <MenuItem key={y} value={y}>{y}</MenuItem>)}
+            {getAcademicYears().map((y) => <MenuItem key={y} value={y}>{formatAcademicYearRelative(y)}</MenuItem>)}
           </TextField>
           <Button variant="outlined" startIcon={<AddIcon />} onClick={openAddAudit}>Add Audit</Button>
         </Box>

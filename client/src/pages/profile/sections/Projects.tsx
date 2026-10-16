@@ -220,8 +220,8 @@ const Projects = () => {
                 </TableCell>
                 <TableCell>
                   <Typography variant="body2">{row.fundingAgency}</Typography>
-                  <Typography variant="caption" fontWeight="bold">
-                    Lacs {row.amount}
+                  <Typography variant="caption" fontWeight="bold" color="success.main">
+                    ₹ {Number(row.amount || 0).toLocaleString('en-IN')}
                   </Typography>
                 </TableCell>
                 <TableCell>
@@ -312,13 +312,29 @@ const Projects = () => {
               <TextField label="Funding Agency" fullWidth name="fundingAgency" value={formData.fundingAgency} onChange={handleChange} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField label="Amount Sanctioned (Lacs)" type="number" fullWidth name="amount" value={formData.amount} onChange={handleChange} />
+              <TextField
+                label="Sanctioned Amount (in ₹ / Rupees)"
+                type="number"
+                fullWidth
+                name="amount"
+                value={formData.amount}
+                onChange={handleChange}
+                placeholder="e.g. 500000"
+              />
             </Grid>
 
             {formData.category === 'Seed Money' && (
               <>
                 <Grid size={{ xs: 12, sm: 6 }}>
-                  <TextField label="Amount Utilized (Lacs)" type="number" fullWidth name="amountUtilized" value={formData.amountUtilized} onChange={handleChange} />
+                  <TextField
+                    label="Amount Utilized (in ₹ / Rupees)"
+                    type="number"
+                    fullWidth
+                    name="amountUtilized"
+                    value={formData.amountUtilized}
+                    onChange={handleChange}
+                    placeholder="e.g. 350000"
+                  />
                 </Grid>
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <TextField label="Outcomes" fullWidth name="outcomes" value={formData.outcomes} onChange={handleChange} />

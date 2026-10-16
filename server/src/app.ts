@@ -34,6 +34,7 @@ import academicPlannerRoutes from "./routes/academicPlannerRoutes";
 import studioApiRoutes from "./routes/studioApiRoutes";
 import authorityRoutes from "./routes/authorityRoutes";
 import programRoutes from "./routes/programRoutes";
+import academicYearRoutes from "./routes/academicYearRoutes";
 
 const app = express();
 
@@ -41,7 +42,7 @@ const app = express();
 // 1. GLOBAL CONFIGURATION
 // =========================================================
 
-// Enable CORS for ALL origins (Required for accessing via IP 10.1.113.48)
+// Enable CORS for all origins (Required for accessing via LAN / local IP)
 app.use(cors());
 
 // Relax Security Headers (Helmet)
@@ -106,6 +107,8 @@ app.use("/api/grievances", grievanceRoutes);
 app.use("/api/v2/academic-planner", academicPlannerRoutes);
 app.use("/api/academic-planner", academicPlannerRoutes);
 app.use("/api/authorities", authorityRoutes);
+app.use("/api/academic-years", academicYearRoutes);
+app.use("/api/authorities/academic-years", academicYearRoutes);
 app.use("/api/programs", programRoutes);
 app.use("/api", studioApiRoutes);
 

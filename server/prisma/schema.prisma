@@ -133,6 +133,7 @@ model FacultyProfile {
   awards                 Award[]
   moocRecords            MoocRecord[]
   industryCollaborations IndustryCollaboration[]
+  mous                   Mou[]
 
   // Student Management System linkage
   advisees StudentProfile[] @relation("FacultyAdvisor")
@@ -461,6 +462,7 @@ model Experience {
   startDate    DateTime
   endDate      DateTime?
   type         String // Industry/Academic
+  proofUrl     String? // Uploaded Experience Letter (PDF/Image)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -480,7 +482,8 @@ model Publication {
   title        String
 
   // Publication Details
-  publicationName String // Journal / Conference / Publisher Name
+  publicationName String // Journal / Conference Name
+  publisherName   String? // Publisher Name
   publicationType String // Journal, Conference, Book Chapter
   indexing        String // SCI, ESCI, SCOPUS, Web of Science
 
@@ -536,12 +539,12 @@ model Project {
 
   // NBA Criterion 6.2.4 / 6.2.5 / 6.2.6 categorization
   category       String  @default("Sponsored Research") // Sponsored Research | Consultancy | Seed Money
-  amountUtilized Float? // Seed Money: amount utilized (Lacs)
+  amountUtilized Float? // Seed Money: amount utilized (in INR / Rupees)
   outcomes       String? // Seed Money: outcomes of the project
 
   // Funding & Duration
   fundingAgency String
-  amount        Float // In Lakhs
+  amount        Float // In INR / Rupees
   durationFrom  DateTime
   durationTo    DateTime
 
@@ -578,19 +581,19 @@ model Patent {
   faculty   FacultyProfile @relation(fields: [facultyId], references: [id])
 
   // Basic Info
-  academicYear String
-  patentType   String // Product/Process/Design/Copyright
+  academicYear String?
+  patentType   String? // National / International / Utility / Design
   patentTitle  String
-  department   String
+  department   String?
 
   // People
-  facultyPI String // Principal Investigator
-  details   String // Faculty/Students Details
+  facultyPI String? // Principal Investigator / Inventors
+  details   String? // Faculty/Students Details / Assignee
 
   // Registration & Agency
-  patentAgency     String
-  registrationType String // National / International
-  applicationNo    String
+  patentAgency     String?
+  registrationType String? // National / International
+  applicationNo    String?
 
   // Important Dates & References
   fileDate           DateTime
@@ -602,8 +605,9 @@ model Patent {
   grantedReference String?
 
   // Status & Links
-  currentStatus String // Filed/Published/Granted
+  currentStatus String  @default("Filed") // Filed/Published/Granted
   refLink       String? // URL
+  proofUrl      String? // Path to uploaded PDF/image proof
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -618,13 +622,25 @@ model Event {
   faculty   FacultyProfile @relation(fields: [facultyId], references: [id])
 
   name         String
-  type         String // FDP, Workshop, Seminar
-  role         String   @default("Organizer") // Organizer | Resource Person | Participant
+  type         String // FDP, Workshop, Seminar, etc.
+  otherType    String? // Specify Other Type
+  role         String   @default("Organizer") // Organizer | Resource Person | Participant | Organized by Self/Department
   location     String?
-  organizer    String
+  organizer    String?
+
   startDate    DateTime
-  endDate      DateTime
+  endDate      DateTime?
   durationDays Int
+
+  // Organizer fields
+  noOfParticipants  Int?
+  sponsoredBy       String?
+  expertName        String?
+  expertDesignation String?
+  beneficiaries     String?
+
+  // Proof attachment
+  proofUrl     String? // Path to uploaded PDF/image proof
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -661,6 +677,41 @@ model IndustryCollaboration {
   place       String?
   duration    String? // e.g. "3 months"
   outcomes    String?
+  proofUrl    String? // Uploaded Supporting Document / Report (PDF/Image)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([facultyId])
+}
+
+// Section 14: Memorandum of Understanding (MoU)
+model Mou {
+  id        String         @id @default(uuid())
+  facultyId String
+  faculty   FacultyProfile @relation(fields: [facultyId], references: [id])
+
+  academicYear             String?
+  facultyCoordinator       String? // Faculty Coordinator Name
+  coFacultyCoordinator     String? // Co-Coordinator / Other Faculty Coordinator Name
+  organizationType         String? // Industry, Research Organization, University, Academic Institute, Government Agency, Trust/NGO, CSR Partner, Other
+  collaboratingOrg         String  // Name of Collaborating Organization (Required)
+  signingDate              DateTime?
+  validityDuration         String? // Duration in months or years
+  expiryDate               DateTime?
+  description              String?
+  scope                    String?
+  financialCommitment      Float?  // Financial Commitment (INR)
+  actualFundsReceived      Float?  // Actual Funds Received (INR)
+  contactPerson            String?
+  contactPersonDesignation String?
+  contactEmail             String?
+  contactPhone             String?
+  status                   String? @default("Active") // Under Process, Active, Under Renewal, Expired, Terminated
+  studentsBenefited        Int?    @default(0)
+  facultyBenefited         Int?    @default(0)
+  signedMouUrl             String?
+  activityReportUrls       String[] // Supporting Evidence / Activity Report files or URLs
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -695,6 +746,7 @@ model Membership {
   membershipId String?
   type         String // e.g., National, International 
   grade        String // e.g., Life Member, Senior Member 
+  proofUrl     String? // Uploaded Membership Certificate (PDF/Image)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -712,6 +764,7 @@ model Award {
   agency      String // Who gave the award
   year        Int
   description String?
+  proofUrl    String? // Uploaded Award Certificate (PDF/Image)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1663,5 +1716,24 @@ model DepartmentProgram {
   @@index([department])
   @@index([level])
   @@index([status])
+}
+
+// --------------------------------------
+// Central Academic Year Management
+// --------------------------------------
+model AcademicYear {
+  id          String    @id @default(uuid())
+  year        String    @unique // e.g. "2026-2027", "2025-2026"
+  startDate   DateTime?
+  endDate     DateTime?
+  isActive    Boolean   @default(false)
+  isArchived  Boolean   @default(false)
+  description String?
+  createdBy   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([isActive])
+  @@index([isArchived])
 }
 

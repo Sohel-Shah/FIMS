@@ -10,6 +10,8 @@ export default defineConfig({
     },
   },
   server: {
+    host: '0.0.0.0',
+    port: 5173,
     proxy: {
       '/api': {
         // CHANGE 1: Use 127.0.0.1 instead of localhost

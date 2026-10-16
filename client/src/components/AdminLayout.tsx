@@ -178,6 +178,7 @@ const AdminLayout = () => {
     {
       section: 'Governance',
       items: [
+        { text: 'Roles & Authorities', icon: <SecurityIcon />, path: '/admin/authorities' },
         { text: 'Accreditation', icon: <VerifiedIcon />, path: '/admin/accreditation' },
         { text: 'Report Generation', icon: <AssessmentIcon />, path: '/admin/reports' },
         { text: 'Faculty Reports', icon: <PeopleIcon />, path: '/admin/reports/faculty' },
@@ -256,7 +257,14 @@ const AdminLayout = () => {
     <Box sx={{ display: 'flex' }}>
       <CssBaseline />
 
-      <AppBar position="fixed" sx={{ zIndex: (theme) => theme.zIndex.drawer + 1 }}>
+      <AppBar
+        position="fixed"
+        className="no-print"
+        sx={{
+          zIndex: (theme) => theme.zIndex.drawer + 1,
+          '@media print': { display: 'none !important' }
+        }}
+      >
         <Toolbar>
           <IconButton
             color="inherit"
@@ -296,7 +304,12 @@ const AdminLayout = () => {
 
       <Box
         component="nav"
-        sx={{ width: { sm: DRAWER_WIDTH }, flexShrink: { sm: 0 } }}
+        className="no-print"
+        sx={{
+          width: { sm: DRAWER_WIDTH },
+          flexShrink: { sm: 0 },
+          '@media print': { display: 'none !important' }
+        }}
       >
         <Drawer
           variant="temporary"
@@ -325,7 +338,15 @@ const AdminLayout = () => {
           width: { sm: `calc(100% - ${DRAWER_WIDTH}px)` },
           mt: 8,
           minHeight: 'calc(100vh - 64px)',
-          overflow: location.pathname.startsWith('/admin/copo-studio') ? 'hidden' : 'auto'
+          overflow: location.pathname.startsWith('/admin/copo-studio') ? 'hidden' : 'auto',
+          '@media print': {
+            width: '100% !important',
+            maxWidth: '100% !important',
+            mt: '0 !important',
+            ml: '0 !important',
+            p: '0 !important',
+            minHeight: 'auto !important'
+          }
         }}
       >
         <Outlet />

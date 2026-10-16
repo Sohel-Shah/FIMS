@@ -4,7 +4,7 @@ import {
   Box, TextField, Typography, Container, MenuItem, Button,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper,
   IconButton, Dialog, DialogTitle, DialogContent, DialogActions, Chip, Tooltip,
-  InputAdornment, Alert, Card
+  InputAdornment, Alert, Card, CircularProgress
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import SearchIcon from '@mui/icons-material/Search';
@@ -18,6 +18,7 @@ import LockResetIcon from '@mui/icons-material/LockReset';
 import PersonIcon from '@mui/icons-material/Person';
 import AssessmentIcon from '@mui/icons-material/Assessment';
 import ClearIcon from '@mui/icons-material/Clear';
+import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
@@ -32,7 +33,7 @@ import {
   getAvailableYearLevels,
   matchBranch
 } from '../../utils/studentGrouping';
-import { getCurrentAcademicYear } from '../../utils/academicYear';
+import { getCurrentAcademicYear, getAcademicYears, formatAcademicYearRelative } from '../../utils/academicYear';
 
 const DEPARTMENTS = [
   "All Departments",
@@ -57,19 +58,7 @@ const formatDivisionBadge = (division?: string | null) => {
   return `Div ${d}`;
 };
 
-const getAcademicYears = () => {
-  const years = [];
-  const current = new Date().getFullYear();
-  for (let i = 0; i < 8; i++) years.push(`${current - i}-${current - i + 1}`);
-  return years;
-};
-
-const getViewableAcademicYears = () => {
-  const years = [];
-  const current = new Date().getFullYear();
-  for (let i = -2; i < 8; i++) years.push(`${current - i}-${current - i + 1}`);
-  return years;
-};
+const getViewableAcademicYears = () => getAcademicYears(12);
 
 const getDefaultAcademicYear = getCurrentAcademicYear;
 
@@ -131,7 +120,11 @@ const StudentDirectory = () => {
   };
   const [formData, setFormData] = useState(initialForm);
 
+  const [hasFetched, setHasFetched] = useState(false);
+  const [loading, setLoading] = useState(false);
+
   const fetchStudents = async () => {
+    setLoading(true);
     try {
       const params: any = {
         query: searchTerm,
@@ -150,9 +143,12 @@ const StudentDirectory = () => {
         headers: { Authorization: `Bearer ${token}` },
         params
       });
-      setStudents(res.data);
+      setStudents(res.data || []);
+      setHasFetched(true);
     } catch (err) {
       console.error(err);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -189,21 +185,6 @@ const StudentDirectory = () => {
     fetchAdvisors();
     fetchPrograms();
   }, [token]);
-
-  useEffect(() => {
-    const timeoutId = setTimeout(fetchStudents, 300);
-    return () => clearTimeout(timeoutId);
-  }, [
-    searchTerm,
-    selectedDept,
-    selectedAcademicYear,
-    selectedAcademicLevel,
-    selectedYear,
-    selectedDivision,
-    selectedAdmissionType,
-    selectedStatus,
-    selectedAdvisor
-  ]);
 
   useEffect(() => {
     if (formData.department) {
@@ -517,17 +498,30 @@ const StudentDirectory = () => {
             )}
           </Box>
 
-          {hasActiveFilters && (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            {hasActiveFilters && (
+              <Button
+                size="small"
+                startIcon={<FilterAltOffIcon />}
+                onClick={handleResetFilters}
+                color="inherit"
+                sx={{ textTransform: 'none', fontSize: '0.8rem' }}
+              >
+                Reset Filters
+              </Button>
+            )}
             <Button
+              variant="contained"
+              color="primary"
               size="small"
-              startIcon={<FilterAltOffIcon />}
-              onClick={handleResetFilters}
-              color="inherit"
-              sx={{ textTransform: 'none', fontSize: '0.8rem' }}
+              onClick={fetchStudents}
+              disabled={loading}
+              startIcon={loading ? <CircularProgress size={16} color="inherit" /> : <PlayArrowIcon />}
+              sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 1.5, px: 2, height: 32 }}
             >
-              Reset Filters
+              {loading ? 'Loading...' : 'Generate List'}
             </Button>
-          )}
+          </Box>
         </Box>
 
         {/* Filter Rows: Exact Sequential Order (1..10) */}
@@ -541,6 +535,11 @@ const StudentDirectory = () => {
               placeholder="Search by Name, PRN / MIS, Email, or Contact..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  fetchStudents();
+                }
+              }}
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
@@ -570,7 +569,7 @@ const StudentDirectory = () => {
               onChange={(e) => setSelectedAcademicYear(e.target.value)}
             >
               {getViewableAcademicYears().map((y) => (
-                <MenuItem key={y} value={y}>{y}</MenuItem>
+                <MenuItem key={y} value={y}>{formatAcademicYearRelative(y)}</MenuItem>
               ))}
             </TextField>
           </Grid>
@@ -913,7 +912,31 @@ const StudentDirectory = () => {
               </React.Fragment>
             ))}
 
-            {filteredStudents.length === 0 && (
+            {!hasFetched ? (
+              <TableRow>
+                <TableCell colSpan={10} align="center" sx={{ py: 8 }}>
+                  <Box sx={{ maxWidth: 460, mx: 'auto', textAlign: 'center' }}>
+                    <SchoolIcon sx={{ fontSize: 48, color: 'primary.main', opacity: 0.7, mb: 1.5 }} />
+                    <Typography variant="h6" fontWeight="bold" color="text.primary" gutterBottom>
+                      Student Directory Ready
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
+                      Select filters and click 'Generate List' to view records.
+                    </Typography>
+                    <Button
+                      variant="contained"
+                      color="primary"
+                      onClick={fetchStudents}
+                      disabled={loading}
+                      startIcon={loading ? <CircularProgress size={18} color="inherit" /> : <PlayArrowIcon />}
+                      sx={{ textTransform: 'none', fontWeight: 600, px: 3, borderRadius: 1.5 }}
+                    >
+                      {loading ? 'Fetching Students...' : 'Generate List'}
+                    </Button>
+                  </Box>
+                </TableCell>
+              </TableRow>
+            ) : filteredStudents.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={10} align="center" sx={{ py: 5 }}>
                   <Typography variant="body1" color="text.secondary" fontWeight="medium">
@@ -928,7 +951,7 @@ const StudentDirectory = () => {
                   </Button>
                 </TableCell>
               </TableRow>
-            )}
+            ) : null}
           </TableBody>
         </Table>
       </TableContainer>
@@ -1083,7 +1106,7 @@ const StudentDirectory = () => {
                 onChange={handleChange}
               >
                 {getAcademicYears().map(y => (
-                  <MenuItem key={y} value={y}>{y}</MenuItem>
+                  <MenuItem key={y} value={y}>{formatAcademicYearRelative(y)}</MenuItem>
                 ))}
               </TextField>
             </Grid>

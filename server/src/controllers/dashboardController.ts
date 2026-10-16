@@ -20,9 +20,12 @@ export const getDashboardStats = async (req: AuthRequest, res: Response) => {
 
     const facultyId = profile.id;
 
-    // 1. Calculate Research Funding (Sum of all project amounts)
+    // 1. Calculate Research Funding (Sum of sanctioned amounts from Research Projects module strictly, excluding Consultancy)
     const funding = await prisma.project.aggregate({
-      where: { facultyId },
+      where: {
+        facultyId,
+        category: { not: 'Consultancy' }
+      },
       _sum: { amount: true }
     });
 
@@ -33,9 +36,14 @@ export const getDashboardStats = async (req: AuthRequest, res: Response) => {
       _sum: { impactFactor: true }
     });
 
-    // 3. Get Counts for all modules
+    // 3. Get Counts for all modules (Research projects only, excluding consultancy)
     const pubCount = await prisma.publication.count({ where: { facultyId } });
-    const projectCount = await prisma.project.count({ where: { facultyId } });
+    const projectCount = await prisma.project.count({
+      where: {
+        facultyId,
+        category: { not: 'Consultancy' }
+      }
+    });
     const studentCount = await prisma.thesisSupervision.count({ where: { facultyId } });
     const trainingCount = await prisma.event.count({ where: { facultyId } });
     const patentCount = await prisma.patent.count({ where: { facultyId } }); // <--- Added Patent Count
@@ -44,6 +52,7 @@ export const getDashboardStats = async (req: AuthRequest, res: Response) => {
       userName: profile.firstName,
       totalGrant: funding._sum.amount || 0,
       totalImpactFactor: impactStats._sum.impactFactor || 0, // <--- Updated metric
+      totalCitations: impactStats._sum.impactFactor || 0,
       counts: {
         publications: pubCount,
         projects: projectCount,

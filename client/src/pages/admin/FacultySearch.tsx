@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   Box, TextField, Typography, Card, CardContent, Avatar,
   InputAdornment, Chip, Container, MenuItem, Button,
-  Tooltip, CardActions, Divider
+  Tooltip, CardActions, Divider, CircularProgress, Paper
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import SearchIcon from '@mui/icons-material/Search';
@@ -12,12 +12,15 @@ import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import EditIcon from '@mui/icons-material/Edit';
 import LockResetIcon from '@mui/icons-material/LockReset';
 import DescriptionIcon from '@mui/icons-material/Description';
+import AssessmentIcon from '@mui/icons-material/Assessment';
 import BoltIcon from '@mui/icons-material/Bolt';
+import PlayArrowIcon from '@mui/icons-material/PlayArrow';
+import PeopleIcon from '@mui/icons-material/People';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import type { RootState } from '../../store/store';
-import { getCurrentAcademicYear } from '../../utils/academicYear';
+import { getCurrentAcademicYear, getAcademicYears, formatAcademicYearRelative } from '../../utils/academicYear';
 import ChangePasswordDialog from '../../components/ChangePasswordDialog';
 
 // --- CONSTANTS & HELPERS ---
@@ -26,15 +29,6 @@ const DEPARTMENTS = [
   "Computer Engineering", "Mechanical Engineering", "Civil Engineering",
   "Electrical Engineering", "E&TC Engineering", "Instrumentation & Control"
 ];
-
-const getAcademicYears = () => {
-  const years = [];
-  const current = new Date().getFullYear();
-  for (let i = -1; i < 15; i++) {
-    years.push(`${current - i}-${current - i + 1}`);
-  }
-  return years;
-};
 
 interface FacultySummary {
   id: string;
@@ -58,6 +52,8 @@ const FacultySearch = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDept, setSelectedDept] = useState('All Departments');
   const [selectedYear, setSelectedYear] = useState(getCurrentAcademicYear());
+  const [hasFetched, setHasFetched] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   // Password Dialog State
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
@@ -65,25 +61,21 @@ const FacultySearch = () => {
 
   const token = useSelector((state: RootState) => state.auth.token);
 
-  // --- API FETCH ---
-  const fetchProfiles = async () => {
+  // --- ON-DEMAND API FETCH (NO AUTO-LOAD) ---
+  const handleGenerateList = async () => {
+    setLoading(true);
     try {
-      const res = await axios.get(`/api/profile/search?query=${searchTerm}&academicYear=${selectedYear}`, {
+      const res = await axios.get(`/api/profile/search?query=${encodeURIComponent(searchTerm)}&academicYear=${encodeURIComponent(selectedYear)}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      setProfiles(res.data);
+      setProfiles(res.data || []);
+      setHasFetched(true);
     } catch (error) {
-      console.error("Failed to search faculty");
+      console.error("Failed to search faculty", error);
+    } finally {
+      setLoading(false);
     }
   };
-
-  useEffect(() => {
-    const timeoutId = setTimeout(() => {
-      fetchProfiles();
-    }, 300);
-
-    return () => clearTimeout(timeoutId);
-  }, [searchTerm, selectedYear, token]);
 
   // --- HANDLERS ---
   const downloadPdf = async (endpoint: string, filename: string) => {
@@ -167,7 +159,7 @@ const FacultySearch = () => {
   };
 
   // --- CLIENT-SIDE FILTERING ---
-  const filteredProfiles = profiles.filter(p => {
+  const filteredProfiles = profiles.filter((p: FacultySummary) => {
     if (selectedDept === "All Departments") return true;
     return p.department === selectedDept;
   });
@@ -193,24 +185,27 @@ const FacultySearch = () => {
           size="small"
           value={selectedYear}
           onChange={(e) => setSelectedYear(e.target.value)}
-          sx={{ width: 180, bgcolor: 'white' }}
+          sx={{ width: 195, bgcolor: 'white' }}
           InputProps={{
             startAdornment: <InputAdornment position="start"><CalendarMonthIcon fontSize="small" /></InputAdornment>,
           }}
         >
           {getAcademicYears().map((year) => (
-            <MenuItem key={year} value={year}>{year}</MenuItem>
+            <MenuItem key={year} value={year}>{formatAcademicYearRelative(year)}</MenuItem>
           ))}
         </TextField>
 
         {/* 2. Search Bar */}
         <TextField
           size="small"
-          sx={{ flexGrow: 1, bgcolor: 'white', minWidth: '200px' }}
+          sx={{ flexGrow: 1, bgcolor: 'white', minWidth: '220px' }}
           variant="outlined"
           placeholder="Search by faculty name or department..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') handleGenerateList();
+          }}
           InputProps={{
             startAdornment: (
               <InputAdornment position="start">
@@ -234,16 +229,45 @@ const FacultySearch = () => {
           ))}
         </TextField>
 
-        {/* 4. Download Buttons */}
+        {/* 4. Primary On-Demand Trigger: Generate List */}
         <Button
           variant="contained"
+          startIcon={loading ? <CircularProgress size={16} color="inherit" /> : <PlayArrowIcon />}
+          onClick={handleGenerateList}
+          disabled={loading}
+          sx={{
+            height: 40,
+            bgcolor: '#1a237e',
+            '&:hover': { bgcolor: '#0d1642' },
+            fontWeight: 700,
+            textTransform: 'none',
+            borderRadius: 1.5,
+            px: 2.2,
+            whiteSpace: 'nowrap',
+            boxShadow: '0 2px 8px rgba(26, 35, 126, 0.25)'
+          }}
+        >
+          {loading ? 'Fetching...' : 'Generate List'}
+        </Button>
+
+        {/* 5. Navigation & Download Buttons */}
+        <Button
+          variant="outlined"
           color="primary"
+          startIcon={<AssessmentIcon />}
+          onClick={() => navigate('/admin/reports/faculty')}
+          sx={{ height: 40, textTransform: 'none', fontWeight: 600 }}
+        >
+          Faculty Reports
+        </Button>
+        <Button
+          variant="outlined"
           startIcon={<DownloadIcon />}
           onClick={handleDownloadFullNbaReport}
           disabled={selectedDept === 'All Departments'}
-          sx={{ height: 40 }}
+          sx={{ height: 40, textTransform: 'none' }}
         >
-          NBA Report (Criteria 5-8)
+          NBA Report
         </Button>
         <Button
           variant="outlined"
@@ -251,15 +275,61 @@ const FacultySearch = () => {
           startIcon={<DownloadIcon />}
           onClick={handleDownloadReport}
           disabled={selectedDept === 'All Departments'}
-          sx={{ height: 40 }}
+          sx={{ height: 40, textTransform: 'none' }}
         >
-          Table 5A Only
+          Table 5A
         </Button>
       </Box>
 
-      {/* RESULTS GRID */}
-      <Grid container spacing={3}>
-        {filteredProfiles.map((prof) => (
+      {/* RESULTS AREA */}
+      {loading ? (
+        <Box sx={{ p: 8, textAlign: 'center' }}>
+          <CircularProgress size={44} />
+          <Typography sx={{ mt: 2 }} variant="body1" fontWeight={600} color="text.secondary">
+            Querying faculty directory records...
+          </Typography>
+        </Box>
+      ) : !hasFetched ? (
+        <Paper sx={{ p: 8, textAlign: 'center', borderRadius: 3, border: '1px dashed #cbd5e1', bgcolor: '#f8fafc' }}>
+          <PeopleIcon sx={{ fontSize: 56, color: '#94a3b8', mb: 1.5 }} />
+          <Typography variant="h6" fontWeight={700} color="#334155">
+            Faculty Directory Ready
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 460, mx: 'auto', mt: 0.5, mb: 2.5 }}>
+            Select filters and click <strong>'Generate List'</strong> to view records.
+          </Typography>
+          <Button
+            variant="contained"
+            startIcon={<PlayArrowIcon />}
+            onClick={handleGenerateList}
+            sx={{ bgcolor: '#1a237e', '&:hover': { bgcolor: '#0d1642' }, fontWeight: 700, textTransform: 'none', borderRadius: 1.5, px: 3 }}
+          >
+            Generate List
+          </Button>
+        </Paper>
+      ) : filteredProfiles.length === 0 ? (
+        <Paper sx={{ p: 6, textAlign: 'center', borderRadius: 2.5, border: '1px solid #e2e8f0', bgcolor: '#ffffff' }}>
+          <Typography variant="h6" color="text.secondary" fontWeight={600}>
+            No faculty profiles found matching the selected criteria.
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 2 }}>
+            Try adjusting your search query, department, or academic year.
+          </Typography>
+          <Button
+            variant="outlined"
+            size="small"
+            onClick={() => {
+              setSearchTerm('');
+              setSelectedDept('All Departments');
+            }}
+            sx={{ textTransform: 'none' }}
+          >
+            Reset Filters
+          </Button>
+        </Paper>
+      ) : (
+        <Grid container spacing={3}>
+        {filteredProfiles.map((prof: FacultySummary) => (
           <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }} key={prof.id}>
             <Card
               onClick={() => handleCardClick(prof.id)}
@@ -413,21 +483,8 @@ const FacultySearch = () => {
             </Card>
           </Grid>
         ))}
-
-        {/* Empty State */}
-        {filteredProfiles.length === 0 && (
-          <Grid size={{ xs: 12 }}>
-            <Box textAlign="center" mt={6} p={4} sx={{ bgcolor: 'grey.50', borderRadius: 3, border: '1px dashed #cbd5e1' }}>
-              <Typography variant="h6" color="text.secondary">
-                No faculty found for {selectedYear}.
-              </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                Try adjusting the academic year or search filters.
-              </Typography>
-            </Box>
-          </Grid>
-        )}
-      </Grid>
+        </Grid>
+      )}
 
       {/* Change Password Dialog */}
       <ChangePasswordDialog
@@ -438,7 +495,7 @@ const FacultySearch = () => {
         }}
         targetUser={selectedFacultyForPassword}
         onSuccess={() => {
-          fetchProfiles();
+          handleGenerateList();
         }}
       />
     </Container>

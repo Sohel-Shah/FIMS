@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node dist/server.js",
     "dev": "nodemon src/server.ts",
+    "db:seed:mechanical": "ts-node src/scripts/seedMechanicalData.ts",
     "build": "prisma generate && tsc"
   },
   "keywords": [],

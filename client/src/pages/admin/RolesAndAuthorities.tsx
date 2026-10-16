@@ -5,7 +5,8 @@ import {
   IconButton, Dialog, DialogTitle, DialogContent, DialogActions,
   TextField, FormControl, InputLabel, Select, MenuItem,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  CircularProgress, Alert, Tooltip, Autocomplete, Grid, Card, CardContent
+  CircularProgress, Alert, Tooltip, Grid, Card, CardContent,
+  FormControlLabel, Checkbox
 } from '@mui/material';
 import {
   Add as AddIcon,
@@ -21,11 +22,23 @@ import {
   Bookmark as CustomRoleIcon,
   CheckCircle as ActiveIcon,
   HighlightOff as VacantIcon,
-  Event as EventIcon
+  Event as EventIcon,
+  Star as StarIcon,
+  Archive as ArchiveIcon,
+  Unarchive as UnarchiveIcon,
+  Edit as EditIcon,
+  Refresh as RefreshIcon,
+  Verified as VerifiedIcon
 } from '@mui/icons-material';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../store/store';
+import {
+  fetchCentralAcademicYears,
+  getRelativeYearMeta,
+  parseAcademicStartYear,
+  type AcademicYearData
+} from '../../utils/academicYear';
 
 interface AuthorityItem {
   id: string;
@@ -115,8 +128,14 @@ const parsePermissions = (perms: any): string[] => {
 
 const RolesAndAuthorities: React.FC = () => {
   const token = useSelector((state: RootState) => state.auth.token);
+  const user = useSelector((state: RootState) => state.auth.user);
+  const isSuperAdmin = user?.role === 'SUPERADMIN';
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
+  // Primary Section Tab
+  const [activeModuleTab, setActiveModuleTab] = useState<'authorities' | 'academic_years'>('authorities');
+
+  // Authorities State
   const [authorities, setAuthorities] = useState<AuthorityItem[]>([]);
   const [facultyList, setFacultyList] = useState<FacultyOption[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
@@ -124,12 +143,12 @@ const RolesAndAuthorities: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  // Filters
+  // Authority Filters
   const [categoryTab, setCategoryTab] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDeptFilter, setSelectedDeptFilter] = useState('ALL');
 
-  // Modals
+  // Authority Modals
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [selectedAuthority, setSelectedAuthority] = useState<AuthorityItem | null>(null);
   const [selectedFaculty, setSelectedFaculty] = useState<FacultyOption | null>(null);
@@ -150,6 +169,26 @@ const RolesAndAuthorities: React.FC = () => {
   const [auditModalOpen, setAuditModalOpen] = useState(false);
   const [loadingAudit, setLoadingAudit] = useState(false);
 
+  // =========================================================================
+  // ACADEMIC YEAR MANAGEMENT STATE
+  // =========================================================================
+  const [academicYearsList, setAcademicYearsList] = useState<AcademicYearData[]>([]);
+  const [activeAcademicYear, setActiveAcademicYearState] = useState<string>('');
+  const [loadingYears, setLoadingYears] = useState(false);
+  const [showArchivedYears, setShowArchivedYears] = useState(false);
+  const [yearSearchQuery, setYearSearchQuery] = useState('');
+
+  // Add / Edit Academic Year Modal
+  const [yearModalOpen, setYearModalOpen] = useState(false);
+  const [editingYearItem, setEditingYearItem] = useState<AcademicYearData | null>(null);
+  const [formYear, setFormYear] = useState('');
+  const [formStartDate, setFormStartDate] = useState('');
+  const [formEndDate, setFormEndDate] = useState('');
+  const [formDescription, setFormDescription] = useState('');
+  const [formIsActive, setFormIsActive] = useState(false);
+  const [yearSubmitting, setYearSubmitting] = useState(false);
+
+  // Fetch Authorities
   const fetchAuthorities = async () => {
     setLoading(true);
     setError(null);
@@ -166,6 +205,7 @@ const RolesAndAuthorities: React.FC = () => {
     }
   };
 
+  // Fetch Faculty List
   const fetchFacultyList = async () => {
     try {
       const res = await axios.get('/api/profile/summary', {
@@ -180,6 +220,7 @@ const RolesAndAuthorities: React.FC = () => {
     }
   };
 
+  // Fetch Audit Logs
   const fetchAuditLogs = async () => {
     setLoadingAudit(true);
     try {
@@ -194,11 +235,34 @@ const RolesAndAuthorities: React.FC = () => {
     }
   };
 
+  // Fetch Central Academic Years
+  const fetchAcademicYears = async () => {
+    setLoadingYears(true);
+    try {
+      const res = await axios.get('/api/academic-years', {
+        headers,
+        params: { includeArchived: true }
+      });
+      if (res.data?.success && Array.isArray(res.data?.data)) {
+        setAcademicYearsList(res.data.data);
+        setActiveAcademicYearState(res.data.activeYear);
+      }
+    } catch (err: any) {
+      console.error('Failed to load academic years', err);
+    } finally {
+      setLoadingYears(false);
+    }
+  };
+
   useEffect(() => {
     fetchAuthorities();
     fetchFacultyList();
+    fetchAcademicYears();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ---------------------------------------------------------------------------
+  // AUTHORITY ACTIONS
+  // ---------------------------------------------------------------------------
   const handleOpenAssign = (item: AuthorityItem) => {
     setSelectedAuthority(item);
     if (item.facultyProfile) {
@@ -287,6 +351,168 @@ const RolesAndAuthorities: React.FC = () => {
     }
   };
 
+  // ---------------------------------------------------------------------------
+  // ACADEMIC YEAR ACTIONS
+  // ---------------------------------------------------------------------------
+  const handleOpenAddYear = () => {
+    // Find the highest registered start year across all academicYearsList to suggest next sequential cycle
+    let maxStartYear = new Date().getFullYear();
+    academicYearsList.forEach(y => {
+      const match = y.year.match(/^(\d{4})/);
+      if (match) {
+        const start = parseInt(match[1], 10);
+        if (start > maxStartYear) maxStartYear = start;
+      }
+    });
+
+    const nextStart = maxStartYear + 1;
+    const nextEnd = nextStart + 1;
+    const nextProposed = `${nextStart}-${nextEnd}`;
+
+    setEditingYearItem(null);
+    setFormYear(nextProposed);
+    setFormStartDate(`${nextStart}-06-01`);
+    setFormEndDate(`${nextEnd}-06-01`);
+    setFormDescription(`Institutional Academic Cycle ${nextProposed}`);
+    setFormIsActive(false);
+    setYearModalOpen(true);
+  };
+
+  const handleYearChange = (val: string) => {
+    setFormYear(val);
+    const match = val.trim().match(/^(\d{4})-(\d{4})$/);
+    if (match) {
+      const s = match[1];
+      const e = match[2];
+      setFormStartDate(`${s}-06-01`);
+      setFormEndDate(`${e}-06-01`);
+      if (!formDescription || formDescription.startsWith('Institutional Academic Cycle')) {
+        setFormDescription(`Institutional Academic Cycle ${s}-${e}`);
+      }
+    }
+  };
+
+  const handleOpenEditYear = (yr: AcademicYearData) => {
+    setEditingYearItem(yr);
+    setFormYear(yr.year);
+    setFormStartDate(yr.startDate ? String(yr.startDate).split('T')[0] : '');
+    setFormEndDate(yr.endDate ? String(yr.endDate).split('T')[0] : '');
+    setFormDescription(yr.description || '');
+    setFormIsActive(yr.isActive);
+    setYearModalOpen(true);
+  };
+
+  const handleSaveAcademicYear = async () => {
+    if (!formYear.trim()) {
+      setError('Academic year label (e.g. 2029-2030) is required.');
+      return;
+    }
+
+    setYearSubmitting(true);
+    try {
+      if (editingYearItem) {
+        // Update
+        await axios.put(`/api/academic-years/${editingYearItem.id}`, {
+          year: formYear.trim(),
+          startDate: formStartDate || null,
+          endDate: formEndDate || null,
+          description: formDescription.trim() || null
+        }, { headers });
+        setSuccessMsg(`Academic year '${formYear.trim()}' updated successfully.`);
+      } else {
+        // Create
+        await axios.post('/api/academic-years', {
+          year: formYear.trim(),
+          startDate: formStartDate || null,
+          endDate: formEndDate || null,
+          description: formDescription.trim() || null,
+          isActive: formIsActive
+        }, { headers });
+        setSuccessMsg(`Academic year cycle '${formYear.trim()}' added to registry and database.`);
+      }
+
+      setYearModalOpen(false);
+      await fetchAcademicYears();
+      await fetchCentralAcademicYears(token || '');
+    } catch (err: any) {
+      setError(err.response?.data?.message || err.response?.data?.error || 'Failed to save academic year.');
+    } finally {
+      setYearSubmitting(false);
+    }
+  };
+
+  const handleSetActiveAcademicYear = async (id: string, yearName: string) => {
+    if (!isSuperAdmin) {
+      setError('Only authorized Superadmin can switch the institutional active academic year.');
+      return;
+    }
+
+    if (!window.confirm(`Activate Academic Year "${yearName}" as Current Active Year (CAY)?\n\nAll departments, reports, attendance, and faculty appraisals will reference this cycle as the primary active year.`)) {
+      return;
+    }
+
+    try {
+      await axios.put(`/api/academic-years/${id}/set-active`, {}, { headers });
+      setSuccessMsg(`Academic Year '${yearName}' is now set as the Current Active Year (CAY) institutional-wide.`);
+      setActiveAcademicYearState(yearName); // Instant UI sync for summary card and header badge!
+      await fetchAcademicYears();
+      await fetchCentralAcademicYears(token || '');
+    } catch (err: any) {
+      setError(err.response?.data?.message || err.response?.data?.error || 'Failed to activate academic year.');
+    }
+  };
+
+  const handleToggleArchiveYear = async (yr: AcademicYearData) => {
+    if (!isSuperAdmin) {
+      setError('Only Superadmin can archive or restore academic years.');
+      return;
+    }
+
+    if (yr.isActive && !yr.isArchived) {
+      setError('Cannot archive the currently active academic year. Please activate another academic year first.');
+      return;
+    }
+
+    const actionText = yr.isArchived ? 'restore' : 'archive';
+    if (!window.confirm(`Are you sure you want to ${actionText} academic year "${yr.year}"?\n\nHistorical records associated with this year in faculty publications, patents, and student databases will remain completely intact.`)) {
+      return;
+    }
+
+    try {
+      await axios.put(`/api/academic-years/${yr.id}/archive`, {}, { headers });
+      setSuccessMsg(`Academic year '${yr.year}' has been ${yr.isArchived ? 'restored' : 'archived'}.`);
+      await fetchAcademicYears();
+      await fetchCentralAcademicYears(token || '');
+    } catch (err: any) {
+      setError(err.response?.data?.message || err.response?.data?.error || 'Failed to update archive status.');
+    }
+  };
+
+  const handleDeleteAcademicYear = async (yr: AcademicYearData) => {
+    if (!isSuperAdmin) {
+      setError('Only Superadmin can delete academic years.');
+      return;
+    }
+
+    if (yr.isActive) {
+      setError(`Cannot delete '${yr.year}' because it is currently set as the active academic year.`);
+      return;
+    }
+
+    if (!window.confirm(`Delete Academic Year "${yr.year}" from central registry?\n\nNOTE: Historical data tagged with this year in reports and profile sections will NOT be erased or corrupted.`)) {
+      return;
+    }
+
+    try {
+      await axios.delete(`/api/academic-years/${yr.id}`, { headers });
+      setSuccessMsg(`Academic year '${yr.year}' removed from registry. Historical records preserved.`);
+      await fetchAcademicYears();
+      await fetchCentralAcademicYears(token || '');
+    } catch (err: any) {
+      setError(err.response?.data?.message || err.response?.data?.error || 'Failed to delete academic year.');
+    }
+  };
+
   // Safe Filtered Authorities
   const safeAuthorities = Array.isArray(authorities) ? authorities : [];
   const filteredAuthorities = safeAuthorities.filter(item => {
@@ -304,6 +530,21 @@ const RolesAndAuthorities: React.FC = () => {
   const activeCount = safeAuthorities.filter(a => (a.status || '').toUpperCase() === 'ACTIVE' && a.facultyId).length;
   const vacantCount = safeAuthorities.filter(a => (a.status || '').toUpperCase() === 'VACANT' || !a.facultyId).length;
   const customCount = safeAuthorities.filter(a => (a.category || '').toUpperCase() === 'CUSTOM' || (a.roleKey || '').toUpperCase() === 'CUSTOM').length;
+
+  // Filtered Academic Years
+  const filteredAcademicYears = academicYearsList.filter(yr => {
+    if (!showArchivedYears && yr.isArchived) return false;
+    if (!yearSearchQuery.trim()) return true;
+    const q = yearSearchQuery.toLowerCase();
+    return (
+      yr.year.toLowerCase().includes(q) ||
+      (yr.description || '').toLowerCase().includes(q) ||
+      (yr.createdBy || '').toLowerCase().includes(q)
+    );
+  });
+
+  const totalYearCycles = academicYearsList.filter(y => !y.isArchived).length;
+  const archivedYearCycles = academicYearsList.filter(y => y.isArchived).length;
 
   const getCategoryBadge = (cat: string) => {
     const c = (cat || '').toUpperCase();
@@ -324,38 +565,93 @@ const RolesAndAuthorities: React.FC = () => {
   return (
     <Box sx={{ pb: 6 }}>
       {/* Header Banner */}
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 3, flexWrap: 'wrap', gap: 2 }}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2.5, flexWrap: 'wrap', gap: 2 }}>
         <Box>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 0.5 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 0.5, flexWrap: 'wrap' }}>
             <Typography variant="h4" fontWeight="bold" color="primary">
               Roles & Institutional Authorities
             </Typography>
-            <Chip label="Superadmin Exclusive" size="small" color="secondary" sx={{ fontWeight: 'bold' }} />
+            <Chip
+              label={isSuperAdmin ? "Superadmin Governance" : "Institutional Governance"}
+              size="small"
+              color="secondary"
+              sx={{ fontWeight: 'bold' }}
+            />
+            {/* Active Academic Year Institutional Badge */}
+            <Tooltip title="Currently active institutional academic year (CAY) across FIMS">
+              <Chip
+                icon={<StarIcon sx={{ color: '#f59e0b !important', fontSize: 18 }} />}
+                label={`Active CAY: ${activeAcademicYear || 'Loading...'}`}
+                sx={{
+                  bgcolor: '#ecfdf5',
+                  color: '#047857',
+                  fontWeight: 800,
+                  border: '1px solid #a7f3d0',
+                  fontSize: '0.84rem',
+                  py: 0.5
+                }}
+              />
+            </Tooltip>
           </Box>
           <Typography variant="body2" color="text.secondary">
-            Assign and monitor statutory positions, Deans, HoDs, Coordinators, and dynamic institutional portfolios.
+            Manage statutory positions, Deans, HoDs, and configure system-wide central academic cycles.
           </Typography>
         </Box>
 
-        <Box sx={{ display: 'flex', gap: 1.5 }}>
-          <Button
-            variant="outlined"
-            startIcon={<HistoryIcon />}
-            onClick={() => {
-              fetchAuditLogs();
-              setAuditModalOpen(true);
-            }}
-          >
-            Audit History
-          </Button>
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={() => setCustomRoleModalOpen(true)}
-            sx={{ bgcolor: '#0d1b4c', '&:hover': { bgcolor: '#1a2e73' } }}
-          >
-            Add Custom Designation
-          </Button>
+        <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+          {activeModuleTab === 'authorities' ? (
+            <>
+              <Button
+                variant="outlined"
+                startIcon={<HistoryIcon />}
+                onClick={() => {
+                  fetchAuditLogs();
+                  setAuditModalOpen(true);
+                }}
+              >
+                Audit History
+              </Button>
+              {isSuperAdmin && (
+                <Button
+                  variant="contained"
+                  startIcon={<AddIcon />}
+                  onClick={() => setCustomRoleModalOpen(true)}
+                  sx={{ bgcolor: '#0d1b4c', '&:hover': { bgcolor: '#1a2e73' } }}
+                >
+                  Add Custom Designation
+                </Button>
+              )}
+            </>
+          ) : (
+            <>
+              <Button
+                variant="outlined"
+                startIcon={<RefreshIcon />}
+                onClick={() => fetchAcademicYears()}
+                disabled={loadingYears}
+                sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 1.5 }}
+              >
+                Refresh Cycles
+              </Button>
+              {isSuperAdmin && (
+                <Button
+                  variant="contained"
+                  startIcon={<AddIcon />}
+                  onClick={handleOpenAddYear}
+                  sx={{
+                    bgcolor: '#1a237e',
+                    '&:hover': { bgcolor: '#0d1642' },
+                    textTransform: 'none',
+                    fontWeight: 700,
+                    borderRadius: 1.5,
+                    boxShadow: '0 2px 6px rgba(26, 35, 126, 0.25)'
+                  }}
+                >
+                  Add Academic Year
+                </Button>
+              )}
+            </>
+          )}
         </Box>
       </Box>
 
@@ -371,273 +667,737 @@ const RolesAndAuthorities: React.FC = () => {
         </Alert>
       )}
 
-      {/* Metric Cards */}
-      <Grid container spacing={2.5} sx={{ mb: 3.5 }}>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <Card elevation={1} sx={{ borderLeft: '4px solid #0d1b4c', bgcolor: '#f8fafc' }}>
-            <CardContent sx={{ py: 2 }}>
-              <Typography variant="caption" color="text.secondary" fontWeight="bold">TOTAL DESIGNATIONS</Typography>
-              <Typography variant="h4" fontWeight="bold" color="#0d1b4c" sx={{ mt: 0.5 }}>
-                {safeAuthorities.length}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">Constitutional & Dynamic Positions</Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <Card elevation={1} sx={{ borderLeft: '4px solid #2e7d32', bgcolor: '#f8fafc' }}>
-            <CardContent sx={{ py: 2 }}>
-              <Typography variant="caption" color="text.secondary" fontWeight="bold">ACTIVE APPOINTEES</Typography>
-              <Typography variant="h4" fontWeight="bold" color="#2e7d32" sx={{ mt: 0.5 }}>
-                {activeCount}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">Positions currently filled with faculty</Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <Card elevation={1} sx={{ borderLeft: '4px solid #ed6c02', bgcolor: '#f8fafc' }}>
-            <CardContent sx={{ py: 2 }}>
-              <Typography variant="caption" color="text.secondary" fontWeight="bold">VACANT POSITIONS</Typography>
-              <Typography variant="h4" fontWeight="bold" color="#ed6c02" sx={{ mt: 0.5 }}>
-                {vacantCount}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">Awaiting official designation</Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <Card elevation={1} sx={{ borderLeft: '4px solid #9c27b0', bgcolor: '#f8fafc' }}>
-            <CardContent sx={{ py: 2 }}>
-              <Typography variant="caption" color="text.secondary" fontWeight="bold">CUSTOM ROLES</Typography>
-              <Typography variant="h4" fontWeight="bold" color="#9c27b0" sx={{ mt: 0.5 }}>
-                {customCount}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">Superadmin defined portfolios</Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
-
-      {/* Main Content Area */}
-      <Paper sx={{ width: '100%', mb: 4, borderRadius: 2, overflow: 'hidden' }}>
-        {/* Category Tabs & Filter Toolbar */}
-        <Box sx={{ borderBottom: 1, borderColor: 'divider', bgcolor: '#fcfcfc', px: 2, pt: 1 }}>
-          <Tabs
-            value={categoryTab}
-            onChange={(_, val) => setCategoryTab(val)}
-            variant="scrollable"
-            scrollButtons="auto"
-            textColor="primary"
-            indicatorColor="primary"
-          >
-            <Tab label={`All Positions (${safeAuthorities.length})`} value="ALL" sx={{ fontWeight: 'bold' }} />
-            <Tab label="Executive (VC & Registrar)" value="EXECUTIVE" sx={{ fontWeight: 'bold' }} />
-            <Tab label="Deanery & Associate Deans" value="DEANERY" sx={{ fontWeight: 'bold' }} />
-            <Tab label="Heads of Department (HoD)" value="DEPARTMENTAL" sx={{ fontWeight: 'bold' }} />
-            <Tab label="Purchase & Coordination" value="COORDINATION" sx={{ fontWeight: 'bold' }} />
-            <Tab label="Custom Roles" value="CUSTOM" sx={{ fontWeight: 'bold' }} />
-          </Tabs>
-        </Box>
-
-        {/* Search & Dept Controls */}
-        <Box sx={{ p: 2, display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center', bgcolor: '#fafafa' }}>
-          <TextField
-            size="small"
-            placeholder="Search by role title, department, or faculty name..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            sx={{ flexGrow: 1, minWidth: 280 }}
+      {/* =========================================================================
+          PRIMARY MODULE NAVIGATION TABS
+          Tab 1: Roles & Institutional Authorities | Tab 2: Central Academic Year Management
+         ========================================================================= */}
+      <Paper elevation={0} sx={{ mb: 3, borderRadius: 2, border: '1px solid #e2e8f0', bgcolor: '#ffffff' }}>
+        <Tabs
+          value={activeModuleTab}
+          onChange={(_, val) => setActiveModuleTab(val)}
+          indicatorColor="primary"
+          textColor="primary"
+          sx={{
+            px: 1,
+            '& .MuiTab-root': {
+              textTransform: 'none',
+              fontWeight: 700,
+              fontSize: '0.92rem',
+              py: 1.5,
+              minHeight: 48
+            }
+          }}
+        >
+          <Tab
+            value="authorities"
+            icon={<SecurityIcon sx={{ fontSize: 20 }} />}
+            iconPosition="start"
+            label={`1. Institutional Roles & Authorities (${safeAuthorities.length})`}
           />
-          <FormControl size="small" sx={{ minWidth: 220 }}>
-            <InputLabel>Department Filter</InputLabel>
-            <Select
-              value={selectedDeptFilter}
-              label="Department Filter"
-              onChange={(e) => setSelectedDeptFilter(e.target.value)}
-            >
-              <MenuItem value="ALL">All Departments</MenuItem>
-              {DEPARTMENTS.map(dept => (
-                <MenuItem key={dept} value={dept}>{dept}</MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        </Box>
-
-        {/* Table of Positions */}
-        {loading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-            <CircularProgress />
-          </Box>
-        ) : (
-          <TableContainer>
-            <Table>
-              <TableHead sx={{ bgcolor: '#f1f5f9' }}>
-                <TableRow>
-                  <TableCell sx={{ fontWeight: 'bold' }}>Designation / Role</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold' }}>Category & Scope</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold' }}>Appointed Faculty</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold' }}>Tenure / Term Dates</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold' }}>Status</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold', textAlign: 'right' }}>Actions</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {filteredAuthorities.length > 0 ? (
-                  filteredAuthorities.map((auth) => {
-                    const isFilled = (auth.status || '').toUpperCase() === 'ACTIVE' && auth.facultyProfile;
-                    const permsList = parsePermissions(auth.permissions);
-                    return (
-                      <TableRow key={auth.id} hover sx={{ '&:hover': { bgcolor: '#f8fafc' } }}>
-                        {/* Designation */}
-                        <TableCell>
-                          <Typography variant="subtitle2" fontWeight="bold" color="primary">
-                            {auth.title}
-                          </Typography>
-                          {auth.notes && (
-                            <Typography variant="caption" color="text.secondary" display="block" sx={{ maxWidth: 280 }}>
-                              {auth.notes}
-                            </Typography>
-                          )}
-                          {permsList.length > 0 && (
-                            <Box sx={{ mt: 0.5, display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-                              {permsList.map(p => (
-                                <Chip key={p} label={String(p).replace(/_/g, ' ').toLowerCase()} size="small" variant="outlined" sx={{ fontSize: '0.65rem', height: 18 }} />
-                              ))}
-                            </Box>
-                          )}
-                        </TableCell>
-
-                        {/* Category & Scope */}
-                        <TableCell>
-                          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, alignItems: 'flex-start' }}>
-                            {getCategoryBadge(auth.category)}
-                            {auth.department && (
-                              <Chip label={auth.department} size="small" variant="filled" sx={{ bgcolor: '#e2e8f0', color: '#1e293b', fontSize: '0.7rem' }} />
-                            )}
-                          </Box>
-                        </TableCell>
-
-                        {/* Appointee */}
-                        <TableCell>
-                          {isFilled ? (
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                              <Avatar
-                                src={auth.facultyProfile?.photoUrl ? (auth.facultyProfile.photoUrl.startsWith('http') ? auth.facultyProfile.photoUrl : `/${auth.facultyProfile.photoUrl.replace(/^\/+/, '')}`) : undefined}
-                                sx={{ width: 38, height: 38, bgcolor: 'primary.main', fontSize: '0.9rem' }}
-                              >
-                                {(auth.facultyProfile?.name || 'F')[0]?.toUpperCase()}
-                              </Avatar>
-                              <Box>
-                                <Typography variant="body2" fontWeight="bold">
-                                  {auth.facultyProfile?.name}
-                                </Typography>
-                                <Typography variant="caption" color="text.secondary" display="block">
-                                  {auth.facultyProfile?.designation} • {auth.facultyProfile?.department}
-                                </Typography>
-                                <Typography variant="caption" color="primary" sx={{ fontSize: '0.7rem' }}>
-                                  {auth.facultyProfile?.email}
-                                </Typography>
-                              </Box>
-                            </Box>
-                          ) : (
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'text.secondary' }}>
-                              <VacantIcon color="warning" fontSize="small" />
-                              <Typography variant="body2" sx={{ fontStyle: 'italic', color: 'text.secondary' }}>
-                                Currently Vacant
-                              </Typography>
-                            </Box>
-                          )}
-                        </TableCell>
-
-                        {/* Tenure */}
-                        <TableCell>
-                          {auth.termStartDate ? (
-                            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.2 }}>
-                              <Typography variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                                <EventIcon sx={{ fontSize: 13, color: 'text.secondary' }} />
-                                {new Date(auth.termStartDate).toLocaleDateString()} &rarr; {auth.termEndDate ? new Date(auth.termEndDate).toLocaleDateString() : 'Present'}
-                              </Typography>
-                              {auth.assignedAt && (
-                                <Typography variant="caption" color="text.disabled" sx={{ fontSize: '0.65rem' }}>
-                                  Assigned {new Date(auth.assignedAt).toLocaleDateString()}
-                                </Typography>
-                              )}
-                            </Box>
-                          ) : (
-                            <Typography variant="caption" color="text.disabled">No term specified</Typography>
-                          )}
-                        </TableCell>
-
-                        {/* Status */}
-                        <TableCell>
-                          {(auth.status || '').toUpperCase() === 'ACTIVE' && auth.facultyId ? (
-                            <Chip icon={<ActiveIcon fontSize="small" />} label="Active" color="success" size="small" />
-                          ) : (auth.status || '').toUpperCase() === 'EXPIRED' ? (
-                            <Chip label="Term Expired" color="error" size="small" />
-                          ) : (
-                            <Chip label="Vacant" color="warning" size="small" />
-                          )}
-                        </TableCell>
-
-                        {/* Actions */}
-                        <TableCell align="right">
-                          <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 0.5 }}>
-                            <Tooltip title={isFilled ? "Reassign / Edit Tenure" : "Assign Faculty"}>
-                              <IconButton
-                                size="small"
-                                color="primary"
-                                onClick={() => handleOpenAssign(auth)}
-                                sx={{ bgcolor: '#eff6ff' }}
-                              >
-                                <PersonAddIcon fontSize="small" />
-                              </IconButton>
-                            </Tooltip>
-                            {isFilled && (
-                              <Tooltip title="Vacate Position">
-                                <IconButton
-                                  size="small"
-                                  color="warning"
-                                  onClick={() => handleVacateRole(auth)}
-                                  sx={{ bgcolor: '#fffbeb' }}
-                                >
-                                  <PersonRemoveIcon fontSize="small" />
-                                </IconButton>
-                              </Tooltip>
-                            )}
-                            {(auth.category || '').toUpperCase() === 'CUSTOM' && (
-                              <Tooltip title="Delete Custom Role">
-                                <IconButton
-                                  size="small"
-                                  color="error"
-                                  onClick={() => handleDeleteRole(auth)}
-                                  sx={{ bgcolor: '#fef2f2' }}
-                                >
-                                  <DeleteIcon fontSize="small" />
-                                </IconButton>
-                              </Tooltip>
-                            )}
-                          </Box>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })
-                ) : (
-                  <TableRow>
-                    <TableCell colSpan={6} align="center" sx={{ py: 6 }}>
-                      <Typography variant="body1" color="text.secondary">
-                        No designations found matching the filter criteria.
-                      </Typography>
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        )}
+          <Tab
+            value="academic_years"
+            icon={<EventIcon sx={{ fontSize: 20 }} />}
+            iconPosition="start"
+            label={`2. Central Academic Year Management (${totalYearCycles} Cycles)`}
+          />
+        </Tabs>
       </Paper>
 
-      {/* ================= MODAL: ASSIGN / REASSIGN APPOINTEE ================= */}
+      {/* =========================================================================
+          TAB 1: INSTITUTIONAL ROLES & AUTHORITIES
+         ========================================================================= */}
+      {activeModuleTab === 'authorities' && (
+        <>
+          {/* Metric Cards */}
+          <Grid container spacing={2.5} sx={{ mb: 3.5 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <Card elevation={1} sx={{ borderLeft: '4px solid #0d1b4c', bgcolor: '#f8fafc' }}>
+                <CardContent sx={{ py: 2 }}>
+                  <Typography variant="caption" color="text.secondary" fontWeight="bold">TOTAL DESIGNATIONS</Typography>
+                  <Typography variant="h4" fontWeight="bold" color="#0d1b4c" sx={{ mt: 0.5 }}>
+                    {safeAuthorities.length}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">Constitutional & Dynamic Positions</Typography>
+                </CardContent>
+              </Card>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <Card elevation={1} sx={{ borderLeft: '4px solid #2e7d32', bgcolor: '#f8fafc' }}>
+                <CardContent sx={{ py: 2 }}>
+                  <Typography variant="caption" color="text.secondary" fontWeight="bold">ACTIVE APPOINTEES</Typography>
+                  <Typography variant="h4" fontWeight="bold" color="#2e7d32" sx={{ mt: 0.5 }}>
+                    {activeCount}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">Positions currently filled with faculty</Typography>
+                </CardContent>
+              </Card>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <Card elevation={1} sx={{ borderLeft: '4px solid #ed6c02', bgcolor: '#f8fafc' }}>
+                <CardContent sx={{ py: 2 }}>
+                  <Typography variant="caption" color="text.secondary" fontWeight="bold">VACANT POSITIONS</Typography>
+                  <Typography variant="h4" fontWeight="bold" color="#ed6c02" sx={{ mt: 0.5 }}>
+                    {vacantCount}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">Awaiting official designation</Typography>
+                </CardContent>
+              </Card>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <Card elevation={1} sx={{ borderLeft: '4px solid #9c27b0', bgcolor: '#f8fafc' }}>
+                <CardContent sx={{ py: 2 }}>
+                  <Typography variant="caption" color="text.secondary" fontWeight="bold">CUSTOM ROLES</Typography>
+                  <Typography variant="h4" fontWeight="bold" color="#9c27b0" sx={{ mt: 0.5 }}>
+                    {customCount}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">Superadmin defined portfolios</Typography>
+                </CardContent>
+              </Card>
+            </Grid>
+          </Grid>
+
+          {/* Main Content Area */}
+          <Paper sx={{ width: '100%', mb: 4, borderRadius: 2, overflow: 'hidden', border: '1px solid #e2e8f0' }}>
+            {/* Category Tabs & Filter Toolbar */}
+            <Box sx={{ borderBottom: 1, borderColor: 'divider', bgcolor: '#fcfcfc', px: 2, pt: 1 }}>
+              <Tabs
+                value={categoryTab}
+                onChange={(_, val) => setCategoryTab(val)}
+                variant="scrollable"
+                scrollButtons="auto"
+                textColor="primary"
+                indicatorColor="primary"
+              >
+                <Tab label={`All Positions (${safeAuthorities.length})`} value="ALL" sx={{ fontWeight: 'bold' }} />
+                <Tab label="Executive (VC & Registrar)" value="EXECUTIVE" sx={{ fontWeight: 'bold' }} />
+                <Tab label="Deanery & Associate Deans" value="DEANERY" sx={{ fontWeight: 'bold' }} />
+                <Tab label="Heads of Department (HoD)" value="DEPARTMENTAL" sx={{ fontWeight: 'bold' }} />
+                <Tab label="Purchase & Coordination" value="COORDINATION" sx={{ fontWeight: 'bold' }} />
+                <Tab label="Custom Roles" value="CUSTOM" sx={{ fontWeight: 'bold' }} />
+              </Tabs>
+            </Box>
+
+            {/* Search & Dept Controls */}
+            <Box sx={{ p: 2, display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center', bgcolor: '#fafafa' }}>
+              <TextField
+                size="small"
+                placeholder="Search by role title, department, or faculty name..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                sx={{ flexGrow: 1, minWidth: 280 }}
+              />
+              <FormControl size="small" sx={{ minWidth: 220 }}>
+                <InputLabel>Department Filter</InputLabel>
+                <Select
+                  value={selectedDeptFilter}
+                  label="Department Filter"
+                  onChange={(e) => setSelectedDeptFilter(e.target.value)}
+                >
+                  <MenuItem value="ALL">All Departments</MenuItem>
+                  {DEPARTMENTS.map(dept => (
+                    <MenuItem key={dept} value={dept}>{dept}</MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Box>
+
+            {/* Table of Positions */}
+            {loading ? (
+              <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+                <CircularProgress />
+              </Box>
+            ) : (
+              <TableContainer>
+                <Table size="small">
+                  <TableHead sx={{ bgcolor: '#f1f5f9' }}>
+                    <TableRow>
+                      <TableCell sx={{ fontWeight: 'bold', width: '22%' }}>Designation & Scope</TableCell>
+                      <TableCell sx={{ fontWeight: 'bold', width: '14%' }}>Category</TableCell>
+                      <TableCell sx={{ fontWeight: 'bold', width: '24%' }}>Current Appointee</TableCell>
+                      <TableCell sx={{ fontWeight: 'bold', width: '12%' }}>Status</TableCell>
+                      <TableCell sx={{ fontWeight: 'bold', width: '16%' }}>Term Period</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 'bold', width: '12%' }}>Actions</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {filteredAuthorities.length > 0 ? (
+                      filteredAuthorities.map((item) => {
+                        const isVacant = (item.status || '').toUpperCase() === 'VACANT' || !item.facultyId;
+                        return (
+                          <TableRow key={item.id} hover sx={{ bgcolor: isVacant ? '#fffcf8' : 'inherit' }}>
+                            <TableCell>
+                              <Typography variant="subtitle2" fontWeight="bold" color="#0f172a">
+                                {item.title}
+                              </Typography>
+                              {item.department ? (
+                                <Typography variant="caption" color="text.secondary">
+                                  Dept: {item.department}
+                                </Typography>
+                              ) : (
+                                <Typography variant="caption" color="primary">
+                                  Institute-wide
+                                </Typography>
+                              )}
+                              {item.notes && (
+                                <Typography variant="caption" display="block" color="text.secondary" sx={{ fontStyle: 'italic', fontSize: '0.72rem' }}>
+                                  {item.notes}
+                                </Typography>
+                              )}
+                            </TableCell>
+
+                            <TableCell>
+                              {getCategoryBadge(item.category)}
+                            </TableCell>
+
+                            <TableCell>
+                              {item.facultyProfile ? (
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                                  <Avatar
+                                    src={item.facultyProfile.photoUrl || undefined}
+                                    sx={{ width: 34, height: 34, bgcolor: '#0d1b4c', fontSize: '0.85rem' }}
+                                  >
+                                    {item.facultyProfile.name?.charAt(0) || 'F'}
+                                  </Avatar>
+                                  <Box>
+                                    <Typography variant="body2" fontWeight="bold">
+                                      {item.facultyProfile.name}
+                                    </Typography>
+                                    <Typography variant="caption" color="text.secondary" display="block">
+                                      {item.facultyProfile.designation} • {item.facultyProfile.department}
+                                    </Typography>
+                                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>
+                                      {item.facultyProfile.email}
+                                    </Typography>
+                                  </Box>
+                                </Box>
+                              ) : (
+                                <Typography variant="body2" color="text.secondary" sx={{ fontStyle: 'italic' }}>
+                                  — Position Currently Vacant —
+                                </Typography>
+                              )}
+                            </TableCell>
+
+                            <TableCell>
+                              {isVacant ? (
+                                <Chip icon={<VacantIcon />} label="Vacant" size="small" color="warning" variant="outlined" />
+                              ) : (
+                                <Chip icon={<ActiveIcon />} label="Active" size="small" color="success" />
+                              )}
+                            </TableCell>
+
+                            <TableCell>
+                              {item.termStartDate ? (
+                                <Typography variant="caption" display="block" color="text.primary">
+                                  {new Date(item.termStartDate).toLocaleDateString()} to {item.termEndDate ? new Date(item.termEndDate).toLocaleDateString() : 'Present'}
+                                </Typography>
+                              ) : (
+                                <Typography variant="caption" color="text.secondary">
+                                  Term unassigned
+                                </Typography>
+                              )}
+                            </TableCell>
+
+                            <TableCell align="right">
+                              <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 0.5 }}>
+                                <Tooltip title={isVacant ? "Assign Faculty" : "Change Appointee"}>
+                                  <IconButton size="small" color="primary" onClick={() => handleOpenAssign(item)}>
+                                    <PersonAddIcon fontSize="small" />
+                                  </IconButton>
+                                </Tooltip>
+
+                                {!isVacant && (
+                                  <Tooltip title="Vacate Position">
+                                    <IconButton size="small" color="warning" onClick={() => handleVacateRole(item)}>
+                                      <PersonRemoveIcon fontSize="small" />
+                                    </IconButton>
+                                  </Tooltip>
+                                )}
+
+                                {((item.category || '').toUpperCase() === 'CUSTOM' || (item.roleKey || '').toUpperCase() === 'CUSTOM') && (
+                                  <Tooltip title="Delete Custom Role">
+                                    <IconButton size="small" color="error" onClick={() => handleDeleteRole(item)}>
+                                      <DeleteIcon fontSize="small" />
+                                    </IconButton>
+                                  </Tooltip>
+                                )}
+                              </Box>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    ) : (
+                      <TableRow>
+                        <TableCell colSpan={6} align="center" sx={{ py: 6 }}>
+                          <Typography color="text.secondary">
+                            No institutional authority positions match the selected filters.
+                          </Typography>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
+          </Paper>
+        </>
+      )}
+
+      {/* =========================================================================
+          TAB 2: CENTRAL ACADEMIC YEAR MANAGEMENT
+         ========================================================================= */}
+      {activeModuleTab === 'academic_years' && (
+        <>
+          {/* Academic Year Metric Cards */}
+          <Grid container spacing={2.5} sx={{ mb: 3.5 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <Card elevation={1} sx={{ borderLeft: '4px solid #16a34a', bgcolor: '#f0fdf4' }}>
+                <CardContent sx={{ py: 2 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Typography variant="caption" color="#166534" fontWeight="bold">CURRENT ACTIVE CYCLE</Typography>
+                    <StarIcon sx={{ color: '#eab308', fontSize: 20 }} />
+                  </Box>
+                  <Typography variant="h4" fontWeight="bold" color="#15803d" sx={{ mt: 0.5 }}>
+                    {activeAcademicYear || 'None'}
+                  </Typography>
+                  <Typography variant="caption" color="#166534" sx={{ fontWeight: 600 }}>
+                    Active institutional-wide default
+                  </Typography>
+                </CardContent>
+              </Card>
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <Card elevation={1} sx={{ borderLeft: '4px solid #1a237e', bgcolor: '#f8fafc' }}>
+                <CardContent sx={{ py: 2 }}>
+                  <Typography variant="caption" color="text.secondary" fontWeight="bold">CONFIGURED CYCLES</Typography>
+                  <Typography variant="h4" fontWeight="bold" color="#1a237e" sx={{ mt: 0.5 }}>
+                    {totalYearCycles}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">Active & upcoming academic years</Typography>
+                </CardContent>
+              </Card>
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <Card elevation={1} sx={{ borderLeft: '4px solid #64748b', bgcolor: '#f8fafc' }}>
+                <CardContent sx={{ py: 2 }}>
+                  <Typography variant="caption" color="text.secondary" fontWeight="bold">ARCHIVED / HISTORICAL</Typography>
+                  <Typography variant="h4" fontWeight="bold" color="#475569" sx={{ mt: 0.5 }}>
+                    {archivedYearCycles}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">Preserved past academic records</Typography>
+                </CardContent>
+              </Card>
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <Card elevation={1} sx={{ borderLeft: '4px solid #0284c7', bgcolor: '#f0f9ff' }}>
+                <CardContent sx={{ py: 2 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Typography variant="caption" color="#0369a1" fontWeight="bold">DATA INTEGRITY</Typography>
+                    <VerifiedIcon sx={{ color: '#0284c7', fontSize: 20 }} />
+                  </Box>
+                  <Typography variant="h5" fontWeight="bold" color="#0369a1" sx={{ mt: 0.8 }}>
+                    Protected
+                  </Typography>
+                  <Typography variant="caption" color="#0369a1">Historical records tagged & safe</Typography>
+                </CardContent>
+              </Card>
+            </Grid>
+          </Grid>
+
+          {/* Academic Years Management Card */}
+          <Paper sx={{ width: '100%', mb: 4, borderRadius: 2, overflow: 'hidden', border: '1px solid #e2e8f0' }}>
+            {/* Header Description & Clean Action Header */}
+            <Box sx={{ p: 2, bgcolor: '#f8fafc', borderBottom: 1, borderColor: 'divider', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
+              <Box>
+                <Typography variant="subtitle1" fontWeight={700} color="#0f172a">
+                  Central Academic Year Registry
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  The Current Active Year (CAY) governs default query windows across Faculty Publications, Student Registry, Question Paper Approvals, and FPMS Reviews.
+                </Typography>
+              </Box>
+
+              {/* Clean Top Action Header: Refresh Cycles & Add Academic Year aligned side-by-side */}
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+                <Button
+                  variant="outlined"
+                  size="small"
+                  startIcon={<RefreshIcon />}
+                  onClick={() => fetchAcademicYears()}
+                  disabled={loadingYears}
+                  sx={{
+                    textTransform: 'none',
+                    fontWeight: 600,
+                    borderRadius: 1.5,
+                    height: 36,
+                    bgcolor: '#ffffff',
+                    borderColor: '#cbd5e1',
+                    color: '#334155',
+                    '&:hover': { bgcolor: '#f1f5f9', borderColor: '#94a3b8' }
+                  }}
+                >
+                  Refresh Cycles
+                </Button>
+
+                {isSuperAdmin && (
+                  <Button
+                    variant="contained"
+                    size="small"
+                    startIcon={<AddIcon />}
+                    onClick={handleOpenAddYear}
+                    sx={{
+                      bgcolor: '#1a237e',
+                      '&:hover': { bgcolor: '#0d1642' },
+                      textTransform: 'none',
+                      fontWeight: 700,
+                      height: 36,
+                      borderRadius: 1.5,
+                      whiteSpace: 'nowrap',
+                      boxShadow: '0 2px 6px rgba(26, 35, 126, 0.25)'
+                    }}
+                  >
+                    Add Academic Year
+                  </Button>
+                )}
+              </Box>
+            </Box>
+
+            {/* Filter Toolbar (Preserved Archive Toggle & Search) */}
+            <Box sx={{ p: 2, display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center', bgcolor: '#ffffff' }}>
+              <TextField
+                size="small"
+                placeholder="Search academic cycles, notes, or creator..."
+                value={yearSearchQuery}
+                onChange={(e) => setYearSearchQuery(e.target.value)}
+                sx={{ flexGrow: 1, minWidth: 260 }}
+              />
+
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    size="small"
+                    checked={showArchivedYears}
+                    onChange={(e) => setShowArchivedYears(e.target.checked)}
+                  />
+                }
+                label={
+                  <Typography variant="caption" fontWeight={600} color="text.secondary">
+                    Show Archived Historical Cycles ({archivedYearCycles})
+                  </Typography>
+                }
+              />
+            </Box>
+
+            {/* Academic Year Data Table */}
+            {loadingYears ? (
+              <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+                <CircularProgress />
+              </Box>
+            ) : (
+              <TableContainer>
+                <Table size="small">
+                  <TableHead sx={{ bgcolor: '#f1f5f9' }}>
+                    <TableRow>
+                      <TableCell sx={{ fontWeight: 'bold', width: '18%' }}>Academic Year</TableCell>
+                      <TableCell sx={{ fontWeight: 'bold', width: '15%' }}>Institutional Status</TableCell>
+                      <TableCell sx={{ fontWeight: 'bold', width: '17%' }}>Cycle Term Duration</TableCell>
+                      <TableCell sx={{ fontWeight: 'bold', width: '18%' }}>Description & Purview</TableCell>
+                      <TableCell sx={{ fontWeight: 'bold', width: '12%' }}>Created By</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 'bold', width: '20%' }}>Actions</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {filteredAcademicYears.length > 0 ? (
+                      filteredAcademicYears.map((yr) => {
+                        const isCurrentActive = yr.isActive;
+                        const relMeta = getRelativeYearMeta(yr.year, activeAcademicYear);
+                        const cayStartYear = parseAcademicStartYear(activeAcademicYear);
+                        const yrStartYear = parseAcademicStartYear(yr.year);
+                        const isFutureYear = yrStartYear > cayStartYear;
+
+                        return (
+                          <TableRow
+                            key={yr.id}
+                            hover
+                            sx={{
+                              bgcolor: isCurrentActive ? '#f0fdf4' : yr.isArchived ? '#f8fafc' : 'inherit',
+                              borderLeft: isCurrentActive ? '4px solid #16a34a' : 'inherit'
+                            }}
+                          >
+                            {/* Academic Year Label with Dynamic Relative Badge */}
+                            <TableCell>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                <Typography variant="subtitle2" fontWeight={800} color={isCurrentActive ? '#15803d' : '#0f172a'}>
+                                  {yr.year}
+                                </Typography>
+                                <Chip
+                                  size="small"
+                                  label={relMeta.badge}
+                                  sx={{
+                                    height: 20,
+                                    fontSize: '0.68rem',
+                                    fontWeight: 800,
+                                    bgcolor: relMeta.badgeBg,
+                                    color: relMeta.badgeColor,
+                                    border: `1px solid ${relMeta.badgeBorder}`
+                                  }}
+                                />
+                              </Box>
+                            </TableCell>
+
+                            {/* Status */}
+                            <TableCell>
+                              {isCurrentActive ? (
+                                <Chip
+                                  icon={<StarIcon sx={{ fontSize: '15px !important' }} />}
+                                  label="ACTIVE (CAY)"
+                                  size="small"
+                                  color="success"
+                                  sx={{ fontWeight: 800, fontSize: '0.74rem' }}
+                                />
+                              ) : yr.isArchived ? (
+                                <Chip
+                                  icon={<ArchiveIcon sx={{ fontSize: '14px !important' }} />}
+                                  label="Archived Cycle"
+                                  size="small"
+                                  variant="outlined"
+                                  sx={{ color: '#64748b', borderColor: '#cbd5e1', fontSize: '0.72rem' }}
+                                />
+                              ) : (
+                                <Chip
+                                  label="Configured Cycle"
+                                  size="small"
+                                  variant="outlined"
+                                  color="primary"
+                                  sx={{ fontSize: '0.72rem' }}
+                                />
+                              )}
+                            </TableCell>
+
+                            {/* Term Dates */}
+                            <TableCell>
+                              {yr.startDate || yr.endDate ? (
+                                <Typography variant="caption" display="block">
+                                  {yr.startDate ? new Date(yr.startDate).toLocaleDateString() : 'Start'} → {yr.endDate ? new Date(yr.endDate).toLocaleDateString() : 'End'}
+                                </Typography>
+                              ) : (
+                                <Typography variant="caption" color="text.secondary">
+                                  Standard June → May window
+                                </Typography>
+                              )}
+                            </TableCell>
+
+                            {/* Description */}
+                            <TableCell>
+                              <Typography variant="caption" color="text.secondary" sx={{ maxWidth: 260, display: 'block' }}>
+                                {yr.description || '—'}
+                              </Typography>
+                            </TableCell>
+
+                            {/* Created By */}
+                            <TableCell>
+                              <Typography variant="caption" display="block" color="text.secondary">
+                                {yr.createdBy || 'SYSTEM'}
+                              </Typography>
+                              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>
+                                {yr.createdAt ? new Date(yr.createdAt).toLocaleDateString() : '—'}
+                              </Typography>
+                            </TableCell>
+
+                            {/* Row Action Controls */}
+                            <TableCell align="right">
+                              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 0.75 }}>
+                                {!isCurrentActive && !yr.isArchived && isSuperAdmin && (
+                                  <Tooltip title={`Set '${yr.year}' as Current Active Year (CAY) institutional-wide`}>
+                                    <Button
+                                      size="small"
+                                      variant="contained"
+                                      color="success"
+                                      startIcon={<StarIcon sx={{ fontSize: 13 }} />}
+                                      onClick={() => handleSetActiveAcademicYear(yr.id, yr.year)}
+                                      sx={{
+                                        fontSize: '0.72rem',
+                                        py: 0.35,
+                                        px: 1.2,
+                                        textTransform: 'none',
+                                        fontWeight: 700,
+                                        borderRadius: 1.5,
+                                        whiteSpace: 'nowrap',
+                                        bgcolor: '#16a34a',
+                                        '&:hover': { bgcolor: '#15803d' },
+                                        boxShadow: '0 1px 3px rgba(22, 163, 74, 0.25)'
+                                      }}
+                                    >
+                                      Set Active (CAY)
+                                    </Button>
+                                  </Tooltip>
+                                )}
+
+                                {isCurrentActive && (
+                                  <Chip
+                                    icon={<StarIcon sx={{ color: '#f59e0b !important', fontSize: 13 }} />}
+                                    label="Current CAY"
+                                    size="small"
+                                    color="success"
+                                    variant="outlined"
+                                    sx={{ fontWeight: 700, fontSize: '0.7rem', height: 26, borderColor: '#86efac', bgcolor: '#f0fdf4' }}
+                                  />
+                                )}
+
+                                {isSuperAdmin && (
+                                  <>
+                                    <Tooltip title="Edit Cycle Info">
+                                      <IconButton size="small" color="primary" onClick={() => handleOpenEditYear(yr)}>
+                                        <EditIcon fontSize="small" />
+                                      </IconButton>
+                                    </Tooltip>
+
+                                    {/* Preserved Archive Action Button */}
+                                    <Tooltip title={yr.isArchived ? "Restore Cycle" : "Archive Cycle (Preserves historical records)"}>
+                                      <IconButton
+                                        size="small"
+                                        color={yr.isArchived ? "info" : "default"}
+                                        disabled={isCurrentActive}
+                                        onClick={() => handleToggleArchiveYear(yr)}
+                                      >
+                                        {yr.isArchived ? <UnarchiveIcon fontSize="small" /> : <ArchiveIcon fontSize="small" />}
+                                      </IconButton>
+                                    </Tooltip>
+
+                                    {/* Delete Action Restriction: ONLY allowed for unused future years. Past years & CAY are completely protected */}
+                                    {isFutureYear && !isCurrentActive && (
+                                      <Tooltip title="Delete Unused Future Cycle">
+                                        <IconButton size="small" color="error" onClick={() => handleDeleteAcademicYear(yr)}>
+                                          <DeleteIcon fontSize="small" />
+                                        </IconButton>
+                                      </Tooltip>
+                                    )}
+                                  </>
+                                )}
+                              </Box>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    ) : (
+                      <TableRow>
+                        <TableCell colSpan={6} align="center" sx={{ py: 6 }}>
+                          <Typography color="text.secondary">
+                            No academic years found matching the criteria.
+                          </Typography>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
+          </Paper>
+        </>
+      )}
+
+      {/* =========================================================================
+          MODAL: ADD / EDIT ACADEMIC YEAR
+         ========================================================================= */}
+      <Dialog
+        open={yearModalOpen}
+        onClose={() => setYearModalOpen(false)}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle sx={{ bgcolor: '#1a237e', color: 'white', display: 'flex', alignItems: 'center', gap: 1 }}>
+          <EventIcon />
+          {editingYearItem ? `Edit Academic Year (${editingYearItem.year})` : 'Add New Academic Year'}
+        </DialogTitle>
+        <DialogContent sx={{ pt: 3 }}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, mt: 1 }}>
+            <Alert severity="info" sx={{ fontSize: '0.8rem' }}>
+              <strong>Central Availability & Data Protection:</strong> Creating or modifying academic years centralizes report querying across all modules. Deleting or archiving never corrupts historical records tagged with this year.
+            </Alert>
+
+            <TextField
+              label="Academic Year Label"
+              required
+              fullWidth
+              value={formYear}
+              onChange={(e) => handleYearChange(e.target.value)}
+              placeholder="e.g. 2029-2030"
+              helperText="Format: YYYY-YYYY (e.g., 2029-2030) automatically suggesting the next sequential cycle."
+            />
+
+            <Grid container spacing={2}>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  label="Cycle Start Date"
+                  type="date"
+                  fullWidth
+                  InputLabelProps={{ shrink: true }}
+                  value={formStartDate}
+                  onChange={(e) => setFormStartDate(e.target.value)}
+                  helperText="Default: 06/01/YYYY (e.g. 06/01/2029)"
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  label="Cycle End Date"
+                  type="date"
+                  fullWidth
+                  InputLabelProps={{ shrink: true }}
+                  value={formEndDate}
+                  onChange={(e) => setFormEndDate(e.target.value)}
+                  helperText="Default: 06/01/YYYY (e.g. 06/01/2030)"
+                />
+              </Grid>
+            </Grid>
+
+            <TextField
+              label="Description / Purpose Notes"
+              fullWidth
+              multiline
+              rows={2}
+              value={formDescription}
+              onChange={(e) => setFormDescription(e.target.value)}
+              placeholder="e.g. Institutional Academic Cycle 2026-2027, Curriculum Revision R26"
+            />
+
+            {!editingYearItem && (
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={formIsActive}
+                    onChange={(e) => setFormIsActive(e.target.checked)}
+                    color="success"
+                  />
+                }
+                label={
+                  <Typography variant="body2" fontWeight={700} color={formIsActive ? 'success.main' : 'text.primary'}>
+                    Mark as Active / Current Academic Year Institutional-Wide Immediately
+                  </Typography>
+                }
+              />
+            )}
+          </Box>
+        </DialogContent>
+        <DialogActions sx={{ p: 2, bgcolor: '#f8fafc' }}>
+          <Button onClick={() => setYearModalOpen(false)} disabled={yearSubmitting}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            onClick={handleSaveAcademicYear}
+            disabled={yearSubmitting}
+            sx={{ bgcolor: '#1a237e', '&:hover': { bgcolor: '#0d1642' } }}
+          >
+            {yearSubmitting ? 'Saving...' : editingYearItem ? 'Update Year' : 'Create Academic Year'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* =========================================================================
+          MODAL: ASSIGN / REASSIGN FACULTY TO POSITION
+         ========================================================================= */}
       <Dialog
         open={assignModalOpen}
         onClose={() => setAssignModalOpen(false)}
@@ -645,58 +1405,47 @@ const RolesAndAuthorities: React.FC = () => {
         fullWidth
       >
         <DialogTitle sx={{ bgcolor: '#0d1b4c', color: 'white', display: 'flex', alignItems: 'center', gap: 1 }}>
-          <SecurityIcon />
-          Assign Position: {selectedAuthority?.title}
+          <PersonAddIcon />
+          Appoint Official: {selectedAuthority?.title}
         </DialogTitle>
         <DialogContent sx={{ pt: 3 }}>
-          <Typography variant="caption" color="text.secondary" sx={{ mb: 2, display: 'block' }}>
-            Select a faculty member from the institute registry to assign to this administrative designation.
-            Term dates and responsibilities will be recorded in the audit registry.
-          </Typography>
-
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, mt: 1 }}>
-            {/* Faculty Search & Autocomplete */}
-            <Autocomplete
-              options={facultyList}
-              value={selectedFaculty}
-              onChange={(_, val) => setSelectedFaculty(val)}
-              getOptionLabel={(option) => option?.name ? `${option.name} (${option.designation || ''}, ${option.department || ''})` : ''}
-              isOptionEqualToValue={(option, val) => option.id === val?.id}
-              renderOption={(props, option) => (
-                <li {...props} key={option.id}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 0.5 }}>
-                    <Avatar sx={{ width: 28, height: 28, fontSize: '0.8rem' }}>
-                      {(option?.name || 'F')[0]?.toUpperCase()}
-                    </Avatar>
-                    <Box>
-                      <Typography variant="body2" fontWeight="bold">{option?.name || 'Unknown'}</Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {option?.designation || ''} • {option?.department || ''} ({option?.email || ''})
-                      </Typography>
-                    </Box>
-                  </Box>
-                </li>
-              )}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  label="Select Appointee (Faculty Member)"
-                  placeholder="Search by name, department, or email..."
-                  required
-                />
-              )}
-            />
+            {selectedAuthority?.department && (
+              <Alert severity="info" sx={{ py: 0.5 }}>
+                Departmental Scope: <strong>{selectedAuthority.department}</strong>
+              </Alert>
+            )}
 
-            {/* Term Start / End Date */}
+            <FormControl fullWidth>
+              <InputLabel>Select Faculty Appointee</InputLabel>
+              <Select
+                value={selectedFaculty?.id || ''}
+                label="Select Faculty Appointee"
+                onChange={(e) => {
+                  const match = facultyList.find(f => f.id === e.target.value);
+                  setSelectedFaculty(match || null);
+                }}
+              >
+                <MenuItem value="">
+                  <em>— Vacant / No Appointee —</em>
+                </MenuItem>
+                {facultyList.map(f => (
+                  <MenuItem key={f.id} value={f.id}>
+                    {f.name} ({f.designation} • {f.department})
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
             <Grid container spacing={2}>
               <Grid size={{ xs: 12, sm: 6 }}>
                 <TextField
                   label="Term Start Date"
                   type="date"
                   fullWidth
+                  InputLabelProps={{ shrink: true }}
                   value={termStart}
                   onChange={(e) => setTermStart(e.target.value)}
-                  InputLabelProps={{ shrink: true }}
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
@@ -704,22 +1453,20 @@ const RolesAndAuthorities: React.FC = () => {
                   label="Term End Date"
                   type="date"
                   fullWidth
+                  InputLabelProps={{ shrink: true }}
                   value={termEnd}
                   onChange={(e) => setTermEnd(e.target.value)}
-                  InputLabelProps={{ shrink: true }}
-                  helperText="Leave empty for indefinite / ongoing"
                 />
               </Grid>
             </Grid>
 
-            {/* Permissions / Delegated Authorities */}
             <FormControl fullWidth>
-              <InputLabel>Delegated Permissions & Authorities</InputLabel>
+              <InputLabel>Delegated Powers & Responsibilities</InputLabel>
               <Select
                 multiple
                 value={assignPermissions}
                 onChange={(e) => setAssignPermissions(typeof e.target.value === 'string' ? e.target.value.split(',') : e.target.value)}
-                label="Delegated Permissions & Authorities"
+                label="Delegated Powers & Responsibilities"
                 renderValue={(selected) => (
                   <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                     {selected.map((val) => (
@@ -736,15 +1483,14 @@ const RolesAndAuthorities: React.FC = () => {
               </Select>
             </FormControl>
 
-            {/* Role Notes & Terms */}
             <TextField
-              label="Responsibilities / Appointment Notes"
+              label="Appointment Order / Notes"
               fullWidth
               multiline
-              rows={3}
+              rows={2}
               value={assignNotes}
               onChange={(e) => setAssignNotes(e.target.value)}
-              placeholder="e.g. Appointed as Dean Student Affairs for the 2026-2028 academic cycle..."
+              placeholder="e.g. Order Ref No: COEP/EST/2026/894, 3-year statutory term..."
             />
           </Box>
         </DialogContent>
@@ -755,12 +1501,14 @@ const RolesAndAuthorities: React.FC = () => {
             onClick={handleSaveAssignment}
             sx={{ bgcolor: '#0d1b4c', '&:hover': { bgcolor: '#1a2e73' } }}
           >
-            Save Assignment
+            Confirm Designation
           </Button>
         </DialogActions>
       </Dialog>
 
-      {/* ================= MODAL: CREATE CUSTOM DESIGNATION ================= */}
+      {/* =========================================================================
+          MODAL: ADD CUSTOM DESIGNATION
+         ========================================================================= */}
       <Dialog
         open={customRoleModalOpen}
         onClose={() => setCustomRoleModalOpen(false)}
@@ -769,33 +1517,28 @@ const RolesAndAuthorities: React.FC = () => {
       >
         <DialogTitle sx={{ bgcolor: '#0d1b4c', color: 'white', display: 'flex', alignItems: 'center', gap: 1 }}>
           <AddIcon />
-          Create Custom Administrative Designation
+          Define Custom Institutional Designation
         </DialogTitle>
         <DialogContent sx={{ pt: 3 }}>
-          <Typography variant="caption" color="text.secondary" sx={{ mb: 2, display: 'block' }}>
-            Add new dynamic administrative portfolios or committee coordinator roles with tailored permissions.
-          </Typography>
-
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, mt: 1 }}>
             <TextField
-              label="Role Title / Designation Name"
+              label="Designation Title"
               required
               fullWidth
-              placeholder="e.g. Chief Innovation Officer, NBA Accreditation Lead, Alumni Relations Officer"
               value={customTitle}
               onChange={(e) => setCustomTitle(e.target.value)}
+              placeholder="e.g. NBA Accreditation Coordinator, Alumni Affairs Officer..."
             />
 
             <Grid container spacing={2}>
               <Grid size={{ xs: 12, sm: 6 }}>
-                <FormControl fullWidth required>
+                <FormControl fullWidth>
                   <InputLabel>Category</InputLabel>
                   <Select
                     value={customCategory}
                     label="Category"
                     onChange={(e) => setCustomCategory(e.target.value)}
                   >
-                    <MenuItem value="Executive">Executive Position</MenuItem>
                     <MenuItem value="Deanery">Deanery / Associate Dean</MenuItem>
                     <MenuItem value="Departmental">Departmental Head</MenuItem>
                     <MenuItem value="Coordination">Coordination & Committee</MenuItem>
@@ -866,7 +1609,9 @@ const RolesAndAuthorities: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      {/* ================= MODAL: AUDIT LOGS ================= */}
+      {/* =========================================================================
+          MODAL: AUDIT LOGS
+         ========================================================================= */}
       <Dialog
         open={auditModalOpen}
         onClose={() => setAuditModalOpen(false)}

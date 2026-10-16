@@ -44,6 +44,7 @@ export const addPublication = async (req: AuthRequest, res: Response) => {
       facultyName,
       title,
       publicationName,
+      publisherName,
       publicationType,
       indexing,
       quartile,
@@ -79,6 +80,7 @@ export const addPublication = async (req: AuthRequest, res: Response) => {
         facultyName,
         title,
         publicationName,
+        publisherName: publisherName || null,
         publicationType: publicationType || 'Journal',
         indexing,
         quartile: quartile || 'NA',
@@ -153,7 +155,7 @@ export const updatePublication = async (req: AuthRequest, res: Response) => {
     const targetProfile = await prisma.facultyProfile.findUnique({ where: { id: publication.facultyId } });
 
     const {
-      academicYear, facultyName, title, publicationName, publicationType,
+      academicYear, facultyName, title, publicationName, publisherName, publicationType,
       indexing, quartile, impactFactor, hIndex, i10Index, issn, volume,
       issue, year, pages, doi, link, apaCitation, mlaCitation,
       dateOfPublication, coAuthors, sponsoredBy
@@ -171,6 +173,7 @@ export const updatePublication = async (req: AuthRequest, res: Response) => {
       where: { id },
       data: {
         academicYear, facultyName, title, publicationName,
+        publisherName: publisherName !== undefined ? publisherName : publication.publisherName,
         publicationType: publicationType || 'Journal', indexing,
         quartile: quartile || 'NA',
         impactFactor: parseNum(impactFactor),

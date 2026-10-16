@@ -42,6 +42,7 @@ const Publications = () => {
     facultyName: '',
     title: '',
     publicationName: '',
+    publisherName: '',
     publicationType: 'Journal',
     indexing: 'SCOPUS',
     link: '',
@@ -124,6 +125,7 @@ const Publications = () => {
       facultyName: row.facultyName || '',
       title: row.title || '',
       publicationName: row.publicationName || '',
+      publisherName: row.publisherName || '',
       publicationType: row.publicationType || 'Journal',
       indexing: row.indexing || 'SCOPUS',
       link: row.link || '',
@@ -188,7 +190,7 @@ const Publications = () => {
                     {row.title}
                   </Typography>
                   <Typography variant="caption" display="block" color="textPrimary">
-                    {row.publicationName}
+                    {row.publicationName}{row.publisherName ? ` • ${row.publisherName}` : ''}
                   </Typography>
                   <Typography variant="caption" color="textSecondary">
                     Vol: {row.volume || '-'}, Issue: {row.issue || '-'}, pp: {row.pages || '-'}
@@ -255,14 +257,17 @@ const Publications = () => {
             {/* 2. Journal / Conf Details */}
             <Grid size={{ xs: 12 }}><Typography variant="subtitle2" color="primary">2. Journal/Conference Details</Typography></Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField label="Name of Journal / Conference / Publisher" fullWidth required name="publicationName" value={formData.publicationName} onChange={handleChange} />
+              <TextField label="Name of Journal / Conference" fullWidth required name="publicationName" value={formData.publicationName} onChange={handleChange} />
             </Grid>
-            <Grid size={{ xs: 12, sm: 3 }}>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Publisher Name" fullWidth name="publisherName" value={formData.publisherName} onChange={handleChange} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <TextField select label="Type" fullWidth name="publicationType" value={formData.publicationType} onChange={handleChange}>
                 {PUB_TYPES.map(t => <MenuItem key={t} value={t}>{t}</MenuItem>)}
               </TextField>
             </Grid>
-            <Grid size={{ xs: 12, sm: 3 }}>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <TextField select label="Indexing" fullWidth name="indexing" value={formData.indexing} onChange={handleChange}>
                 {INDEXING_OPTIONS.map(i => <MenuItem key={i} value={i}>{i}</MenuItem>)}
               </TextField>

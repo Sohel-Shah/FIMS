@@ -14,6 +14,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../store/store';
+import { getAcademicYears, formatAcademicYearRelative } from '../../utils/academicYear';
 
 const DEPARTMENTS = [
   "Computer Engineering", "Mechanical Engineering", "Civil Engineering",
@@ -145,11 +146,19 @@ const FpmsReview = () => {
 
       {isAdmin && (
         <Card variant="outlined" sx={{ mb: 3 }}>
-          <CardContent sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+          <CardContent sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
             <TextField
-              size="small" label="New Appraisal Period" placeholder="2025-2026"
-              value={newPeriod} onChange={(e) => setNewPeriod(e.target.value)}
-            />
+              select
+              size="small"
+              label="New Appraisal Period"
+              value={newPeriod}
+              onChange={(e) => setNewPeriod(e.target.value)}
+              sx={{ minWidth: 240 }}
+            >
+              {getAcademicYears().map((y) => (
+                <MenuItem key={y} value={y}>{formatAcademicYearRelative(y)}</MenuItem>
+              ))}
+            </TextField>
             <Button variant="contained" onClick={createCycle}>Open New Cycle</Button>
           </CardContent>
         </Card>

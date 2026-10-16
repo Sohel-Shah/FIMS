@@ -24,6 +24,7 @@ export const getMyProfile = async (req: AuthRequest, res: Response) => {
         awards: true,
         moocRecords: true,
         industryCollaborations: true,
+        mous: true,
         user: { select: { id: true, email: true, role: true } }
       }
     });
@@ -64,6 +65,7 @@ export const getProfileById = async (req: AuthRequest, res: Response) => {
         awards: true,
         moocRecords: true,
         industryCollaborations: true,
+        mous: true,
         user: { select: { id: true, email: true, role: true } }
       }
     });

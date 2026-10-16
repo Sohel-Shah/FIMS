@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Box, Typography, Paper, CircularProgress, Container, Button, Tooltip } from '@mui/material';
 import Grid from '@mui/material/Grid'; // Standard Import
 import { 
-  AttachMoney, Description, School, Group, Assessment, Science, Bolt as BoltIcon 
+  CurrencyRupee, Description, School, Group, Assessment, Science, Bolt as BoltIcon 
 } from '@mui/icons-material';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
@@ -115,8 +115,8 @@ const Dashboard = () => {
         <Grid size={{ xs: 12, md: 6 }}>
           <StatCard 
             title="Total Research Grants Received" 
-            value={`₹ ${stats?.totalGrant.toLocaleString()}`} 
-            icon={<AttachMoney fontSize="large" />} 
+            value={`₹ ${(stats?.totalGrant || 0).toLocaleString('en-IN')}`} 
+            icon={<CurrencyRupee fontSize="large" />} 
             color="success" 
           />
         </Grid>

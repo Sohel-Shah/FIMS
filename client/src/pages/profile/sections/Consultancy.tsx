@@ -199,7 +199,7 @@ const Consultancy = () => {
             Consultancy &amp; Advisory Services
           </Typography>
           <Typography variant="caption" color="text.secondary">
-            Total Revenue: <strong>₹{totalAmount.toFixed(2)} Lakhs</strong> across {projects.length} assignments
+            Total Revenue: <strong>₹ {totalAmount.toLocaleString('en-IN')}</strong> across {projects.length} assignments
           </Typography>
         </Box>
         <Button variant="contained" startIcon={<AddIcon />} onClick={() => { resetForm(); setOpen(true); }}>
@@ -214,7 +214,7 @@ const Consultancy = () => {
             <TableRow>
               <TableCell><strong>Title / Description of Work</strong></TableCell>
               <TableCell><strong>Client / Sponsoring Agency</strong></TableCell>
-              <TableCell><strong>Amount (Lacs)</strong></TableCell>
+              <TableCell><strong>Amount (₹)</strong></TableCell>
               <TableCell><strong>Consultant (Role)</strong></TableCell>
               <TableCell><strong>Status</strong></TableCell>
               <TableCell><strong>Duration</strong></TableCell>
@@ -252,7 +252,7 @@ const Consultancy = () => {
                   </TableCell>
                   <TableCell>
                     <Typography variant="body2" fontWeight="bold" color="success.main">
-                      ₹{row.amount} L
+                      ₹ {Number(row.amount || 0).toLocaleString('en-IN')}
                     </Typography>
                   </TableCell>
                   <TableCell>
@@ -362,14 +362,14 @@ const Consultancy = () => {
             <Grid size={{ xs: 12, md: 6 }}>
               <TextField
                 fullWidth
-                label="Consultancy Amount (in Lakhs INR)"
+                label="Consultancy Amount (in ₹ / Rupees)"
                 name="amount"
                 type="number"
                 value={formData.amount}
                 onChange={handleChange}
                 required
                 size="small"
-                placeholder="e.g., 4.5"
+                placeholder="e.g., 450000"
               />
             </Grid>
 

@@ -24,6 +24,7 @@ import ReportMaintenance from './pages/shared/ReportMaintenance';
 import GrievanceReview from './pages/shared/GrievanceReview';
 import HostelManagement from './pages/hostel/HostelManagement';
 import HostelLogin from './pages/hostel/HostelLogin';
+import FacultyReportGeneration from './pages/faculty/FacultyReportGeneration';
 
 // Admin portal
 import AdminLogin from './pages/admin/AdminLogin';
@@ -157,6 +158,7 @@ function App() {
       <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/reports" element={<FacultyReportGeneration />} />
         <Route path="/my-advisees" element={<MyAdvisees />} />
         <Route path="/laboratories" element={<DepartmentLaboratories />} />
         <Route path="/portfolios" element={<PortfolioDirectory />} />

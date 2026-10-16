@@ -7,7 +7,7 @@
     {
       "id": "ay_2026_27",
       "label": "2026-27",
-      "isActive": false,
+      "isActive": true,
       "status": "Active",
       "startDate": "2026-07-01",
       "endDate": "2027-06-30"
@@ -15,7 +15,7 @@
     {
       "id": "ay_2025_26",
       "label": "2025-26",
-      "isActive": true,
+      "isActive": false,
       "status": "Completed",
       "startDate": "2025-07-01",
       "endDate": "2026-06-30"
@@ -38,6 +38,133 @@
     }
   ],
   "versions": [],
-  "framework": null,
+  "framework": {
+    "ug": [
+      {
+        "category": "BSC",
+        "label": "Basic Science Courses",
+        "minCredits": 20
+      },
+      {
+        "category": "ESC",
+        "label": "Engineering Science Courses",
+        "minCredits": 22
+      },
+      {
+        "category": "PCC",
+        "label": "Programme Core Courses",
+        "minCredits": 40
+      },
+      {
+        "category": "PEC",
+        "label": "Programme Elective Courses",
+        "minCredits": 15
+      },
+      {
+        "category": "OE",
+        "label": "Open Elective Courses",
+        "minCredits": 9
+      },
+      {
+        "category": "HSS",
+        "label": "Humanities & Social Sciences",
+        "minCredits": 6
+      },
+      {
+        "category": "AEC",
+        "label": "Ability Enhancement Courses",
+        "minCredits": 4
+      },
+      {
+        "category": "LC",
+        "label": "Language Courses",
+        "minCredits": 4
+      },
+      {
+        "category": "PROJ",
+        "label": "Project / Dissertation",
+        "minCredits": 12
+      },
+      {
+        "category": "MDM",
+        "label": "Multidisciplinary Minor",
+        "minCredits": 20
+      }
+    ],
+    "pg": [
+      {
+        "category": "PCC",
+        "label": "Programme Core Courses",
+        "minCredits": 24
+      },
+      {
+        "category": "PEC",
+        "label": "Programme Elective Courses",
+        "minCredits": 12
+      },
+      {
+        "category": "OE",
+        "label": "Open Elective Courses",
+        "minCredits": 6
+      },
+      {
+        "category": "PROJ",
+        "label": "Project / Dissertation",
+        "minCredits": 20
+      },
+      {
+        "category": "SEMINAR",
+        "label": "Seminar / Lab",
+        "minCredits": 4
+      },
+      {
+        "category": "AUDIT",
+        "label": "Audit / MOOC Courses",
+        "minCredits": 4
+      }
+    ],
+    "grading": [
+      {
+        "grade": "O",
+        "points": 10,
+        "minPct": 91
+      },
+      {
+        "grade": "A+",
+        "points": 9,
+        "minPct": 81
+      },
+      {
+        "grade": "A",
+        "points": 8,
+        "minPct": 71
+      },
+      {
+        "grade": "B+",
+        "points": 7,
+        "minPct": 61
+      },
+      {
+        "grade": "B",
+        "points": 6,
+        "minPct": 51
+      },
+      {
+        "grade": "C",
+        "points": 5,
+        "minPct": 45
+      },
+      {
+        "grade": "P",
+        "points": 4,
+        "minPct": 40
+      },
+      {
+        "grade": "F",
+        "points": 0,
+        "minPct": 0
+      }
+    ]
+  },
   "calendar": []
 }

@@ -7,6 +7,7 @@ import LockResetIcon from '@mui/icons-material/LockReset';
 import EmailIcon from '@mui/icons-material/Email';
 import DescriptionIcon from '@mui/icons-material/Description';
 import BoltIcon from '@mui/icons-material/Bolt';
+import SummarizeIcon from '@mui/icons-material/Summarize';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
@@ -28,6 +29,8 @@ import Memberships from './sections/Memberships';
 import Awards from './sections/Awards';
 import Moocs from './sections/Moocs';
 import IndustryCollaboration from './sections/IndustryCollaboration';
+import Mou from './sections/Mou';
+import FacultyReportGeneration from '../faculty/FacultyReportGeneration';
 
 interface TabPanelProps {
   children?: React.ReactNode;
@@ -239,6 +242,23 @@ const ProfilePageContent = () => {
                 </Button>
               </span>
             </Tooltip>
+
+            <Tooltip title="Generate section-wise custom reports, NAAC/NBA dossiers, Excel & CSV exports">
+              <Button
+                variant="contained"
+                sx={{
+                  bgcolor: '#3b82f6',
+                  '&:hover': { bgcolor: '#2563eb' },
+                  textTransform: 'none',
+                  fontWeight: 600,
+                  flexGrow: { xs: 1, md: 0 }
+                }}
+                startIcon={<SummarizeIcon />}
+                onClick={() => setValue(14)}
+              >
+                Report Generation
+              </Button>
+            </Tooltip>
           </Box>
         </Box>
       </Paper>
@@ -276,6 +296,8 @@ const ProfilePageContent = () => {
           <Tab label="11. Awards" />
           <Tab label="12. MOOCs" />
           <Tab label="13. Industry Collaboration" />
+          <Tab label="14. MoU" />
+          <Tab label="15. Report Generation" />
         </Tabs>
 
         {/* TAB PANELS */}
@@ -329,6 +351,14 @@ const ProfilePageContent = () => {
 
         <TabPanel value={value} index={12}>
           <IndustryCollaboration />
+        </TabPanel>
+
+        <TabPanel value={value} index={13}>
+          <Mou />
+        </TabPanel>
+
+        <TabPanel value={value} index={14}>
+          <FacultyReportGeneration />
         </TabPanel>
       </Paper>
 

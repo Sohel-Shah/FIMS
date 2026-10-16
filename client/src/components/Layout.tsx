@@ -25,6 +25,7 @@ import {
   FactCheck as FactCheckIcon, // Used for Question Paper Approvals
   LocalLibrary as LocalLibraryIcon, // Used for My Library
   Assessment as AssessmentIcon, // Used for My Performance Appraisal (FPMS)
+  Summarize as SummarizeIcon, // Used for Report Generation
   Grading as GradingIcon, // Used for FPMS Review
   Build as BuildIcon, // Used for Report Maintenance
   ReportProblem as ReportProblemIcon, // Used for Grievance Review
@@ -61,6 +62,7 @@ const Layout = () => {
       items: [
         { text: 'Dashboard', icon: <DashboardIcon />, path: '/dashboard' },
         { text: 'My Profile', icon: <PersonIcon />, path: '/profile' },
+        { text: 'Report Generation', icon: <SummarizeIcon />, path: '/reports' },
       ]
     },
     {
@@ -164,7 +166,14 @@ const Layout = () => {
       <CssBaseline />
 
       {/* Top Header */}
-      <AppBar position="fixed" sx={{ zIndex: (theme) => theme.zIndex.drawer + 1 }}>
+      <AppBar
+        position="fixed"
+        className="no-print"
+        sx={{
+          zIndex: (theme) => theme.zIndex.drawer + 1,
+          '@media print': { display: 'none !important' }
+        }}
+      >
         <Toolbar>
           <IconButton
             color="inherit"
@@ -205,7 +214,12 @@ const Layout = () => {
       {/* Sidebar Navigation */}
       <Box
         component="nav"
-        sx={{ width: { sm: DRAWER_WIDTH }, flexShrink: { sm: 0 } }}
+        className="no-print"
+        sx={{
+          width: { sm: DRAWER_WIDTH },
+          flexShrink: { sm: 0 },
+          '@media print': { display: 'none !important' }
+        }}
       >
         {/* Mobile Drawer */}
         <Drawer
@@ -237,7 +251,15 @@ const Layout = () => {
           width: { sm: `calc(100% - ${DRAWER_WIDTH}px)` },
           mt: 8,
           minHeight: 'calc(100vh - 64px)',
-          overflow: location.pathname.startsWith('/my-courses') ? 'hidden' : 'auto'
+          overflow: location.pathname.startsWith('/my-courses') ? 'hidden' : 'auto',
+          '@media print': {
+            width: '100% !important',
+            maxWidth: '100% !important',
+            mt: '0 !important',
+            ml: '0 !important',
+            p: '0 !important',
+            minHeight: 'auto !important'
+          }
         }}
       >
         {/* This is where the Page content (Dashboard, Profile) will appear */}

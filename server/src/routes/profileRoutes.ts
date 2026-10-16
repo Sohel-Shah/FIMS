@@ -16,7 +16,9 @@ import {
   generateShortCvReport,
   generateDepartmentReport,
   generateNbaCriteria5to8Report,
-  getDepartmentSummary
+  getDepartmentSummary,
+  getComprehensiveFacultyReportData,
+  getFacultySelfReportData
 } from "../controllers/reportController";
 
 import { getDashboardStats } from "../controllers/dashboardController";
@@ -72,6 +74,13 @@ import {
 } from "../controllers/industryController";
 
 import {
+  getMous,
+  addMou,
+  deleteMou,
+  updateMou
+} from "../controllers/mouController";
+
+import {
   upload as singleUpload,
   uploadFile
 } from "../controllers/uploadController";
@@ -113,18 +122,18 @@ router.put(
 // ==========================================
 
 // Qualifications
-router.post("/qualification", protect, addQualification);
+router.post("/qualification", protect, upload.single('proof'), addQualification);
 router.delete("/qualification/:id", protect, deleteQualification);
-router.put("/qualification/:id", protect, updateQualification);
+router.put("/qualification/:id", protect, upload.single('proof'), updateQualification);
 
 // Publications
 router.post("/publication", protect, addPublication);
 router.delete("/publication/:id", protect, deletePublication);
 
 // Training / FDPs
-router.post("/event", protect, addEvent);
+router.post("/event", protect, upload.single('proof'), addEvent);
 router.delete("/event/:id", protect, deleteEvent);
-router.put("/event/:id", protect, updateEvent);
+router.put("/event/:id", protect, upload.single('proof'), updateEvent);
 
 // Thesis / Student Supervision
 router.post("/thesis", protect, addThesis);
@@ -132,19 +141,19 @@ router.delete("/thesis/:id", protect, deleteThesis);
 router.put("/thesis/:id", protect, updateThesis);
 
 // Experience
-router.post("/experience", protect, addExperience);
+router.post("/experience", protect, upload.single('proof'), addExperience);
 router.delete("/experience/:id", protect, deleteExperience);
-router.put("/experience/:id", protect, updateExperience);
+router.put("/experience/:id", protect, upload.single('proof'), updateExperience);
 
 // Memberships
-router.post("/membership", protect, addMembership);
+router.post("/membership", protect, upload.single('proof'), addMembership);
 router.delete("/membership/:id", protect, deleteMembership);
-router.put("/membership/:id", protect, updateMembership);
+router.put("/membership/:id", protect, upload.single('proof'), updateMembership);
 
 // Awards
-router.post("/award", protect, addAward);
+router.post("/award", protect, upload.single('proof'), addAward);
 router.delete("/award/:id", protect, deleteAward);
-router.put("/award/:id", protect, updateAward);
+router.put("/award/:id", protect, upload.single('proof'), updateAward);
 
 // MOOCs (Development & Certification) - NBA 6.1.3 / 6.1.4
 router.post("/mooc", protect, addMoocRecord);
@@ -152,9 +161,31 @@ router.delete("/mooc/:id", protect, deleteMoocRecord);
 router.put("/mooc/:id", protect, updateMoocRecord);
 
 // Industry Collaboration - NBA 6.1.7
-router.post("/industry", protect, addIndustryCollaboration);
+router.post("/industry", protect, upload.single('proof'), addIndustryCollaboration);
 router.delete("/industry/:id", protect, deleteIndustryCollaboration);
-router.put("/industry/:id", protect, updateIndustryCollaboration);
+router.put("/industry/:id", protect, upload.single('proof'), updateIndustryCollaboration);
+
+// 14. MoU (Memorandum of Understanding)
+router.get("/mou", protect, getMous);
+router.post(
+  "/mou",
+  protect,
+  upload.fields([
+    { name: 'signedMou', maxCount: 1 },
+    { name: 'activityReports', maxCount: 10 }
+  ]),
+  addMou
+);
+router.delete("/mou/:id", protect, deleteMou);
+router.put(
+  "/mou/:id",
+  protect,
+  upload.fields([
+    { name: 'signedMou', maxCount: 1 },
+    { name: 'activityReports', maxCount: 10 }
+  ]),
+  updateMou
+);
 
 // ==========================================
 // 3. Reports & Dashboard
@@ -162,8 +193,10 @@ router.put("/industry/:id", protect, updateIndustryCollaboration);
 router.get("/report/pdf", protect, generateProfileReport);
 router.get("/report/cv/detailed", protect, generateDetailedCvReport);
 router.get("/report/cv/short", protect, generateShortCvReport);
-router.get("/report/department", protect, authorize("ADMIN", "SUPERADMIN"), generateDepartmentReport);
-router.get("/report/nba-5-8", protect, authorize("ADMIN", "SUPERADMIN"), generateNbaCriteria5to8Report);
+router.get("/report/department", protect, authorize("ADMIN", "SUPERADMIN", "FACULTY"), generateDepartmentReport);
+router.get("/report/nba-5-8", protect, authorize("ADMIN", "SUPERADMIN", "FACULTY"), generateNbaCriteria5to8Report);
+router.get("/report/faculty-data", protect, authorize("ADMIN", "SUPERADMIN", "FACULTY"), getComprehensiveFacultyReportData);
+router.get("/report/faculty-self-data", protect, getFacultySelfReportData);
 router.get("/dashboard-stats", protect, getDashboardStats);
 
 // ==========================================
@@ -175,8 +208,8 @@ router.get("/dashboard-stats", protect, getDashboardStats);
 // researchController.ts) need to look up faculty by name too.
 router.get("/search", protect, getAllProfiles);
 
-// Department Summary for Superadmin
-router.get("/summary", protect, authorize("ADMIN", "SUPERADMIN"), getDepartmentSummary);
+// Department Summary for Superadmin / Admin / Faculty
+router.get("/summary", protect, authorize("ADMIN", "SUPERADMIN", "FACULTY"), getDepartmentSummary);
 
 // General Single File Upload (if used elsewhere)
 router.post("/upload", protect, singleUpload.single('file'), uploadFile);

@@ -439,14 +439,14 @@ export const generateNbaCriteria5to8Report = async (req: AuthRequest, res: Respo
     // 6.2.4.1 / 6.2.5.1 / 6.2.6.1 Projects, split by category
     const projectTableHeader = [
       { text: 'S.N.', style: 'th' }, { text: 'PI Name', style: 'th' }, { text: 'Co-PI', style: 'th' },
-      { text: 'Project Title', style: 'th' }, { text: 'Funding Agency', style: 'th' }, { text: 'Amount (Lacs)', style: 'th' }
+      { text: 'Project Title', style: 'th' }, { text: 'Funding Agency', style: 'th' }, { text: 'Amount (₹ / Rupees)', style: 'th' }
     ];
     const buildProjectRows = (category: string) => {
       const rows: any[] = [projectTableHeader];
       let n = 0;
       profiles.forEach(p => p.projects.filter((pr: any) => pr.category === category).forEach((pr: any) => {
         n++;
-        rows.push([String(n), pr.facultyIncharge || `${p.firstName} ${p.lastName}`, pr.coPiFaculty || '-', pr.projectTitle, pr.fundingAgency, String(pr.amount)]);
+        rows.push([String(n), pr.facultyIncharge || `${p.firstName} ${p.lastName}`, pr.coPiFaculty || '-', pr.projectTitle, pr.fundingAgency, pr.amount ? `₹ ${Number(pr.amount).toLocaleString('en-IN')}` : '-']);
       }));
       if (rows.length === 1) rows.push([{ text: `No ${category.toLowerCase()} project records added yet.`, colSpan: 6, italics: true, color: '#777' }, {}, {}, {}, {}, {}]);
       return rows;
@@ -457,12 +457,12 @@ export const generateNbaCriteria5to8Report = async (req: AuthRequest, res: Respo
     // 6.2.6.1 Seed Money - has extra Amount Utilized / Outcomes columns
     const seedMoneyRows: any[] = [[
       { text: 'S.N.', style: 'th' }, { text: 'Faculty Name', style: 'th' }, { text: 'Project Title', style: 'th' },
-      { text: 'Amount (Lacs)', style: 'th' }, { text: 'Amount Utilized (Lacs)', style: 'th' }, { text: 'Outcomes', style: 'th' }
+      { text: 'Amount (₹ / Rupees)', style: 'th' }, { text: 'Amount Utilized (₹ / Rupees)', style: 'th' }, { text: 'Outcomes', style: 'th' }
     ]];
     let smCount = 0;
     profiles.forEach(p => p.projects.filter((pr: any) => pr.category === 'Seed Money').forEach((pr: any) => {
       smCount++;
-      seedMoneyRows.push([String(smCount), `${p.firstName} ${p.lastName}`, pr.projectTitle, String(pr.amount), pr.amountUtilized != null ? String(pr.amountUtilized) : '-', pr.outcomes || '-']);
+      seedMoneyRows.push([String(smCount), `${p.firstName} ${p.lastName}`, pr.projectTitle, pr.amount ? `₹ ${Number(pr.amount).toLocaleString('en-IN')}` : '-', pr.amountUtilized != null ? `₹ ${Number(pr.amountUtilized).toLocaleString('en-IN')}` : '-', pr.outcomes || '-']);
     }));
     if (seedMoneyRows.length === 1) seedMoneyRows.push([{ text: 'No seed money project records added yet.', colSpan: 6, italics: true, color: '#777' }, {}, {}, {}, {}, {}]);
 
@@ -950,7 +950,7 @@ export const generateDetailedCvReport = async (req: AuthRequest, res: Response) 
         { text: pr.projectTitle || '-', style: 'tableBodyCellBold' },
         { text: pr.fundingAgency || '-', style: 'tableBodyCell' },
         { text: pr.role || 'PI', style: 'tableBodyCellCenter' },
-        { text: pr.amount ? `₹ ${pr.amount} Lakhs` : '-', style: 'tableBodyCellCenter' },
+        { text: pr.amount ? `₹ ${Number(pr.amount).toLocaleString('en-IN')}` : '-', style: 'tableBodyCellCenter' },
         { text: pr.status || 'Completed', style: 'tableBodyCellCenter' }
       ]);
       content.push({
@@ -1377,7 +1377,7 @@ export const generateShortCvReport = async (req: AuthRequest, res: Response) => 
         { text: pr.projectTitle || '-', style: 'tableBodyCellBold' },
         { text: pr.fundingAgency || '-', style: 'tableBodyCell' },
         { text: pr.role || 'PI', style: 'tableBodyCellCenter' },
-        { text: pr.amount ? `₹ ${pr.amount} L` : '-', style: 'tableBodyCellCenter' },
+        { text: pr.amount ? `₹ ${Number(pr.amount).toLocaleString('en-IN')}` : '-', style: 'tableBodyCellCenter' },
         { text: pr.status || 'Completed', style: 'tableBodyCellCenter' }
       ]);
       content.push({
@@ -1491,58 +1491,287 @@ export const generateProfileReport = async (req: AuthRequest, res: Response) => 
 export const getDepartmentSummary = async (req: AuthRequest, res: Response) => {
   try {
     const { department } = req.query;
+    const selectedDept = department ? String(department) : 'All Departments';
 
-    // If department is provided, filter by it. If "All Departments" or empty, fetch all.
-    const where: any = {};
-    if (department && department !== 'All Departments') {
-      where.department = String(department);
-    }
+    const ALL_DEPARTMENTS = [
+      "Mechanical Engineering",
+      "Computer Engineering",
+      "Civil Engineering",
+      "Electrical Engineering",
+      "Electronics and Telecommunication",
+      "Instrumentation and Control",
+      "Information Technology",
+      "Metallurgy and Materials Science",
+      "Production Engineering and Industrial Management",
+      "Planning Engineering",
+      "Physics",
+      "Chemistry",
+      "Mathematics"
+    ];
 
-    const profiles = await prisma.facultyProfile.findMany({
-      where,
-      include: { qualifications: true }
+    const isNonTeaching = (p: any) => {
+      const d = (p.designation || '').toLowerCase();
+      return (
+        d.includes('non-teaching') ||
+        d.includes('lab assistant') ||
+        d.includes('technical') ||
+        d.includes('system admin') ||
+        d.includes('librar') ||
+        d.includes('infra') ||
+        d.includes('clerk') ||
+        d.includes('attendant') ||
+        d.includes('peon') ||
+        (!d.includes('professor') && ['Administration', 'Library Services', 'Estate Office'].includes(p.department))
+      );
+    };
+
+    // 1. Fetch all data in parallel
+    const [allProfiles, allStudents, allLabs, allPrograms, allHodAuthorities] = await Promise.all([
+      prisma.facultyProfile.findMany({
+        include: { qualifications: true },
+        orderBy: [{ isHOD: 'desc' }, { firstName: 'asc' }]
+      }),
+      prisma.studentProfile.findMany({
+        select: { id: true, department: true, program: true, currentYear: true, status: true }
+      }),
+      prisma.laboratory.findMany({
+        select: {
+          id: true,
+          name: true,
+          department: true,
+          link: true,
+          _count: { select: { equipment: true } }
+        },
+        orderBy: { name: 'asc' }
+      }),
+      prisma.departmentProgram.findMany({
+        where: { status: 'Active' },
+        orderBy: [{ level: 'asc' }, { name: 'asc' }]
+      }),
+      prisma.institutionalAuthority.findMany({
+        where: { roleKey: 'HOD', status: 'Active' },
+        include: {
+          faculty: {
+            select: { id: true, firstName: true, middleName: true, lastName: true, designation: true, photoUrl: true, department: true }
+          }
+        }
+      })
+    ]);
+
+    // 2. University Summary Numbers
+    const totalDepartments = ALL_DEPARTMENTS.length;
+    const totalFaculty = allProfiles.length;
+    const totalRegularFaculty = allProfiles.filter(p => p.natureOfAssociation === 'Regular').length;
+    const totalContractFaculty = allProfiles.filter(p => p.natureOfAssociation !== 'Regular').length;
+    const totalNonTeachingStaff = allProfiles.filter(isNonTeaching).length;
+    const totalEnrolledStudents = allStudents.length;
+    const totalLabs = allLabs.length;
+
+    // Helper: Match student program string to branch
+    const matchBranch = (studProg: string, branches: any[]) => {
+      const sp = (studProg || '').toLowerCase();
+      for (const b of branches) {
+        const bn = (b.name || '').toLowerCase();
+        const bc = (b.code || '').toLowerCase();
+        if (sp === bn || sp === bc) return b.name;
+        if (sp.includes('robot') && (bn.includes('robot') || bc.includes('rai'))) return b.name;
+        if (sp.includes('mech') && !sp.includes('robot') && (bn.includes('mech') && !bn.includes('robot') && b.level === 'UG')) return b.name;
+        if (sp.includes('design') && bn.includes('design')) return b.name;
+        if (sp.includes('therm') && bn.includes('therm')) return b.name;
+        if (sp.includes('auto') && bn.includes('auto')) return b.name;
+        if (sp.includes('phd') && b.level === 'PhD') return b.name;
+        if (sp.includes('comp') && bn.includes('comp')) return b.name;
+        if (sp.includes('civil') && bn.includes('civil')) return b.name;
+      }
+      return studProg || 'General / Unassigned';
+    };
+
+    // Helper to find designated HOD for a department
+    const getHodInfo = (deptName: string, deptProfiles: any[]) => {
+      // 1. Look up institutional authority mapping
+      const auth = allHodAuthorities.find(
+        a => a.department && a.department.toLowerCase() === deptName.toLowerCase() && a.faculty
+      );
+      if (auth && auth.faculty) {
+        const f = auth.faculty;
+        const fullName = [f.firstName, f.middleName, f.lastName].filter(Boolean).join(' ');
+        return {
+          id: f.id,
+          name: fullName,
+          designation: f.designation || 'Head of Department',
+          title: auth.title || 'Head of Department',
+          photoUrl: f.photoUrl || null,
+          isAssigned: true
+        };
+      }
+
+      // 2. Fallback to isHOD flag on facultyProfile
+      const hodProf = deptProfiles.find(p => p.isHOD);
+      if (hodProf) {
+        const fullName = [hodProf.firstName, hodProf.middleName, hodProf.lastName].filter(Boolean).join(' ');
+        return {
+          id: hodProf.id,
+          name: fullName,
+          designation: hodProf.designation || 'Head of Department',
+          title: 'Head of Department',
+          photoUrl: hodProf.photoUrl || null,
+          isAssigned: true
+        };
+      }
+
+      return {
+        id: null,
+        name: 'Position Vacant',
+        designation: 'Head of Department',
+        title: 'Head of Department',
+        photoUrl: null,
+        isAssigned: false
+      };
+    };
+
+    // 3. Compute per-department cards summary
+    const departmentCards = ALL_DEPARTMENTS.map(deptName => {
+      const deptProfiles = allProfiles.filter(p => p.department?.toLowerCase() === deptName.toLowerCase());
+      const deptStudents = allStudents.filter(s => s.department?.toLowerCase() === deptName.toLowerCase());
+      const deptLabs = allLabs.filter(l => l.department?.toLowerCase() === deptName.toLowerCase());
+      const deptBranches = allPrograms.filter(pr => pr.department?.toLowerCase() === deptName.toLowerCase());
+
+      return {
+        name: deptName,
+        totalFaculty: deptProfiles.length,
+        regularFaculty: deptProfiles.filter(p => p.natureOfAssociation === 'Regular').length,
+        contractFaculty: deptProfiles.filter(p => p.natureOfAssociation !== 'Regular').length,
+        nonTeachingStaff: deptProfiles.filter(isNonTeaching).length,
+        totalStudents: deptStudents.length,
+        totalLabs: deptLabs.length,
+        totalBranches: deptBranches.length,
+        hod: getHodInfo(deptName, deptProfiles)
+      };
     });
 
-    // Aggregations
-    const totalFaculty = profiles.length;
+    // 4. Detail for selected department (or all)
+    const isSpecific = selectedDept !== 'All Departments';
+    const activeProfiles = isSpecific
+      ? allProfiles.filter(p => p.department?.toLowerCase() === selectedDept.toLowerCase())
+      : allProfiles;
+    const activeStudents = isSpecific
+      ? allStudents.filter(s => s.department?.toLowerCase() === selectedDept.toLowerCase())
+      : allStudents;
+    const activeLabs = isSpecific
+      ? allLabs.filter(l => l.department?.toLowerCase() === selectedDept.toLowerCase())
+      : allLabs;
+    const activePrograms = isSpecific
+      ? allPrograms.filter(pr => pr.department?.toLowerCase() === selectedDept.toLowerCase())
+      : allPrograms;
+
     let phds = 0;
     let professors = 0;
     let associateProfs = 0;
     let assistantProfs = 0;
     let regular = 0;
     let contract = 0;
+    let nonTeaching = 0;
 
-    profiles.forEach(p => {
-      // Qualifications
+    activeProfiles.forEach(p => {
+      if (isNonTeaching(p)) {
+        nonTeaching++;
+      }
       const hq = (p.highestQualification || '').toLowerCase();
       const hasPhdInHighest = hq.includes('ph') || hq.includes('doc');
       const hasPhdInList = (p.qualifications || []).some(q =>
         q.degree && (q.degree.toLowerCase().includes('ph') || q.degree.toLowerCase().includes('doc'))
       );
-      const hasPhd = hasPhdInHighest || hasPhdInList;
-      if (hasPhd) phds++;
+      if (hasPhdInHighest || hasPhdInList) phds++;
 
-      // Designation
       const desig = (p.designation || '').toLowerCase();
       if (desig.includes('associate professor')) associateProfs++;
       else if (desig.includes('assistant professor')) assistantProfs++;
       else if (desig.includes('professor') && !desig.includes('assistant') && !desig.includes('associate')) professors++;
 
-      // Association
       if (p.natureOfAssociation === 'Regular') regular++;
       else contract++;
     });
 
+    // Compute student breakdown per branch for active department
+    const branchCounts: { [name: string]: number } = {};
+    activeStudents.forEach(s => {
+      const bName = matchBranch(s.program || '', activePrograms);
+      branchCounts[bName] = (branchCounts[bName] || 0) + 1;
+    });
+
+    const branchBreakdown = activePrograms.map(pr => ({
+      id: pr.id,
+      code: pr.code,
+      name: pr.name,
+      level: pr.level,
+      degree: pr.degree,
+      intakeCapacity: pr.intakeCapacity,
+      studentCount: branchCounts[pr.name] || 0
+    }));
+
+    // If there are unmapped students, add them
+    const mappedProgramNames = new Set(activePrograms.map(p => p.name));
+    Object.keys(branchCounts).forEach(bName => {
+      if (!mappedProgramNames.has(bName) && branchCounts[bName] > 0) {
+        branchBreakdown.push({
+          id: `unmapped-${bName}`,
+          code: 'OTHER',
+          name: bName,
+          level: 'UG/PG',
+          degree: 'Other',
+          intakeCapacity: branchCounts[bName],
+          studentCount: branchCounts[bName]
+        });
+      }
+    });
+
     const stats = {
-      department: department || 'All Departments',
-      totalFaculty,
+      department: selectedDept,
+      // University Summary (always included for header or overview)
+      universitySummary: {
+        totalDepartments,
+        totalFaculty,
+        totalRegularFaculty,
+        totalContractFaculty,
+        totalNonTeachingStaff,
+        totalEnrolledStudents,
+        totalLabs
+      },
+      // Department Cards Grid
+      departmentCards,
+      // Department Detail metrics
+      departmentDetail: {
+        name: selectedDept,
+        hod: getHodInfo(selectedDept, activeProfiles),
+        totalFaculty: activeProfiles.length,
+        regularFaculty: regular,
+        contractFaculty: contract,
+        nonTeachingStaff: nonTeaching,
+        phds,
+        professors,
+        associateProfs,
+        assistantProfs,
+        totalStudents: activeStudents.length,
+        totalBranches: activePrograms.length,
+        branches: branchBreakdown,
+        totalLabs: activeLabs.length,
+        labs: activeLabs.map(l => ({
+          id: l.id,
+          name: l.name,
+          department: l.department,
+          link: l.link,
+          equipmentCount: l._count.equipment
+        }))
+      },
+      // Backward compatibility for existing properties
+      totalFaculty: activeProfiles.length,
       phds,
       professors,
       associateProfs,
       assistantProfs,
       regular,
       contract,
-      profiles: profiles.map(p => ({
+      profiles: activeProfiles.map(p => ({
         id: p.id,
         name: `${p.firstName} ${p.lastName}`,
         designation: p.designation,
@@ -1558,5 +1787,171 @@ export const getDepartmentSummary = async (req: AuthRequest, res: Response) => {
   } catch (error) {
     console.error("Error fetching Department Summary:", error);
     res.status(500).json({ message: "Error fetching summary" });
+  }
+};
+
+// ==================================================================
+// 5. COMPREHENSIVE FACULTY REPORT DATA (Section-wise & Custom Report)
+// ==================================================================
+export const getComprehensiveFacultyReportData = async (req: AuthRequest, res: Response) => {
+  try {
+    const { department } = req.query;
+    const where: any = {};
+    if (department && department !== 'All Departments') {
+      where.department = String(department);
+    }
+
+    const profiles = await prisma.facultyProfile.findMany({
+      where,
+      include: {
+        user: { select: { email: true } },
+        qualifications: true,
+        experiences: { orderBy: { startDate: 'desc' } },
+        publications: { orderBy: [{ year: 'desc' }, { dateOfPublication: 'desc' }] },
+        projects: { orderBy: { durationFrom: 'desc' } },
+        patents: { orderBy: { fileDate: 'desc' } },
+        events: { orderBy: { startDate: 'desc' } },
+        thesis: { orderBy: { year: 'desc' } },
+        memberships: true,
+        awards: { orderBy: { year: 'desc' } },
+        industryCollaborations: true,
+        mous: { orderBy: { signingDate: 'desc' } },
+        _count: {
+          select: {
+            publications: true,
+            projects: true,
+            patents: true,
+            thesis: true,
+            events: true,
+            experiences: true,
+            memberships: true,
+            awards: true,
+            industryCollaborations: true,
+            mous: true,
+          }
+        }
+      },
+      orderBy: { firstName: 'asc' }
+    });
+
+    res.json(profiles);
+  } catch (error) {
+    console.error("Error fetching comprehensive faculty report data:", error);
+    res.status(500).json({ message: "Error fetching comprehensive report data" });
+  }
+};
+
+// ==================================================================
+// 6. FACULTY SELF REPORT DATA (Strict Self-Data Boundary Isolation)
+// ==================================================================
+export const getFacultySelfReportData = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user?.userId || (req.user as any)?.id;
+    if (!userId) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    // STRICT USER-LEVEL ISOLATION: Query strictly against logged-in user's userId
+    const profile = await prisma.facultyProfile.findUnique({
+      where: { userId },
+      include: {
+        user: { select: { email: true } },
+        qualifications: true,
+        experiences: { orderBy: { startDate: 'desc' } },
+        publications: { orderBy: [{ year: 'desc' }, { dateOfPublication: 'desc' }] },
+        projects: { orderBy: { durationFrom: 'desc' } },
+        patents: { orderBy: { fileDate: 'desc' } },
+        events: { orderBy: { startDate: 'desc' } },
+        thesis: { orderBy: { year: 'desc' } },
+        memberships: true,
+        awards: { orderBy: { year: 'desc' } },
+        industryCollaborations: true,
+        mous: { orderBy: { signingDate: 'desc' } },
+        _count: {
+          select: {
+            publications: true,
+            projects: true,
+            patents: true,
+            thesis: true,
+            events: true,
+            experiences: true,
+            memberships: true,
+            awards: true,
+            industryCollaborations: true,
+            mous: true,
+          }
+        }
+      }
+    });
+
+    if (!profile) {
+      return res.status(404).json({ message: "Faculty profile not found for the logged-in user" });
+    }
+
+    const { academicYear, startDate, endDate } = req.query;
+
+    const fromDate = startDate ? new Date(String(startDate)) : null;
+    const toDate = endDate ? new Date(String(endDate)) : null;
+    const acadYearStr = academicYear && academicYear !== 'All' && academicYear !== 'All Years' ? String(academicYear) : null;
+
+    // Filter helper for records
+    const matchesFilter = (item: any, dateField?: string, yearField: string = 'academicYear') => {
+      if (acadYearStr && item[yearField] && item[yearField] !== acadYearStr) {
+        return false;
+      }
+      if (dateField && item[dateField]) {
+        const itemDate = new Date(item[dateField]);
+        if (fromDate && itemDate < fromDate) return false;
+        if (toDate && itemDate > toDate) return false;
+      }
+      return true;
+    };
+
+    const responsePayload = {
+      faculty: {
+        id: profile.id,
+        empId: profile.empId,
+        firstName: profile.firstName,
+        middleName: profile.middleName,
+        lastName: profile.lastName,
+        department: profile.department,
+        designation: profile.designation,
+        highestQualification: profile.highestQualification,
+        dateOfJoining: profile.dateOfJoining,
+        panNo: profile.panNo,
+        apaarId: profile.apaarId,
+        universityEmail: profile.universityEmail || profile.user?.email,
+        contactNo: profile.contactNo,
+        presentAddress: profile.presentAddress,
+        natureOfAssociation: profile.natureOfAssociation,
+        currentlyAssociated: profile.currentlyAssociated
+      },
+      counts: profile._count,
+      data: {
+        qualifications: profile.qualifications,
+        publications: profile.publications.filter(p => matchesFilter(p, 'dateOfPublication')),
+        patents: profile.patents.filter(pt => matchesFilter(pt, 'fileDate')),
+        sponsoredProjects: profile.projects.filter(pr => pr.category !== 'Consultancy' && matchesFilter(pr, 'durationFrom')),
+        consultancyProjects: profile.projects.filter(pr => pr.category === 'Consultancy' && matchesFilter(pr, 'durationFrom')),
+        events: profile.events.filter(ev => matchesFilter(ev, 'startDate')),
+        thesis: profile.thesis.filter(th => {
+          if (acadYearStr && th.year && !acadYearStr.includes(String(th.year))) return false;
+          return true;
+        }),
+        experiences: profile.experiences.filter(exp => matchesFilter(exp, 'startDate')),
+        memberships: profile.memberships,
+        awards: profile.awards.filter(aw => {
+          if (acadYearStr && aw.year && !acadYearStr.includes(String(aw.year))) return false;
+          return true;
+        }),
+        industryCollaborations: profile.industryCollaborations,
+        mous: profile.mous.filter(m => matchesFilter(m, 'signingDate'))
+      }
+    };
+
+    res.json(responsePayload);
+  } catch (error) {
+    console.error("Error fetching faculty self report data:", error);
+    res.status(500).json({ message: "Error fetching report data" });
   }
 };

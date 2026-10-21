@@ -7,9 +7,14 @@
 import { Response } from "express";
 import { AuthRequest } from "../middlewares/authMiddleware";
 import { getMyFacultyProfile, checkHodOrAdminAccess } from "../utils/courseAccess";
-import { cadreFromDesignation } from "../config/fpmsKpiConfig";
+import { cadreFromDesignation, getMaxMarks } from "../config/fpmsKpiConfig";
 import { computeKpiScore, computeFinalScore, gradeFromScore, standingFromGrade } from "../utils/fpmsScoring";
 import { FPMS_CATEGORIES, FPMS_KPIS, FPMS_QUALITATIVE_PARAMS } from "../config/fpmsKpiConfig";
+import { APPRAISAL_TABLES, FORM_META, QUALITATIVE_MAX, QUALITATIVE_TOPICS } from "../config/fpmsAppraisalTemplate";
+import { AppraisalFormData, sanitizeFormData, scoreAppraisalForm } from "../utils/fpmsAppraisalScoring";
+import { ayStartYear, buildAutoFilledForm } from "../services/fpmsAppraisalAutoFill";
+import { appraisalFileName, exportAppraisalWorkbook } from "../services/fpmsAppraisalExcel";
+import { getCurrentAcademicYear } from "../utils/academicYear";
 
 import prisma from "../lib/prisma";
 
@@ -69,26 +74,209 @@ export const createCycle = async (req: AuthRequest, res: Response) => {
 // ==========================================
 // FACULTY SELF-APPRAISAL
 // ==========================================
+// Academic years a faculty member can appraise: the institute's AcademicYear
+// records plus any existing cycles, newest first, normalized to "YYYY-YYYY".
+async function appraisalPeriods() {
+  const [years, cycles] = await Promise.all([
+    prisma.academicYear.findMany({ where: { isArchived: false }, select: { year: true, isActive: true } }),
+    prisma.fpmsCycle.findMany({ select: { appraisalPeriod: true } }),
+  ]);
+  const set = new Set<string>([...years.map((y) => y.year), ...cycles.map((c) => c.appraisalPeriod)]);
+  const active = years.find((y) => y.isActive)?.year || getCurrentAcademicYear();
+  return { periods: [...set].sort().reverse(), active };
+}
+
+// The year being appraised is normally the one that just ended, so with no
+// open cycle the default is the year before the active academic year.
+function previousPeriod(ay: string) {
+  const start = ayStartYear(ay);
+  return start ? `${start - 1}-${start}` : ay;
+}
+
 export const getMyAppraisal = async (req: AuthRequest, res: Response) => {
   try {
     const profile = await getMyFacultyProfile(req);
     if (!profile) return res.status(404).json({ message: "Faculty profile not found" });
 
-    const { period } = req.query;
-    const cycle = period
-      ? await prisma.fpmsCycle.findUnique({ where: { appraisalPeriod: String(period) } })
-      : await prisma.fpmsCycle.findFirst({ where: { status: "Open" }, orderBy: { appraisalPeriod: "desc" } });
-    if (!cycle) return res.status(404).json({ message: "No FPMS cycle found" });
+    const { periods, active } = await appraisalPeriods();
+    let period = req.query.period ? String(req.query.period) : "";
+    if (!period) {
+      const open = await prisma.fpmsCycle.findFirst({ where: { status: "Open" }, orderBy: { appraisalPeriod: "desc" } });
+      period = open?.appraisalPeriod || previousPeriod(active);
+    }
+    if (!/^\d{4}-\d{4}$/.test(period)) return res.status(400).json({ message: "Appraisal period must look like 2025-2026" });
 
-    const appraisal = await prisma.fpmsAppraisal.findUnique({
+    let cycle = await prisma.fpmsCycle.findUnique({ where: { appraisalPeriod: period } });
+    if (!cycle) {
+      const start = ayStartYear(period)!;
+      if (!periods.includes(period) && (start < 2000 || start > new Date().getFullYear())) {
+        return res.status(400).json({ message: `Unknown academic year ${period}` });
+      }
+      cycle = await prisma.fpmsCycle.upsert({ where: { appraisalPeriod: period }, update: {}, create: { appraisalPeriod: period } });
+    }
+
+    const appraisal = await prisma.fpmsAppraisal.upsert({
       where: { cycleId_facultyId: { cycleId: cycle.id, facultyId: profile.id } },
+      update: {},
+      create: { cycleId: cycle.id, facultyId: profile.id, cadre: cadreFromDesignation(profile.designation) },
       include: { kpiScores: true, qualitativeScores: true, grievances: true },
     });
-    if (!appraisal) return res.status(404).json({ message: "No appraisal found for you in this cycle" });
 
-    res.json({ cycle, appraisal });
+    const { formData, ...rest } = appraisal;
+    res.json({ cycle, appraisal: { ...rest, hasForm: !!formData }, periods: periods.includes(period) ? periods : [period, ...periods] });
   } catch (error) {
+    console.error("Get My Appraisal Error:", error);
     res.status(500).json({ message: "Error fetching your appraisal" });
+  }
+};
+
+// ==========================================
+// ANNEXURE 2 SELF-APPRAISAL WORKBOOK (auto-fill, edit, Excel export)
+// ==========================================
+function templateMeta(cadre: string) {
+  return {
+    forms: FORM_META,
+    tables: APPRAISAL_TABLES,
+    qualitativeTopics: QUALITATIVE_TOPICS.map(({ name, prompt }) => ({ name, prompt })),
+    qualitativeMax: QUALITATIVE_MAX,
+    maxMarks: Object.fromEntries(APPRAISAL_TABLES.map((t) => [t.code, getMaxMarks(t.kpiId, cadre as any)])),
+  };
+}
+
+function scoreForm(form: AppraisalFormData, cadre: string) {
+  return scoreAppraisalForm(form, cadre, (kpiId) => getMaxMarks(kpiId, cadre as any));
+}
+
+// Mirrors workbook scores into the existing per-KPI rows so the RptO/RevO
+// review screens see what the faculty claimed in the workbook (run on submit).
+async function syncWorkbookScores(appraisalId: string, form: AppraisalFormData, summary: ReturnType<typeof scoreForm>) {
+  const ops = summary.kpis.map((k) => {
+    const def = FPMS_KPIS.find((x) => x.id === k.kpiId);
+    const entries = (form.tables[k.code] || []).length;
+    const selfClaimedPct = k.maxMarks > 0 ? Math.round(Math.min(100, (k.score / k.maxMarks) * 100)) : 0;
+    const evidenceNote = `Annexure 2 workbook: ${entries} entr${entries === 1 ? "y" : "ies"}, self-review score ${k.score}`;
+    return prisma.fpmsKpiScore.upsert({
+      where: { appraisalId_kpiId: { appraisalId, kpiId: k.kpiId } },
+      update: { selfScore: k.score, selfClaimedPct, evidenceNote },
+      create: { appraisalId, kpiId: k.kpiId, category: def?.category || k.kpiId[0], selfScore: k.score, selfClaimedPct, evidenceNote },
+    });
+  });
+  FPMS_QUALITATIVE_PARAMS.forEach((p, i) => {
+    const q = form.qualitative[i];
+    if (!q) return;
+    const selfScore = q.score === null ? null : Math.round(q.score);
+    ops.push(
+      prisma.fpmsQualitativeScore.upsert({
+        where: { appraisalId_parameterId: { appraisalId, parameterId: p.id } },
+        update: { selfScore, selfNarrative: q.narrative || null },
+        create: { appraisalId, parameterId: p.id, parameterName: p.name, selfScore, selfNarrative: q.narrative || null },
+      }) as any
+    );
+  });
+  await prisma.$transaction(ops);
+}
+
+async function loadOwnAppraisal(req: AuthRequest, appraisalId: string) {
+  const profile = await getMyFacultyProfile(req);
+  if (!profile) return { ok: false as const, status: 404, message: "Faculty profile not found" };
+  const appraisal = await prisma.fpmsAppraisal.findUnique({ where: { id: appraisalId }, include: { cycle: true } });
+  if (!appraisal) return { ok: false as const, status: 404, message: "Appraisal not found" };
+  if (appraisal.facultyId !== profile.id) return { ok: false as const, status: 403, message: "You do not have access to this appraisal" };
+  return { ok: true as const, appraisal };
+}
+
+export const getMyAppraisalForm = async (req: AuthRequest, res: Response) => {
+  try {
+    const check = await loadOwnAppraisal(req, req.params.id);
+    if (!check.ok) return res.status(check.status).json({ message: check.message });
+    const { appraisal } = check;
+
+    let form: AppraisalFormData;
+    if (appraisal.formData) {
+      form = appraisal.formData as unknown as AppraisalFormData;
+    } else {
+      form = await buildAutoFilledForm(appraisal.facultyId, appraisal.cycle.appraisalPeriod, appraisal.cadre);
+      if (appraisal.status === "Draft") {
+        await prisma.fpmsAppraisal.update({ where: { id: appraisal.id }, data: { formData: form as any } });
+      }
+    }
+    res.json({ form, scores: scoreForm(form, appraisal.cadre), template: templateMeta(appraisal.cadre), editable: appraisal.status === "Draft" });
+  } catch (error) {
+    console.error("Get Appraisal Form Error:", error);
+    res.status(500).json({ message: "Error loading your appraisal form" });
+  }
+};
+
+export const saveMyAppraisalForm = async (req: AuthRequest, res: Response) => {
+  try {
+    const check = await assertOwnDraftAppraisal(req, req.params.id);
+    if (!check.ok) return res.status(check.status).json({ message: check.message });
+    const { appraisal } = check;
+
+    const existing = (appraisal.formData || {}) as any;
+    const form = sanitizeFormData(req.body?.form, existing.header || { academicYear: "", facultyName: "", department: "", designation: appraisal.cadre, email: "" });
+    const summary = scoreForm(form, appraisal.cadre);
+    await prisma.fpmsAppraisal.update({ where: { id: appraisal.id }, data: { formData: form as any } });
+    res.json({ form, scores: summary });
+  } catch (error) {
+    console.error("Save Appraisal Form Error:", error);
+    res.status(500).json({ message: "Error saving your appraisal form" });
+  }
+};
+
+// Re-reads FIMS records. Tables FIMS has data for are replaced; tables it has
+// nothing for keep the faculty's own entries. Qualitative answers are kept.
+export const refreshMyAppraisalForm = async (req: AuthRequest, res: Response) => {
+  try {
+    const check = await assertOwnDraftAppraisal(req, req.params.id);
+    if (!check.ok) return res.status(check.status).json({ message: check.message });
+    const { appraisal } = check;
+    const cycle = await prisma.fpmsCycle.findUnique({ where: { id: appraisal.cycleId } });
+
+    const fresh = await buildAutoFilledForm(appraisal.facultyId, cycle!.appraisalPeriod, appraisal.cadre);
+    const old = appraisal.formData as unknown as AppraisalFormData | null;
+    if (old) {
+      for (const def of APPRAISAL_TABLES) {
+        if (!fresh.sources?.[def.code]) {
+          fresh.tables[def.code] = old.tables?.[def.code] || [];
+          fresh.params[def.code] = old.params?.[def.code] ?? null;
+        }
+      }
+      fresh.qualitative = old.qualitative || fresh.qualitative;
+    }
+    const summary = scoreForm(fresh, appraisal.cadre);
+    await prisma.fpmsAppraisal.update({ where: { id: appraisal.id }, data: { formData: fresh as any } });
+    res.json({ form: fresh, scores: summary });
+  } catch (error) {
+    console.error("Refresh Appraisal Form Error:", error);
+    res.status(500).json({ message: "Error refreshing your appraisal from FIMS data" });
+  }
+};
+
+// Owner, the HOD of the faculty's department, or ADMIN/SUPERADMIN.
+export const exportAppraisalExcel = async (req: AuthRequest, res: Response) => {
+  try {
+    const appraisal = await prisma.fpmsAppraisal.findUnique({
+      where: { id: req.params.id },
+      include: { cycle: true, faculty: { select: { id: true, department: true } } },
+    });
+    if (!appraisal) return res.status(404).json({ message: "Appraisal not found" });
+    const profile = await getMyFacultyProfile(req);
+    const isOwner = !!profile && profile.id === appraisal.facultyId;
+    if (!isOwner && !(await checkHodOrAdminAccess(req, appraisal.faculty.department))) {
+      return res.status(403).json({ message: "You do not have access to this appraisal" });
+    }
+
+    const form = appraisal.formData
+      ? (appraisal.formData as unknown as AppraisalFormData)
+      : await buildAutoFilledForm(appraisal.facultyId, appraisal.cycle.appraisalPeriod, appraisal.cadre);
+    const buffer = await exportAppraisalWorkbook(form, appraisal.cadre);
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", `attachment; filename="${appraisalFileName(form)}"`);
+    res.send(buffer);
+  } catch (error) {
+    console.error("Export Appraisal Excel Error:", error);
+    res.status(500).json({ message: "Error generating the appraisal workbook" });
   }
 };
 
@@ -153,6 +341,12 @@ export const submitMyAppraisal = async (req: AuthRequest, res: Response) => {
   try {
     const check = await assertOwnDraftAppraisal(req, req.params.id);
     if (!check.ok) return res.status(check.status).json({ message: check.message });
+
+    // Workbook appraisals hand their per-KPI scores to the RptO/RevO review here.
+    if (check.appraisal.formData) {
+      const form = check.appraisal.formData as unknown as AppraisalFormData;
+      await syncWorkbookScores(check.appraisal.id, form, scoreForm(form, check.appraisal.cadre));
+    }
 
     const updated = await prisma.fpmsAppraisal.update({
       where: { id: check.appraisal.id },

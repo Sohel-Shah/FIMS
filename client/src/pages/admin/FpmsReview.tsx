@@ -11,6 +11,7 @@ import {
   AccordionSummary, AccordionDetails, Grid, Card, CardContent
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import DownloadIcon from '@mui/icons-material/Download';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../store/store';
@@ -50,6 +51,22 @@ const FpmsReview = () => {
     const res = await axios.get('/api/fpms/config', { headers });
     setKpis(res.data.kpis);
     setQualParams(res.data.qualitativeParams);
+  };
+
+  // Downloads the faculty's Annexure 2 workbook in the official Excel template.
+  const exportExcel = async (a: any) => {
+    try {
+      const res = await axios.get(`/api/fpms/appraisals/${a.id}/export`, { headers, responseType: 'blob' });
+      const name = (res.headers['content-disposition'] || '').match(/filename="([^"]+)"/)?.[1] || `Faculty_Appraisal_${a.faculty.lastName}.xlsx`;
+      const url = URL.createObjectURL(new Blob([res.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = name;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      alert('Error generating the Excel report.');
+    }
   };
 
   const loadQueue = async () => {
@@ -187,6 +204,9 @@ const FpmsReview = () => {
               <Chip label={a.status} size="small" />
             </AccordionSummary>
             <AccordionDetails>
+              <Button size="small" variant="outlined" color="success" startIcon={<DownloadIcon />} sx={{ mb: 1 }} onClick={() => exportExcel(a)}>
+                Export Self-Appraisal (Excel)
+              </Button>
               <TableContainer>
                 <Table size="small">
                   <TableHead>
@@ -209,7 +229,9 @@ const FpmsReview = () => {
                               select size="small" value={k.rptoAwardedPct ?? k.selfClaimedPct ?? 0}
                               onChange={(e) => awardKpi(a.id, k.kpiId, Number(e.target.value))}
                             >
-                              {BANDS.filter((b) => b <= (k.selfClaimedPct ?? 100)).map((b) => <MenuItem key={b} value={b}>{b}%</MenuItem>)}
+                              {[...BANDS.filter((b) => b <= (k.selfClaimedPct ?? 100)), ...(k.selfClaimedPct != null && !BANDS.includes(k.selfClaimedPct) ? [k.selfClaimedPct] : [])]
+                                .sort((x, y) => x - y)
+                                .map((b) => <MenuItem key={b} value={b}>{b}%</MenuItem>)}
                             </TextField>
                           </TableCell>
                           <TableCell>{k.rptoScore != null ? k.rptoScore.toFixed(2) : '-'}</TableCell>

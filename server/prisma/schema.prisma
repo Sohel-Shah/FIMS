@@ -1577,6 +1577,11 @@ model FpmsAppraisal {
 
   communicatedAt DateTime?
 
+  // Annexure 2 self-appraisal workbook (Form 2A-2F rows, operational
+  // parameters, qualitative scores/narratives) - auto-filled from FIMS data,
+  // edited by the faculty, exported into the official Excel template.
+  formData Json?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

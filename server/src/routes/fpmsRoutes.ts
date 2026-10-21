@@ -5,6 +5,7 @@ import {
   getConfig,
   listCycles, createCycle,
   getMyAppraisal, saveMyKpiScore, saveMyQualitative, submitMyAppraisal,
+  getMyAppraisalForm, saveMyAppraisalForm, refreshMyAppraisalForm, exportAppraisalExcel,
   getReviewQueue, saveRptoKpiScore, saveRptoQualitative, submitRptoReview,
   getRevoQueue, saveRevoQualitative, finalizeRevo, communicateAppraisal,
   createGrievance, getMyGrievances, getGrievanceQueue, resolveGrievance,
@@ -21,6 +22,10 @@ router.get("/my-appraisal", protect, getMyAppraisal);
 router.put("/my-appraisal/:id/kpi/:kpiId", protect, saveMyKpiScore);
 router.put("/my-appraisal/:id/qualitative/:parameterId", protect, saveMyQualitative);
 router.post("/my-appraisal/:id/submit", protect, submitMyAppraisal);
+router.get("/my-appraisal/:id/form", protect, getMyAppraisalForm);
+router.put("/my-appraisal/:id/form", protect, saveMyAppraisalForm);
+router.post("/my-appraisal/:id/form/refresh", protect, refreshMyAppraisalForm);
+router.get("/appraisals/:id/export", protect, exportAppraisalExcel);
 
 router.get("/review-queue", protect, getReviewQueue);
 router.put("/review-queue/:id/kpi/:kpiId", protect, saveRptoKpiScore);

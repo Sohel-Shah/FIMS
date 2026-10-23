@@ -2,8 +2,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Box, Typography, Paper, TextField, MenuItem, Button,
-  IconButton, Chip, Avatar, Tooltip, CircularProgress, Table, TableBody,
-  TableCell, TableContainer, TableHead, TableRow, Divider, Alert, Stack
+  IconButton, Chip, Avatar, Tooltip, CircularProgress, Divider, Alert, Stack
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import {
@@ -28,12 +27,17 @@ import {
   CardMembership as CardMembershipIcon,
   EmojiEvents as EmojiEventsIcon,
   Handshake as HandshakeIcon,
-  Security as SecurityIcon
+  Security as SecurityIcon,
+  Computer as ComputerIcon,
+  Engineering as EngineeringIcon
 } from '@mui/icons-material';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import * as XLSX from 'xlsx';
 import type { RootState } from '../../store/store';
+import { useProfile } from '../profile/ProfileContext';
+import DataTableEngine, { type ColumnEngineDef } from '../../components/DataTableEngine';
+import ReportSummaryMetrics from './ReportSummaryMetrics';
 
 // Report Types supported
 export type FacultyReportType =
@@ -47,7 +51,9 @@ export type FacultyReportType =
   | 'experience'
   | 'memberships'
   | 'awards'
-  | 'industry_mou';
+  | 'moocs'
+  | 'industry_collab'
+  | 'mous';
 
 interface ReportTypeMeta {
   key: FacultyReportType;
@@ -129,11 +135,25 @@ const REPORT_TYPE_CONFIG: ReportTypeMeta[] = [
     badgeColor: 'warning'
   },
   {
-    key: 'industry_mou',
-    label: 'Industry Collaborations & MoUs Report',
-    icon: <HandshakeIcon />,
-    description: 'Corporate Memorandums of Understanding (MoUs), collaborative laboratories, and industry linkages.',
+    key: 'moocs',
+    label: 'MOOCs & Digital Courseware Report',
+    icon: <ComputerIcon />,
+    description: 'SWAYAM, NPTEL, Coursera course development and faculty professional certifications.',
     badgeColor: 'info'
+  },
+  {
+    key: 'industry_collab',
+    label: 'Industry Collaborations Report',
+    icon: <EngineeringIcon />,
+    description: 'Faculty internships, industrial training, collaborative labs, and industry projects (NBA 6.1.7).',
+    badgeColor: 'primary'
+  },
+  {
+    key: 'mous',
+    label: 'Institutional MoUs Report',
+    icon: <HandshakeIcon />,
+    description: 'Corporate Memorandums of Understanding (MoUs), partner institutes, and financial linkages.',
+    badgeColor: 'success'
   }
 ];
 
@@ -154,135 +174,153 @@ interface ColumnDef {
   id: string;
   label: string;
   defaultVisible: boolean;
+  minWidth?: number;
+  align?: 'left' | 'center' | 'right';
+  disableFilter?: boolean;
 }
 
 const COLUMN_DEFS: Record<FacultyReportType, ColumnDef[]> = {
   comprehensive: [
-    { id: 'section', label: 'Section / Activity Category', defaultVisible: true },
-    { id: 'count', label: 'Total Records Count', defaultVisible: true },
-    { id: 'recentYear', label: 'Most Recent Academic Year', defaultVisible: true },
-    { id: 'details', label: 'Summary Details / Highlights', defaultVisible: true }
+    { id: 'section', label: 'Section / Activity Category', defaultVisible: true, minWidth: 220 },
+    { id: 'count', label: 'Total Records Count', defaultVisible: true, minWidth: 140 },
+    { id: 'recentYear', label: 'Most Recent Academic Year', defaultVisible: true, minWidth: 140 },
+    { id: 'details', label: 'Summary Details / Highlights', defaultVisible: true, minWidth: 280 }
   ],
   publications: [
-    { id: 'srNo', label: 'Sr. No.', defaultVisible: true },
-    { id: 'title', label: 'Paper Title', defaultVisible: true },
-    { id: 'journal', label: 'Journal / Conference Name', defaultVisible: true },
-    { id: 'publisher', label: 'Publisher Name', defaultVisible: true },
-    { id: 'type', label: 'Type', defaultVisible: true },
-    { id: 'indexing', label: 'Indexing (SCI/Scopus)', defaultVisible: true },
-    { id: 'quartile', label: 'Quartile (Q1-Q4)', defaultVisible: true },
-    { id: 'impactFactor', label: 'Impact Factor', defaultVisible: true },
-    { id: 'issn', label: 'ISSN / ISBN', defaultVisible: true },
-    { id: 'volIssue', label: 'Vol & Issue', defaultVisible: false },
-    { id: 'pageNumbers', label: 'Page Nos.', defaultVisible: false },
-    { id: 'doi', label: 'DOI / Link', defaultVisible: true },
-    { id: 'year', label: 'Academic Year', defaultVisible: true },
-    { id: 'date', label: 'Publication Date', defaultVisible: true },
-    { id: 'proof', label: 'Proof Document', defaultVisible: true }
+    { id: 'srNo', label: 'Sr. No.', defaultVisible: true, minWidth: 70, align: 'center', disableFilter: true },
+    { id: 'title', label: 'Paper Title', defaultVisible: true, minWidth: 260 },
+    { id: 'journal', label: 'Journal / Conference Name', defaultVisible: true, minWidth: 220 },
+    { id: 'publisher', label: 'Publisher Name', defaultVisible: true, minWidth: 160 },
+    { id: 'type', label: 'Type', defaultVisible: true, minWidth: 120 },
+    { id: 'indexing', label: 'Indexing (SCI/Scopus)', defaultVisible: true, minWidth: 150 },
+    { id: 'quartile', label: 'Quartile (Q1-Q4)', defaultVisible: true, minWidth: 120 },
+    { id: 'impactFactor', label: 'Impact Factor', defaultVisible: true, minWidth: 120 },
+    { id: 'issn', label: 'ISSN / ISBN', defaultVisible: true, minWidth: 130 },
+    { id: 'volIssue', label: 'Vol & Issue', defaultVisible: false, minWidth: 120 },
+    { id: 'pageNumbers', label: 'Page Nos.', defaultVisible: false, minWidth: 100 },
+    { id: 'doi', label: 'DOI / Link', defaultVisible: true, minWidth: 140 },
+    { id: 'year', label: 'Academic Year', defaultVisible: true, minWidth: 130 },
+    { id: 'date', label: 'Publication Date', defaultVisible: true, minWidth: 120 },
+    { id: 'proof', label: 'Proof Document', defaultVisible: true, minWidth: 110, align: 'center', disableFilter: true }
   ],
   patents: [
-    { id: 'srNo', label: 'Sr. No.', defaultVisible: true },
-    { id: 'title', label: 'Title of Invention / Patent', defaultVisible: true },
-    { id: 'office', label: 'Patent Office / Country', defaultVisible: true },
-    { id: 'patentType', label: 'Patent Type', defaultVisible: true },
-    { id: 'patentNumber', label: 'Patent / App No.', defaultVisible: true },
-    { id: 'fileDate', label: 'Filing Date', defaultVisible: true },
-    { id: 'grantedDate', label: 'Grant Date', defaultVisible: true },
-    { id: 'status', label: 'Current Status', defaultVisible: true },
-    { id: 'academicYear', label: 'Academic Year', defaultVisible: true },
-    { id: 'commercialized', label: 'Commercialized', defaultVisible: true },
-    { id: 'proof', label: 'Proof Document', defaultVisible: true }
+    { id: 'srNo', label: 'Sr. No.', defaultVisible: true, minWidth: 70, align: 'center', disableFilter: true },
+    { id: 'title', label: 'Title of Invention / Patent', defaultVisible: true, minWidth: 260 },
+    { id: 'office', label: 'Patent Office / Country', defaultVisible: true, minWidth: 170 },
+    { id: 'patentType', label: 'Patent Type', defaultVisible: true, minWidth: 130 },
+    { id: 'patentNumber', label: 'Patent / App No.', defaultVisible: true, minWidth: 160 },
+    { id: 'fileDate', label: 'Filing Date', defaultVisible: true, minWidth: 120 },
+    { id: 'grantedDate', label: 'Grant Date', defaultVisible: true, minWidth: 120 },
+    { id: 'status', label: 'Current Status', defaultVisible: true, minWidth: 120 },
+    { id: 'academicYear', label: 'Academic Year', defaultVisible: true, minWidth: 130 },
+    { id: 'commercialized', label: 'Commercialized', defaultVisible: true, minWidth: 120 },
+    { id: 'proof', label: 'Proof Document', defaultVisible: true, minWidth: 110, align: 'center', disableFilter: true }
   ],
   projects: [
-    { id: 'srNo', label: 'Sr. No.', defaultVisible: true },
-    { id: 'title', label: 'Project Title', defaultVisible: true },
-    { id: 'fundingAgency', label: 'Funding Agency / Scheme', defaultVisible: true },
-    { id: 'amount', label: 'Sanctioned Amount (₹ Lakhs)', defaultVisible: true },
-    { id: 'status', label: 'Status (Ongoing/Completed)', defaultVisible: true },
-    { id: 'sanctionOrderNo', label: 'Sanction Order No.', defaultVisible: true },
-    { id: 'durationFrom', label: 'Start Date', defaultVisible: true },
-    { id: 'durationTo', label: 'End Date', defaultVisible: true },
-    { id: 'role', label: 'Role (PI / Co-PI)', defaultVisible: true },
-    { id: 'academicYear', label: 'Academic Year', defaultVisible: true },
-    { id: 'proof', label: 'Sanction Letter', defaultVisible: true }
+    { id: 'srNo', label: 'Sr. No.', defaultVisible: true, minWidth: 70, align: 'center', disableFilter: true },
+    { id: 'title', label: 'Project Title', defaultVisible: true, minWidth: 260 },
+    { id: 'fundingAgency', label: 'Funding Agency / Scheme', defaultVisible: true, minWidth: 200 },
+    { id: 'amount', label: 'Sanctioned Amount (₹)', defaultVisible: true, minWidth: 150 },
+    { id: 'status', label: 'Status', defaultVisible: true, minWidth: 120 },
+    { id: 'sanctionOrderNo', label: 'Sanction Order No.', defaultVisible: true, minWidth: 160 },
+    { id: 'durationFrom', label: 'Start Date', defaultVisible: true, minWidth: 120 },
+    { id: 'durationTo', label: 'End Date', defaultVisible: true, minWidth: 120 },
+    { id: 'role', label: 'Role (PI / Co-PI)', defaultVisible: true, minWidth: 140 },
+    { id: 'academicYear', label: 'Academic Year', defaultVisible: true, minWidth: 130 },
+    { id: 'proof', label: 'Sanction Letter', defaultVisible: true, minWidth: 110, align: 'center', disableFilter: true }
   ],
   consultancy: [
-    { id: 'srNo', label: 'Sr. No.', defaultVisible: true },
-    { id: 'title', label: 'Consultancy Assignment Title', defaultVisible: true },
-    { id: 'client', label: 'Client / Sponsoring Organization', defaultVisible: true },
-    { id: 'amount', label: 'Revenue Received (₹ Lakhs)', defaultVisible: true },
-    { id: 'status', label: 'Status', defaultVisible: true },
-    { id: 'role', label: 'Role / In-Charge', defaultVisible: true },
-    { id: 'durationFrom', label: 'Start Date', defaultVisible: true },
-    { id: 'durationTo', label: 'End Date', defaultVisible: true },
-    { id: 'academicYear', label: 'Academic Year', defaultVisible: true },
-    { id: 'proof', label: 'MoA / Proof Link', defaultVisible: true }
+    { id: 'srNo', label: 'Sr. No.', defaultVisible: true, minWidth: 70, align: 'center', disableFilter: true },
+    { id: 'title', label: 'Consultancy Assignment Title', defaultVisible: true, minWidth: 260 },
+    { id: 'client', label: 'Client / Sponsoring Organization', defaultVisible: true, minWidth: 220 },
+    { id: 'amount', label: 'Revenue Received (₹)', defaultVisible: true, minWidth: 150 },
+    { id: 'status', label: 'Status', defaultVisible: true, minWidth: 120 },
+    { id: 'role', label: 'Role / In-Charge', defaultVisible: true, minWidth: 140 },
+    { id: 'durationFrom', label: 'Start Date', defaultVisible: true, minWidth: 120 },
+    { id: 'durationTo', label: 'End Date', defaultVisible: true, minWidth: 120 },
+    { id: 'academicYear', label: 'Academic Year', defaultVisible: true, minWidth: 130 },
+    { id: 'proof', label: 'Proof Document', defaultVisible: true, minWidth: 110, align: 'center', disableFilter: true }
   ],
   events: [
-    { id: 'srNo', label: 'Sr. No.', defaultVisible: true },
-    { id: 'title', label: 'Program Title', defaultVisible: true },
-    { id: 'type', label: 'Type (FDP/STTP/Workshop)', defaultVisible: true },
-    { id: 'role', label: 'Role (Attended/Coordinator)', defaultVisible: true },
-    { id: 'organizer', label: 'Organizing Institution', defaultVisible: true },
-    { id: 'startDate', label: 'Start Date', defaultVisible: true },
-    { id: 'endDate', label: 'End Date', defaultVisible: true },
-    { id: 'duration', label: 'Duration (Days)', defaultVisible: true },
-    { id: 'academicYear', label: 'Academic Year', defaultVisible: true },
-    { id: 'proof', label: 'Certificate / Proof', defaultVisible: true }
+    { id: 'srNo', label: 'Sr. No.', defaultVisible: true, minWidth: 70, align: 'center', disableFilter: true },
+    { id: 'title', label: 'Program Title', defaultVisible: true, minWidth: 260 },
+    { id: 'type', label: 'Type (FDP/STTP/Workshop)', defaultVisible: true, minWidth: 140 },
+    { id: 'role', label: 'Role (Attended/Coordinator)', defaultVisible: true, minWidth: 150 },
+    { id: 'organizer', label: 'Organizing Institution', defaultVisible: true, minWidth: 200 },
+    { id: 'startDate', label: 'Start Date', defaultVisible: true, minWidth: 120 },
+    { id: 'endDate', label: 'End Date', defaultVisible: true, minWidth: 120 },
+    { id: 'duration', label: 'Duration (Days)', defaultVisible: true, minWidth: 120 },
+    { id: 'academicYear', label: 'Academic Year', defaultVisible: true, minWidth: 130 },
+    { id: 'proof', label: 'Certificate / Proof', defaultVisible: true, minWidth: 110, align: 'center', disableFilter: true }
   ],
   thesis: [
-    { id: 'srNo', label: 'Sr. No.', defaultVisible: true },
-    { id: 'studentName', label: 'Student Name', defaultVisible: true },
-    { id: 'rollNo', label: 'Roll / Registration No.', defaultVisible: true },
-    { id: 'level', label: 'Degree Level (PhD/MTech/BTech)', defaultVisible: true },
-    { id: 'thesisTitle', label: 'Thesis / Project Title', defaultVisible: true },
-    { id: 'status', label: 'Status', defaultVisible: true },
-    { id: 'year', label: 'Completion / Award Year', defaultVisible: true },
-    { id: 'coGuide', label: 'Co-Guide(s)', defaultVisible: true },
-    { id: 'academicYear', label: 'Academic Year', defaultVisible: true }
+    { id: 'srNo', label: 'Sr. No.', defaultVisible: true, minWidth: 70, align: 'center', disableFilter: true },
+    { id: 'studentName', label: 'Student Name', defaultVisible: true, minWidth: 200 },
+    { id: 'level', label: 'Degree Level (PhD/MTech/BTech)', defaultVisible: true, minWidth: 160 },
+    { id: 'status', label: 'Status', defaultVisible: true, minWidth: 120 },
+    { id: 'year', label: 'Year', defaultVisible: true, minWidth: 110 },
+    { id: 'academicYear', label: 'Academic Year', defaultVisible: true, minWidth: 130 }
   ],
   experience: [
-    { id: 'srNo', label: 'Sr. No.', defaultVisible: true },
-    { id: 'organization', label: 'Organization / Institution', defaultVisible: true },
-    { id: 'designation', label: 'Designation / Post Held', defaultVisible: true },
-    { id: 'roleType', label: 'Role Type (Teaching/Industry)', defaultVisible: true },
-    { id: 'startDate', label: 'Start Date', defaultVisible: true },
-    { id: 'endDate', label: 'End Date', defaultVisible: true },
-    { id: 'duration', label: 'Total Duration', defaultVisible: true },
-    { id: 'nature', label: 'Nature of Association', defaultVisible: true },
-    { id: 'proof', label: 'Experience Letter', defaultVisible: true }
+    { id: 'srNo', label: 'Sr. No.', defaultVisible: true, minWidth: 70, align: 'center', disableFilter: true },
+    { id: 'organization', label: 'Organization / Institution', defaultVisible: true, minWidth: 240 },
+    { id: 'designation', label: 'Designation / Post Held', defaultVisible: true, minWidth: 180 },
+    { id: 'roleType', label: 'Role Type (Academic/Industry)', defaultVisible: true, minWidth: 160 },
+    { id: 'startDate', label: 'Start Date', defaultVisible: true, minWidth: 120 },
+    { id: 'endDate', label: 'End Date', defaultVisible: true, minWidth: 120 },
+    { id: 'duration', label: 'Total Duration', defaultVisible: true, minWidth: 130 },
+    { id: 'nature', label: 'Nature of Association', defaultVisible: true, minWidth: 150 },
+    { id: 'proof', label: 'Experience Letter', defaultVisible: true, minWidth: 110, align: 'center', disableFilter: true }
   ],
   memberships: [
-    { id: 'srNo', label: 'Sr. No.', defaultVisible: true },
-    { id: 'society', label: 'Professional Body / Society', defaultVisible: true },
-    { id: 'membershipNo', label: 'Membership ID / Number', defaultVisible: true },
-    { id: 'grade', label: 'Membership Grade / Level', defaultVisible: true },
-    { id: 'membershipDate', label: 'Enrolment Date', defaultVisible: true },
-    { id: 'status', label: 'Status', defaultVisible: true },
-    { id: 'proof', label: 'Membership Certificate', defaultVisible: true }
+    { id: 'srNo', label: 'Sr. No.', defaultVisible: true, minWidth: 70, align: 'center', disableFilter: true },
+    { id: 'society', label: 'Professional Body / Society', defaultVisible: true, minWidth: 240 },
+    { id: 'membershipNo', label: 'Membership ID / Number', defaultVisible: true, minWidth: 160 },
+    { id: 'grade', label: 'Membership Grade / Level', defaultVisible: true, minWidth: 160 },
+    { id: 'membershipType', label: 'Scope (National/Intl)', defaultVisible: true, minWidth: 150 },
+    { id: 'membershipDate', label: 'Enrolment Date', defaultVisible: true, minWidth: 120 },
+    { id: 'status', label: 'Status', defaultVisible: true, minWidth: 120 },
+    { id: 'proof', label: 'Membership Certificate', defaultVisible: true, minWidth: 110, align: 'center', disableFilter: true }
   ],
   awards: [
-    { id: 'srNo', label: 'Sr. No.', defaultVisible: true },
-    { id: 'title', label: 'Award / Honor Name', defaultVisible: true },
-    { id: 'agency', label: 'Awarding Body / Organization', defaultVisible: true },
-    { id: 'category', label: 'Category / Nature', defaultVisible: true },
-    { id: 'level', label: 'Level (Intl/National/State)', defaultVisible: true },
-    { id: 'year', label: 'Year Received', defaultVisible: true },
-    { id: 'description', label: 'Citation / Description', defaultVisible: true },
-    { id: 'proof', label: 'Certificate / Proof', defaultVisible: true }
+    { id: 'srNo', label: 'Sr. No.', defaultVisible: true, minWidth: 70, align: 'center', disableFilter: true },
+    { id: 'title', label: 'Award / Honor Name', defaultVisible: true, minWidth: 240 },
+    { id: 'agency', label: 'Awarding Body / Organization', defaultVisible: true, minWidth: 220 },
+    { id: 'category', label: 'Category / Nature', defaultVisible: true, minWidth: 150 },
+    { id: 'level', label: 'Level (Intl/National/State)', defaultVisible: true, minWidth: 150 },
+    { id: 'year', label: 'Year Received', defaultVisible: true, minWidth: 110 },
+    { id: 'description', label: 'Citation / Description', defaultVisible: true, minWidth: 240 },
+    { id: 'proof', label: 'Certificate / Proof', defaultVisible: true, minWidth: 110, align: 'center', disableFilter: true }
   ],
-  industry_mou: [
-    { id: 'srNo', label: 'Sr. No.', defaultVisible: true },
-    { id: 'recordType', label: 'Record Type (MoU / Collab)', defaultVisible: true },
-    { id: 'organization', label: 'Partner Organization / Industry', defaultVisible: true },
-    { id: 'orgType', label: 'Organization Type', defaultVisible: true },
-    { id: 'purpose', label: 'Purpose / Scope of Work', defaultVisible: true },
-    { id: 'signingDate', label: 'Signing Date', defaultVisible: true },
-    { id: 'validTill', label: 'Validity / End Date', defaultVisible: true },
-    { id: 'coordinator', label: 'Coordinator / Role', defaultVisible: true },
-    { id: 'financialCommitment', label: 'Financial Commitment (₹)', defaultVisible: true },
-    { id: 'status', label: 'Status', defaultVisible: true },
-    { id: 'proof', label: 'Signed Copy / Proof', defaultVisible: true }
+  moocs: [
+    { id: 'srNo', label: 'Sr. No.', defaultVisible: true, minWidth: 70, align: 'center', disableFilter: true },
+    { id: 'type', label: 'Type (Developed / Certified)', defaultVisible: true, minWidth: 150 },
+    { id: 'courseName', label: 'Course Title', defaultVisible: true, minWidth: 260 },
+    { id: 'platform', label: 'Platform / Portal', defaultVisible: true, minWidth: 160 },
+    { id: 'offeredBy', label: 'Offering / Certifying Body', defaultVisible: true, minWidth: 180 },
+    { id: 'gradeObtained', label: 'Grade / Achievement', defaultVisible: true, minWidth: 140 },
+    { id: 'academicYear', label: 'Academic Year', defaultVisible: true, minWidth: 130 }
+  ],
+  industry_collab: [
+    { id: 'srNo', label: 'Sr. No.', defaultVisible: true, minWidth: 70, align: 'center', disableFilter: true },
+    { id: 'title', label: 'Collaboration / Training Title', defaultVisible: true, minWidth: 260 },
+    { id: 'companyName', label: 'Partner Company / Industry', defaultVisible: true, minWidth: 220 },
+    { id: 'place', label: 'Location / Place', defaultVisible: true, minWidth: 150 },
+    { id: 'duration', label: 'Duration', defaultVisible: true, minWidth: 130 },
+    { id: 'outcomes', label: 'Outcomes / Deliverables', defaultVisible: true, minWidth: 240 },
+    { id: 'proof', label: 'Report / Proof', defaultVisible: true, minWidth: 110, align: 'center', disableFilter: true }
+  ],
+  mous: [
+    { id: 'srNo', label: 'Sr. No.', defaultVisible: true, minWidth: 70, align: 'center', disableFilter: true },
+    { id: 'collaboratingOrg', label: 'Partner Organization / Industry', defaultVisible: true, minWidth: 240 },
+    { id: 'organizationType', label: 'Organization Type', defaultVisible: true, minWidth: 150 },
+    { id: 'coordinator', label: 'Faculty Coordinator', defaultVisible: true, minWidth: 160 },
+    { id: 'signingDate', label: 'Signing Date', defaultVisible: true, minWidth: 120 },
+    { id: 'validTill', label: 'Validity / End Date', defaultVisible: true, minWidth: 130 },
+    { id: 'financialCommitment', label: 'Financial Commitment (₹)', defaultVisible: true, minWidth: 150 },
+    { id: 'status', label: 'Status', defaultVisible: true, minWidth: 120 },
+    { id: 'academicYear', label: 'Academic Year', defaultVisible: true, minWidth: 130 },
+    { id: 'proof', label: 'Signed Copy / Proof', defaultVisible: true, minWidth: 110, align: 'center', disableFilter: true }
   ]
 };
 
@@ -340,9 +378,10 @@ const renderProof = (url?: string | null) => {
 export const FacultyReportGeneration: React.FC = () => {
   const token = useSelector((state: RootState) => state.auth.token);
   const currentUser = useSelector((state: RootState) => state.auth.user);
+  const { facultyId } = useProfile();
 
   // Filter States
-  const [reportType, setReportType] = useState<FacultyReportType>('comprehensive');
+  const [reportType, setReportType] = useState<FacultyReportType>('patents');
   const [academicYear, setAcademicYear] = useState<string>('All Years');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
@@ -352,12 +391,18 @@ export const FacultyReportGeneration: React.FC = () => {
   const [visibleColumns, setVisibleColumns] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
     Object.keys(COLUMN_DEFS).forEach(k => {
-      COLUMN_DEFS[k as FacultyReportType].forEach(c => {
+      COLUMN_DEFS[k as FacultyReportType]?.forEach(c => {
         initial[`${k}_${c.id}`] = c.defaultVisible;
       });
     });
     return initial;
   });
+
+  // Table Engine Column Filters: map of colId -> string[]
+  const [columnFilters, setColumnFilters] = useState<Record<string, string[]>>({});
+
+  // Real-time filtered rows synced from DataTableEngine for metrics & exports
+  const [currentFilteredRows, setCurrentFilteredRows] = useState<any[]>([]);
 
   // Data fetching state
   const [loading, setLoading] = useState<boolean>(true);
@@ -365,7 +410,12 @@ export const FacultyReportGeneration: React.FC = () => {
   const [reportData, setReportData] = useState<any>(null);
   const [downloadingCv, setDownloadingCv] = useState<'detailed' | 'short' | null>(null);
 
-  // Fetch report data strictly for logged-in user
+  // Reset column filters whenever report type changes
+  useEffect(() => {
+    setColumnFilters({});
+  }, [reportType]);
+
+  // Fetch report data strictly for logged-in user (or admin-selected faculty)
   const fetchReportData = useCallback(async () => {
     try {
       setLoading(true);
@@ -377,6 +427,7 @@ export const FacultyReportGeneration: React.FC = () => {
       if (startDate) params.startDate = startDate;
       if (endDate) params.endDate = endDate;
       if (reportType) params.reportType = reportType;
+      if (facultyId) params.facultyId = facultyId;
 
       const response = await axios.get('/api/profile/report/faculty-self-data', {
         headers: { Authorization: `Bearer ${token}` },
@@ -390,7 +441,7 @@ export const FacultyReportGeneration: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [token, academicYear, startDate, endDate, reportType]);
+  }, [token, academicYear, startDate, endDate, reportType, facultyId]);
 
   useEffect(() => {
     fetchReportData();
@@ -400,8 +451,12 @@ export const FacultyReportGeneration: React.FC = () => {
   const handleDownloadCv = async (type: 'detailed' | 'short') => {
     try {
       setDownloadingCv(type);
+      const params: Record<string, string> = {};
+      if (facultyId) params.facultyId = facultyId;
+
       const response = await axios.get(`/api/profile/report/cv/${type}`, {
         headers: { Authorization: `Bearer ${token}` },
+        params,
         responseType: 'blob'
       });
       const faculty = reportData?.faculty;
@@ -432,19 +487,20 @@ export const FacultyReportGeneration: React.FC = () => {
   const handleSelectAllColumns = (selectAll: boolean) => {
     setVisibleColumns(prev => {
       const updated = { ...prev };
-      COLUMN_DEFS[reportType].forEach(c => {
+      (COLUMN_DEFS[reportType] || []).forEach(c => {
         updated[`${reportType}_${c.id}`] = selectAll;
       });
       return updated;
     });
   };
 
-  // Reset filters
+  // Reset filters (global query filters + table column filters)
   const handleResetFilters = () => {
     setAcademicYear('All Years');
     setStartDate('');
     setEndDate('');
     setSearchQuery('');
+    setColumnFilters({});
   };
 
   // Active columns for current report type
@@ -470,192 +526,215 @@ export const FacultyReportGeneration: React.FC = () => {
         const sectionsSummary = [
           { section: '1. Personal Information & Academic Profile', count: '1 Profile Record', recentYear: 'Current', details: `MIS: ${reportData.faculty?.empId || '—'} | Dept: ${reportData.faculty?.department || '—'}` },
           { section: '2. Academic Qualifications', count: `${d.qualifications?.length || 0} Degrees`, recentYear: reportData.faculty?.highestQualYear || '—', details: reportData.faculty?.highestQualification || '—' },
-          { section: '3. Research Publications', count: `${counts.publications || d.publications?.length || 0} Papers`, recentYear: d.publications?.[0]?.year || '—', details: `${d.publications?.filter((p: any) => p.indexing?.includes('SCI') || p.indexing?.includes('Scopus')).length || 0} Indexed in SCI/Scopus` },
-          { section: '4. Patents & Intellectual Property (IPR)', count: `${counts.patents || d.patents?.length || 0} Patents`, recentYear: d.patents?.[0]?.academicYear || '—', details: `${d.patents?.filter((p: any) => p.status === 'Granted').length || 0} Granted` },
-          { section: '5. Sponsored & Research Projects', count: `${d.sponsoredProjects?.length || 0} Projects`, recentYear: d.sponsoredProjects?.[0]?.academicYear || '—', details: `Total Sanctioned: ₹ ${d.sponsoredProjects?.reduce((acc: number, p: any) => acc + (Number(p.amount) || 0), 0).toFixed(2)} Lakhs` },
-          { section: '6. Consultancy & Advisory Services', count: `${d.consultancyProjects?.length || 0} Assignments`, recentYear: d.consultancyProjects?.[0]?.academicYear || '—', details: `Revenue: ₹ ${d.consultancyProjects?.reduce((acc: number, c: any) => acc + (Number(c.amount) || 0), 0).toFixed(2)} Lakhs` },
-          { section: '7. Training, FDPs & Workshops', count: `${counts.events || d.events?.length || 0} Programs`, recentYear: d.events?.[0]?.academicYear || '—', details: `${d.events?.filter((e: any) => e.role === 'Coordinator').length || 0} Coordinated` },
-          { section: '8. Student Guidance (PhD/MTech/BTech)', count: `${counts.thesis || d.thesis?.length || 0} Candidates`, recentYear: d.thesis?.[0]?.year || '—', details: `${d.thesis?.filter((t: any) => t.degreeLevel?.includes('PhD')).length || 0} Ph.D. Supervised` },
+          { section: '3. Research Publications', count: `${counts.publications || d.publications?.length || 0} Papers`, recentYear: d.publications?.[0]?.year || '—', details: `${d.publications?.filter((p: any) => /sci|scopus|wos/i.test(p.indexing || '')).length || 0} Indexed in SCI/Scopus` },
+          { section: '4. Patents & Intellectual Property (IPR)', count: `${counts.patents || d.patents?.length || 0} Patents`, recentYear: d.patents?.[0]?.academicYear || '—', details: `${d.patents?.filter((p: any) => /grant/i.test(p.currentStatus || p.status || '')).length || 0} Granted` },
+          { section: '5. Sponsored & Research Projects', count: `${d.sponsoredProjects?.length || 0} Projects`, recentYear: d.sponsoredProjects?.[0]?.academicYear || '—', details: `Total Sanctioned: ₹ ${d.sponsoredProjects?.reduce((acc: number, p: any) => acc + (Number(p.amount) || 0), 0).toLocaleString('en-IN')}` },
+          { section: '6. Consultancy & Advisory Services', count: `${d.consultancyProjects?.length || 0} Assignments`, recentYear: d.consultancyProjects?.[0]?.academicYear || '—', details: `Revenue: ₹ ${d.consultancyProjects?.reduce((acc: number, c: any) => acc + (Number(c.amount) || 0), 0).toLocaleString('en-IN')}` },
+          { section: '7. Training, FDPs & Workshops', count: `${counts.events || d.events?.length || 0} Programs`, recentYear: d.events?.[0]?.academicYear || '—', details: `${d.events?.filter((e: any) => /coord|organi/i.test(e.role || '')).length || 0} Coordinated / Organized` },
+          { section: '8. Student Guidance (PhD/MTech/BTech)', count: `${counts.thesis || d.thesis?.length || 0} Candidates`, recentYear: d.thesis?.[0]?.year || '—', details: `${d.thesis?.filter((t: any) => /ph\.?d/i.test(t.program || t.degreeLevel || '')).length || 0} Ph.D. Supervised` },
           { section: '9. Professional Experience', count: `${counts.experiences || d.experiences?.length || 0} Appointments`, recentYear: 'Total Active', details: `${d.experiences?.length || 0} Distinct Institutions/Roles` },
-          { section: '10. Professional Memberships', count: `${counts.memberships || d.memberships?.length || 0} Memberships`, recentYear: 'Life / Active', details: d.memberships?.map((m: any) => m.societyName).slice(0, 3).join(', ') || '—' },
-          { section: '11. Awards & Honors', count: `${counts.awards || d.awards?.length || 0} Recognitions`, recentYear: d.awards?.[0]?.year || '—', details: d.awards?.[0]?.awardName || '—' },
-          { section: '12. Industry Collaborations & MoUs', count: `${(d.industryCollaborations?.length || 0) + (d.mous?.length || 0)} Linkages`, recentYear: d.mous?.[0]?.academicYear || '—', details: `${d.mous?.length || 0} Signed MoUs, ${d.industryCollaborations?.length || 0} Collaborations` }
+          { section: '10. Professional Memberships', count: `${counts.memberships || d.memberships?.length || 0} Memberships`, recentYear: 'Life / Active', details: d.memberships?.map((m: any) => m.societyName || m.society).slice(0, 3).join(', ') || '—' },
+          { section: '11. Awards & Honors', count: `${counts.awards || d.awards?.length || 0} Recognitions`, recentYear: d.awards?.[0]?.year || '—', details: d.awards?.[0]?.title || d.awards?.[0]?.awardName || '—' },
+          { section: '12. MOOCs & Digital Courseware', count: `${counts.moocRecords || d.moocRecords?.length || 0} Courses`, recentYear: 'Active', details: `${d.moocRecords?.filter((m: any) => /develop/i.test(m.type || '')).length || 0} Developed, ${d.moocRecords?.filter((m: any) => /certif/i.test(m.type || '')).length || 0} Certified` },
+          { section: '13. Industry Collaborations', count: `${counts.industryCollaborations || d.industryCollaborations?.length || 0} Linkages`, recentYear: 'Active', details: `${d.industryCollaborations?.length || 0} Corporate collaborations` },
+          { section: '14. Memorandums of Understanding (MoUs)', count: `${counts.mous || d.mous?.length || 0} MoUs`, recentYear: d.mous?.[0]?.academicYear || '—', details: `${d.mous?.filter((m: any) => /active/i.test(m.status || '')).length || 0} Active MoUs` }
         ];
         rows = sectionsSummary;
         break;
       }
+
       case 'publications': {
         rows = (d.publications || []).map((p: any, idx: number) => ({
           srNo: idx + 1,
           title: p.title || '—',
-          journal: p.journalName || p.conferenceName || '—',
-          publisher: p.publisher || '—',
+          journal: p.publicationName || p.journalName || p.conferenceName || '—',
+          publisher: p.publisherName || p.publisher || '—',
           type: p.publicationType || 'Journal',
           indexing: p.indexing || '—',
           quartile: p.quartile || '—',
-          impactFactor: p.impactFactor || '—',
+          impactFactor: p.impactFactor !== undefined && p.impactFactor !== null && p.impactFactor !== 0 ? String(p.impactFactor) : '—',
           issn: p.issn || p.isbn || '—',
           volIssue: p.volume && p.issue ? `Vol ${p.volume}, Iss ${p.issue}` : (p.volume || p.issue || '—'),
-          pageNumbers: p.pageNumbers || '—',
-          doi: p.doi || p.paperUrl || '—',
-          year: p.academicYear || p.year || '—',
+          pageNumbers: p.pages || p.pageNumbers || '—',
+          doi: p.doi || p.link || p.paperUrl || '—',
+          year: p.academicYear || (p.year ? String(p.year) : '—'),
           date: formatDate(p.dateOfPublication),
-          proof: p.paperUrl || p.proofUrl || null
+          proof: p.proofUrl || p.paperUrl || p.link || null
         }));
         break;
       }
+
       case 'patents': {
         rows = (d.patents || []).map((pt: any, idx: number) => ({
           srNo: idx + 1,
-          title: pt.title || '—',
-          office: pt.patentOffice || 'Indian Patent Office',
+          title: pt.patentTitle || pt.title || '—',
+          office: pt.patentAgency || pt.patentOffice || pt.country || 'Indian Patent Office',
           patentType: pt.patentType || 'National',
-          patentNumber: pt.patentNumber || pt.applicationNumber || '—',
+          patentNumber: pt.patentNo || pt.applicationNo || pt.patentNumber || pt.applicationNumber || '—',
           fileDate: formatDate(pt.fileDate),
           grantedDate: formatDate(pt.grantedDate),
-          status: pt.status || 'Filed',
+          status: pt.currentStatus || pt.status || 'Filed',
           academicYear: pt.academicYear || '—',
-          commercialized: pt.commercialized ? 'Yes' : 'No',
-          proof: pt.proofUrl || null
+          commercialized: pt.commercialized ? 'Yes' : (/grant/i.test(pt.currentStatus || pt.status || '') ? 'Granted' : 'No'),
+          proof: pt.proofUrl || pt.refLink || null
         }));
         break;
       }
+
       case 'projects': {
         rows = (d.sponsoredProjects || []).map((pr: any, idx: number) => ({
           srNo: idx + 1,
-          title: pr.title || '—',
+          title: pr.projectTitle || pr.title || '—',
           fundingAgency: pr.fundingAgency || '—',
-          amount: pr.amount ? `₹ ${Number(pr.amount).toFixed(2)}` : '—',
+          amount: pr.amount ? `₹ ${Number(pr.amount).toLocaleString('en-IN')}` : '—',
+          amountRaw: Number(pr.amount) || 0,
           status: pr.status || 'Ongoing',
-          sanctionOrderNo: pr.sanctionOrderNo || '—',
+          sanctionOrderNo: pr.letterNo || pr.sanctionOrderNo || '—',
           durationFrom: formatDate(pr.durationFrom),
           durationTo: formatDate(pr.durationTo),
           role: pr.role || 'Principal Investigator (PI)',
           academicYear: pr.academicYear || '—',
-          proof: pr.proofUrl || null
+          proof: pr.hyperlinkDoc || pr.proofUrl || (pr.photos && pr.photos[0]) || null
         }));
         break;
       }
+
       case 'consultancy': {
         rows = (d.consultancyProjects || []).map((cp: any, idx: number) => ({
           srNo: idx + 1,
-          title: cp.title || '—',
-          client: cp.fundingAgency || cp.clientOrganization || '—',
-          amount: cp.amount ? `₹ ${Number(cp.amount).toFixed(2)}` : '—',
+          title: cp.projectTitle || cp.title || '—',
+          client: cp.fundingAgency || cp.clientOrganization || cp.donorContactName || '—',
+          amount: cp.amount ? `₹ ${Number(cp.amount).toLocaleString('en-IN')}` : '—',
+          amountRaw: Number(cp.amount) || 0,
           status: cp.status || 'Ongoing',
-          role: cp.role || 'Consultant',
+          role: cp.role || 'Principal Consultant',
           durationFrom: formatDate(cp.durationFrom),
           durationTo: formatDate(cp.durationTo),
           academicYear: cp.academicYear || '—',
-          proof: cp.proofUrl || null
+          proof: cp.hyperlinkDoc || cp.proofUrl || null
         }));
         break;
       }
+
       case 'events': {
         rows = (d.events || []).map((ev: any, idx: number) => ({
           srNo: idx + 1,
-          title: ev.title || '—',
-          type: ev.eventType || 'FDP',
+          title: ev.name || ev.title || '—',
+          type: ev.type || ev.eventType || 'FDP',
           role: ev.role || 'Attended',
-          organizer: ev.organizer || '—',
+          organizer: ev.organizer || ev.sponsoredBy || '—',
           startDate: formatDate(ev.startDate),
           endDate: formatDate(ev.endDate),
-          duration: ev.durationDays || (ev.startDate && ev.endDate ? `${Math.max(1, Math.round((new Date(ev.endDate).getTime() - new Date(ev.startDate).getTime()) / (1000 * 60 * 60 * 24)) + 1)} Days` : '1 Day'),
+          duration: ev.durationDays ? `${ev.durationDays} Days` : (ev.startDate && ev.endDate ? `${Math.max(1, Math.round((new Date(ev.endDate).getTime() - new Date(ev.startDate).getTime()) / (1000 * 60 * 60 * 24)) + 1)} Days` : '1 Day'),
+          durationDaysRaw: ev.durationDays || (ev.startDate && ev.endDate ? Math.max(1, Math.round((new Date(ev.endDate).getTime() - new Date(ev.startDate).getTime()) / (1000 * 60 * 60 * 24)) + 1) : 1),
           academicYear: ev.academicYear || '—',
-          proof: ev.proof || ev.proofUrl || null
+          proof: ev.proofUrl || ev.proof || null
         }));
         break;
       }
+
       case 'thesis': {
         rows = (d.thesis || []).map((th: any, idx: number) => ({
           srNo: idx + 1,
           studentName: th.studentName || '—',
-          rollNo: th.rollNo || '—',
-          level: th.degreeLevel || 'Ph.D.',
-          thesisTitle: th.title || '—',
-          status: th.status || 'Completed',
-          year: th.year || '—',
-          coGuide: th.coGuide || 'None',
+          level: th.program || th.degreeLevel || 'Ph.D.',
+          status: th.status || 'Ongoing',
+          year: th.year ? String(th.year) : '—',
           academicYear: th.academicYear || (th.year ? `${th.year}-${Number(th.year) + 1}` : '—')
         }));
         break;
       }
+
       case 'experience': {
         rows = (d.experiences || []).map((exp: any, idx: number) => ({
           srNo: idx + 1,
           organization: exp.organization || '—',
           designation: exp.designation || '—',
-          roleType: exp.roleType || 'Teaching',
+          roleType: exp.type || exp.roleType || 'Academic',
           startDate: formatDate(exp.startDate),
           endDate: exp.endDate ? formatDate(exp.endDate) : 'Present',
           duration: formatDuration(exp.startDate, exp.endDate),
-          nature: exp.natureOfAssociation || 'Regular',
-          proof: exp.proof || exp.proofUrl || null
+          nature: exp.natureOfAssociation || exp.nature || 'Regular',
+          proof: exp.proofUrl || exp.proof || null
         }));
         break;
       }
+
       case 'memberships': {
         rows = (d.memberships || []).map((mem: any, idx: number) => ({
           srNo: idx + 1,
-          society: mem.societyName || '—',
-          membershipNo: mem.membershipNo || '—',
+          society: mem.societyName || mem.society || '—',
+          membershipNo: mem.membershipId || mem.membershipNo || '—',
           grade: mem.grade || 'Life Member',
-          membershipDate: formatDate(mem.membershipDate),
+          membershipType: mem.type || 'National',
+          membershipDate: formatDate(mem.membershipDate || mem.createdAt),
           status: mem.status || 'Active',
-          proof: mem.proof || mem.proofUrl || null
+          proof: mem.proofUrl || mem.proof || null
         }));
         break;
       }
+
       case 'awards': {
         rows = (d.awards || []).map((aw: any, idx: number) => ({
           srNo: idx + 1,
-          title: aw.awardName || '—',
-          agency: aw.awardingBody || '—',
+          title: aw.title || aw.awardName || '—',
+          agency: aw.agency || aw.awardingBody || '—',
           category: aw.category || 'Academic / Research',
           level: aw.level || 'National',
-          year: aw.year || '—',
+          year: aw.year ? String(aw.year) : '—',
           description: aw.description || '—',
-          proof: aw.proof || aw.proofUrl || null
+          proof: aw.proofUrl || aw.proof || null
         }));
         break;
       }
-      case 'industry_mou': {
-        const mouRows = (d.mous || []).map((m: any, idx: number) => ({
+
+      case 'moocs': {
+        rows = (d.moocRecords || []).map((m: any, idx: number) => ({
           srNo: idx + 1,
-          recordType: 'MoU',
-          organization: m.collaboratingOrg || '—',
-          orgType: m.orgType || 'Industry',
-          purpose: m.purpose || '—',
-          signingDate: formatDate(m.signingDate),
-          validTill: formatDate(m.validTill),
+          type: m.type || 'Developed',
+          courseName: m.courseName || '—',
+          platform: m.platform || m.offeredBy || 'SWAYAM / NPTEL',
+          offeredBy: m.offeredBy || m.platform || '—',
+          gradeObtained: m.gradeObtained || 'Completed',
+          academicYear: m.academicYear || '—'
+        }));
+        break;
+      }
+
+      case 'industry_collab': {
+        rows = (d.industryCollaborations || []).map((ic: any, idx: number) => ({
+          srNo: idx + 1,
+          title: ic.title || '—',
+          companyName: ic.companyName || '—',
+          place: ic.place || '—',
+          duration: ic.duration || '—',
+          outcomes: ic.outcomes || '—',
+          proof: ic.proofUrl || ic.proof || null
+        }));
+        break;
+      }
+
+      case 'mous': {
+        rows = (d.mous || []).map((m: any, idx: number) => ({
+          srNo: idx + 1,
+          collaboratingOrg: m.collaboratingOrg || '—',
+          organizationType: m.organizationType || 'Industry',
           coordinator: m.facultyCoordinator || 'Self',
+          signingDate: formatDate(m.signingDate),
+          validTill: m.expiryDate ? formatDate(m.expiryDate) : (m.validityDuration ? m.validityDuration : '—'),
           financialCommitment: m.financialCommitment ? `₹ ${Number(m.financialCommitment).toLocaleString('en-IN')}` : 'Nil',
           status: m.status || 'Active',
-          proof: m.signedMouCopy || null
+          academicYear: m.academicYear || '—',
+          proof: m.signedMouUrl || (m.activityReportUrls && m.activityReportUrls[0]) || null
         }));
-
-        const collabRows = (d.industryCollaborations || []).map((ic: any, idx: number) => ({
-          srNo: mouRows.length + idx + 1,
-          recordType: 'Collaboration',
-          organization: ic.companyName || '—',
-          orgType: 'Industry',
-          purpose: ic.description || ic.collaborationArea || '—',
-          signingDate: formatDate(ic.startDate),
-          validTill: formatDate(ic.endDate),
-          coordinator: 'Self',
-          financialCommitment: ic.financialSupport ? `₹ ${Number(ic.financialSupport).toLocaleString('en-IN')}` : 'Nil',
-          status: 'Active',
-          proof: ic.proof || ic.proofUrl || null
-        }));
-
-        rows = [...mouRows, ...collabRows];
         break;
       }
+
       default:
         rows = [];
     }
 
-    // Apply client text search query across all cells
+    // Apply global text search query across all row cells
     if (term) {
       rows = rows.filter(r =>
         Object.values(r).some(val =>
@@ -667,10 +746,90 @@ export const FacultyReportGeneration: React.FC = () => {
     return rows;
   }, [reportData, reportType, searchQuery]);
 
-  // Export to Excel (.xlsx)
+  // Synchronize initial filtered rows
+  useEffect(() => {
+    setCurrentFilteredRows(normalizedRows);
+  }, [normalizedRows]);
+
+  // Columns formatted for DataTableEngine
+  const tableEngineColumns: ColumnEngineDef[] = useMemo(() => {
+    return (COLUMN_DEFS[reportType] || []).map(c => ({
+      id: c.id,
+      label: c.label,
+      minWidth: c.minWidth,
+      align: c.align || 'left',
+      disableFilter: c.disableFilter
+    }));
+  }, [reportType]);
+
+  // Visible columns map for DataTableEngine
+  const engineVisibleColumnsMap = useMemo(() => {
+    const map: Record<string, boolean> = {};
+    (COLUMN_DEFS[reportType] || []).forEach(c => {
+      const isVis = visibleColumns[`${reportType}_${c.id}`];
+      map[c.id] = isVis !== undefined ? isVis : c.defaultVisible;
+    });
+    return map;
+  }, [reportType, visibleColumns]);
+
+  // Custom Cell Renderer for Proof, Links, and Status Chips
+  const renderCustomCell = (columnId: string, cellValue: any) => {
+    if (columnId === 'proof') {
+      return renderProof(cellValue);
+    }
+
+    if (columnId === 'doi') {
+      if (cellValue && cellValue !== '—') {
+        const link = cellValue.startsWith('http') ? cellValue : `https://doi.org/${cellValue}`;
+        return (
+          <Button
+            size="small"
+            variant="text"
+            color="primary"
+            href={link}
+            target="_blank"
+            rel="noopener noreferrer"
+            endIcon={<OpenInNewIcon sx={{ fontSize: 12 }} />}
+            sx={{ textTransform: 'none', p: 0, fontSize: '0.75rem', minWidth: 0 }}
+          >
+            {cellValue.length > 25 ? `${cellValue.substring(0, 22)}...` : cellValue}
+          </Button>
+        );
+      }
+      return <Typography variant="caption" color="text.secondary">—</Typography>;
+    }
+
+    if (columnId === 'status' || columnId === 'currentStatus') {
+      const strVal = String(cellValue || '');
+      let color: 'success' | 'warning' | 'info' | 'error' | 'default' = 'default';
+      if (/grant|completed|award|active/i.test(strVal)) color = 'success';
+      else if (/file|ongoing|pend|process/i.test(strVal)) color = 'warning';
+      else if (/publish|renewal/i.test(strVal)) color = 'info';
+      else if (/cancel|reject|expire|terminate/i.test(strVal)) color = 'error';
+
+      return (
+        <Chip
+          label={strVal || '—'}
+          size="small"
+          color={color}
+          variant="filled"
+          sx={{ fontSize: '0.7rem', height: 20, fontWeight: 600 }}
+        />
+      );
+    }
+
+    if (cellValue === null || cellValue === undefined || String(cellValue).trim() === '') {
+      return <Typography variant="caption" color="text.secondary">—</Typography>;
+    }
+
+    return String(cellValue);
+  };
+
+  // Export to Excel (.xlsx) using ONLY filteredRows & respecting active columns & summary metadata block
   const handleExportExcel = () => {
-    if (!reportData || normalizedRows.length === 0) {
-      alert('No data available to export.');
+    const exportDataset = currentFilteredRows;
+    if (!reportData || exportDataset.length === 0) {
+      alert('No data available to export with current filters.');
       return;
     }
 
@@ -681,7 +840,7 @@ export const FacultyReportGeneration: React.FC = () => {
 
     // Prepare table headers and rows according to active columns
     const headers = activeColumns.map(c => c.label);
-    const rows = normalizedRows.map(row => {
+    const rows = exportDataset.map(row => {
       return activeColumns.map(col => {
         const val = row[col.id];
         if (val === null || val === undefined) return '';
@@ -692,12 +851,15 @@ export const FacultyReportGeneration: React.FC = () => {
 
     const cleanReportTitle = reportTitle.replace(/\s+Report$/i, '').trim();
 
+    // Summary Statistics string for metadata block
+    const summaryInfo = `Total Filtered Records: ${exportDataset.length} | Academic Year Scope: ${academicYear} | Exported: ${new Date().toLocaleDateString('en-GB')}`;
+
     // Clean metadata banner rows
     const sheetData: any[][] = [
       ['COLLEGE OF ENGINEERING PUNE (COEP) TECHNOLOGICAL UNIVERSITY'],
-      [`Report: ${cleanReportTitle}`],
+      [`Faculty Performance Dossier: ${cleanReportTitle} Report`],
       [`Faculty Name: ${facultyFullName}`, `Designation: ${faculty.designation || '—'}`, `Department: ${faculty.department || '—'}`],
-      [`MIS / Emp ID: ${faculty.empId || '—'}`, `Email: ${faculty.universityEmail || '—'}`, `Academic Year Filter: ${academicYear}`],
+      [`MIS / Emp ID: ${faculty.empId || '—'}`, `Email: ${faculty.universityEmail || '—'}`, summaryInfo],
       [], // blank row
       headers,
       ...rows
@@ -712,21 +874,6 @@ export const FacultyReportGeneration: React.FC = () => {
       { s: { r: 0, c: 0 }, e: { r: 0, c: totalCols - 1 } },
       { s: { r: 1, c: 0 }, e: { r: 1, c: totalCols - 1 } }
     ];
-
-    // Prominent 16pt bold styling for institution header and 13pt bold for report title
-    if (ws['A1']) {
-      ws['A1'].s = {
-        font: { sz: 16, bold: true, color: { rgb: "1A237E" } },
-        alignment: { horizontal: 'center', vertical: 'center' }
-      };
-    }
-    if (ws['A2']) {
-      ws['A2'].s = {
-        font: { sz: 13, bold: true, color: { rgb: "283593" } },
-        alignment: { horizontal: 'center', vertical: 'center' }
-      };
-    }
-    ws['!rows'] = [{ hpt: 28 }, { hpt: 20 }];
 
     // Auto-fit column widths
     const colWidths = headers.map((h, i) => {
@@ -743,9 +890,10 @@ export const FacultyReportGeneration: React.FC = () => {
     XLSX.writeFile(wb, filename);
   };
 
-  // Export to CSV (.csv)
+  // Export to CSV (.csv) using filtered dataset
   const handleExportCsv = () => {
-    if (!reportData || normalizedRows.length === 0) {
+    const exportDataset = currentFilteredRows;
+    if (!reportData || exportDataset.length === 0) {
       alert('No data available to export.');
       return;
     }
@@ -755,7 +903,7 @@ export const FacultyReportGeneration: React.FC = () => {
 
     const csvRows = [
       headers.map(escapeCsv).join(','),
-      ...normalizedRows.map(row => {
+      ...exportDataset.map(row => {
         return activeColumns.map(col => {
           const val = row[col.id];
           if (val === null || val === undefined) return '""';
@@ -789,14 +937,14 @@ export const FacultyReportGeneration: React.FC = () => {
 
   return (
     <Box sx={{ width: '100%', pb: 6 }}>
-      {/* Component Print Stylesheet: Landscape orientation and auto-fit */}
+      {/* Component Print Stylesheet: Landscape orientation, high-contrast, auto-fit */}
       <style>{`
         @media print {
           @page {
             size: landscape;
             margin: 8mm 10mm;
           }
-          header, nav, aside, .MuiAppBar-root, .MuiDrawer-root, .MuiTabs-root, .no-print, button, .MuiButton-root {
+          header, nav, aside, .MuiAppBar-root, .MuiDrawer-root, .MuiTabs-root, .no-print, button, .MuiButton-root, .MuiPagination-root, .MuiTablePagination-root {
             display: none !important;
           }
           body, main, [role="main"], .MuiContainer-root, .MuiBox-root {
@@ -823,7 +971,7 @@ export const FacultyReportGeneration: React.FC = () => {
             table-layout: auto !important;
           }
           th, td, .MuiTableCell-root {
-            font-size: 10px !important;
+            font-size: 9px !important;
             line-height: 1.3 !important;
             padding: 4px 6px !important;
             word-break: break-word !important;
@@ -865,9 +1013,7 @@ export const FacultyReportGeneration: React.FC = () => {
               bgcolor: '#f5f7fa',
               border: '1px solid #dcdfe6',
               borderRadius: 1,
-              '@media print': {
-                mb: '16px !important'
-              }
+              '@media print': { mb: '16px !important' }
             }}
           >
             <Grid container spacing={1}>
@@ -879,7 +1025,7 @@ export const FacultyReportGeneration: React.FC = () => {
               <Grid size={{ xs: 6 }}>
                 <Typography variant="body2"><strong>MIS / Employee ID:</strong> {faculty.empId || '—'}</Typography>
                 <Typography variant="body2"><strong>University Email:</strong> {faculty.universityEmail || '—'}</Typography>
-                <Typography variant="body2"><strong>Academic Filter:</strong> {academicYear} {startDate ? `(${startDate} to ${endDate || 'Present'})` : ''}</Typography>
+                <Typography variant="body2"><strong>Academic Scope:</strong> {academicYear} {startDate ? `(${startDate} to ${endDate || 'Present'})` : ''}</Typography>
               </Grid>
             </Grid>
           </Box>
@@ -1113,7 +1259,7 @@ export const FacultyReportGeneration: React.FC = () => {
             <TextField
               fullWidth
               size="small"
-              placeholder={`Search within ${currentMeta.label}... (e.g. title, organization, index, journal)`}
+              placeholder={`Search within ${currentMeta.label}... (e.g. title, organization, index, journal, status)`}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               slotProps={{
@@ -1203,7 +1349,16 @@ export const FacultyReportGeneration: React.FC = () => {
       </Paper>
 
       {/* =========================================================================
-          LIVE PREVIEW & EXPORT ACTIONS BAR
+          DYNAMIC SUMMARY METRICS BAR (Adaptive per active Report Type)
+         ========================================================================= */}
+      <ReportSummaryMetrics
+        reportType={reportType}
+        filteredRows={currentFilteredRows}
+        academicYear={academicYear}
+      />
+
+      {/* =========================================================================
+          LIVE PREVIEW & REUSABLE DATA TABLE ENGINE
          ========================================================================= */}
       <Paper
         elevation={0}
@@ -1220,337 +1375,111 @@ export const FacultyReportGeneration: React.FC = () => {
           }
         }}
       >
-        {/* Actions Bar */}
-        <Box
-          sx={{
-            p: 2,
-            bgcolor: '#f8fafc',
-            borderBottom: '1px solid #e2e8f0',
-            display: 'flex',
-            flexDirection: { xs: 'column', sm: 'row' },
-            justifyContent: 'space-between',
-            alignItems: { xs: 'flex-start', sm: 'center' },
-            gap: 2,
-            '@media print': { display: 'none !important' }
-          }}
-        >
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#0f172a' }}>
-              Live Data Preview
-            </Typography>
-            <Chip
-              label={`${normalizedRows.length} Record${normalizedRows.length === 1 ? '' : 's'}`}
-              size="small"
-              color={normalizedRows.length > 0 ? 'primary' : 'default'}
-              sx={{ fontWeight: 700 }}
-            />
-            {academicYear !== 'All Years' && (
-              <Chip label={`Year: ${academicYear}`} size="small" variant="outlined" />
-            )}
-            {searchQuery && (
-              <Chip label={`Query: "${searchQuery}"`} size="small" variant="outlined" color="info" />
-            )}
-          </Box>
-
-          <Stack direction="row" spacing={1.5} flexWrap="wrap">
-            <Button
-              variant="contained"
-              color="success"
-              startIcon={<FileDownloadIcon />}
-              onClick={handleExportExcel}
-              disabled={normalizedRows.length === 0}
-              sx={{
-                textTransform: 'none',
-                fontWeight: 600,
-                borderRadius: 2,
-                px: 2,
-                bgcolor: '#16a34a',
-                '&:hover': { bgcolor: '#15803d' }
-              }}
-            >
-              Export Excel (.xlsx)
-            </Button>
-
-            <Button
-              variant="outlined"
-              color="primary"
-              startIcon={<FileDownloadIcon />}
-              onClick={handleExportCsv}
-              disabled={normalizedRows.length === 0}
-              sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 2, px: 2 }}
-            >
-              Export CSV (.csv)
-            </Button>
-
-            <Button
-              variant="contained"
-              color="inherit"
-              startIcon={<PrintIcon />}
-              onClick={handlePrint}
-              disabled={normalizedRows.length === 0}
-              sx={{
-                textTransform: 'none',
-                fontWeight: 600,
-                borderRadius: 2,
-                px: 2,
-                bgcolor: '#334155',
-                color: '#ffffff',
-                '&:hover': { bgcolor: '#1e293b' }
-              }}
-            >
-              Print / Download PDF
-            </Button>
-          </Stack>
-        </Box>
-
-        {/* Loading / Error States */}
-        {loading && (
-          <Box sx={{ p: 6, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-            <CircularProgress size={36} />
-            <Typography variant="body2" color="text.secondary">
-              Querying isolated faculty database records...
-            </Typography>
-          </Box>
-        )}
-
         {error && !loading && (
           <Box sx={{ p: 3 }}>
             <Alert severity="error">{error}</Alert>
           </Box>
         )}
 
-        {/* Live Data Preview Table */}
-        {!loading && !error && (
-          <TableContainer
-            sx={{
-              maxHeight: 650,
-              '@media print': {
-                maxHeight: 'none',
-                overflow: 'visible',
-                width: '100% !important',
-                maxWidth: '100% !important',
-                boxShadow: 'none',
-                border: '1px solid #cbd5e1',
-                mt: '20px !important'
-              }
-            }}
-          >
-            <Table
-              stickyHeader
-              size="small"
+        <DataTableEngine
+          columns={tableEngineColumns}
+          rows={normalizedRows}
+          visibleColumns={engineVisibleColumnsMap}
+          columnFilters={columnFilters}
+          onColumnFiltersChange={setColumnFilters}
+          onResetAllFilters={() => {
+            setColumnFilters({});
+            setSearchQuery('');
+          }}
+          loading={loading}
+          emptyMessage="No records found matching the active filters. Try adjusting the query or resetting filters."
+          renderCustomCell={renderCustomCell}
+          onFilteredRowsChange={setCurrentFilteredRows}
+          headerSlot={
+            <Box
               sx={{
-                minWidth: 650,
-                '@media print': {
-                  minWidth: '100% !important',
-                  width: '100% !important',
-                  tableLayout: 'auto !important'
-                }
+                p: 2,
+                bgcolor: '#f8fafc',
+                borderBottom: '1px solid #e2e8f0',
+                display: 'flex',
+                flexDirection: { xs: 'column', sm: 'row' },
+                justifyContent: 'space-between',
+                alignItems: { xs: 'flex-start', sm: 'center' },
+                gap: 2,
+                '@media print': { display: 'none !important' }
               }}
             >
-              <TableHead>
-                <TableRow>
-                  {activeColumns.map((col) => (
-                    <TableCell
-                      key={col.id}
-                      sx={{
-                        fontWeight: 700,
-                        bgcolor: '#f1f5f9',
-                        color: '#334155',
-                        fontSize: '0.8rem',
-                        py: 1.5,
-                        borderBottom: '2px solid #cbd5e1',
-                        whiteSpace: 'nowrap',
-                        '@media print': {
-                          whiteSpace: 'normal !important',
-                          fontSize: '10px !important',
-                          py: '4px !important',
-                          px: '6px !important',
-                          color: '#0f172a !important',
-                          borderBottom: '1.5px solid #000 !important'
-                        }
-                      }}
-                    >
-                      {col.label}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              </TableHead>
-
-              <TableBody>
-                {normalizedRows.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={activeColumns.length || 1} align="center" sx={{ py: 6 }}>
-                      <Typography variant="subtitle1" color="text.secondary" sx={{ fontWeight: 600 }}>
-                        No records found for the selected criteria.
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                        Try switching the Academic Year filter to "All Years" or clearing date range filters.
-                      </Typography>
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  normalizedRows.map((row, idx) => (
-                    <TableRow
-                      key={row.id || idx}
-                      hover
-                      sx={{
-                        bgcolor: idx % 2 === 0 ? '#ffffff' : '#f8fafc',
-                        '&:hover': { bgcolor: '#f1f5f9' },
-                        '@media print': { pageBreakInside: 'avoid' }
-                      }}
-                    >
-                      {activeColumns.map((col) => {
-                        const cellValue = row[col.id];
-
-                        // Special formatting for Proof / Link
-                        if (col.id === 'proof') {
-                          return (
-                            <TableCell key={col.id} sx={{ fontSize: '0.8rem', py: 1 }}>
-                              {renderProof(cellValue)}
-                            </TableCell>
-                          );
-                        }
-
-                        // Special formatting for DOI
-                        if (col.id === 'doi') {
-                          if (cellValue && cellValue !== '—') {
-                            const link = cellValue.startsWith('http') ? cellValue : `https://doi.org/${cellValue}`;
-                            return (
-                              <TableCell key={col.id} sx={{ fontSize: '0.8rem', py: 1 }}>
-                                <Button
-                                  size="small"
-                                  href={link}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  sx={{ textTransform: 'none', p: 0, fontSize: '0.75rem' }}
-                                >
-                                  {cellValue.length > 25 ? `${cellValue.substring(0, 25)}...` : cellValue}
-                                </Button>
-                              </TableCell>
-                            );
-                          }
-                          return <TableCell key={col.id} sx={{ fontSize: '0.8rem', py: 1 }}>—</TableCell>;
-                        }
-
-                        // Status or Indexing Badge Chips
-                        if (col.id === 'status' || col.id === 'indexing' || col.id === 'quartile') {
-                          return (
-                            <TableCell key={col.id} sx={{ fontSize: '0.8rem', py: 1 }}>
-                              {cellValue && cellValue !== '—' ? (
-                                <Chip
-                                  label={cellValue}
-                                  size="small"
-                                  variant="outlined"
-                                  color={
-                                    cellValue === 'Granted' || cellValue === 'Completed' || cellValue === 'Active' || cellValue === 'Q1'
-                                      ? 'success'
-                                      : cellValue === 'Ongoing' || cellValue === 'Published' || cellValue === 'Q2'
-                                      ? 'info'
-                                      : 'default'
-                                  }
-                                  sx={{ fontWeight: 600, fontSize: '0.72rem', height: 22 }}
-                                />
-                              ) : (
-                                '—'
-                              )}
-                            </TableCell>
-                          );
-                        }
-
-                        return (
-                          <TableCell
-                            key={col.id}
-                            sx={{
-                              fontSize: '0.82rem',
-                              py: 1.2,
-                              color: '#1e293b',
-                              '@media print': {
-                                fontSize: '10px !important',
-                                py: '4px !important',
-                                px: '6px !important',
-                                whiteSpace: 'normal !important',
-                                wordBreak: 'break-word !important'
-                              }
-                            }}
-                          >
-                            {cellValue !== undefined && cellValue !== null && cellValue !== ''
-                              ? String(cellValue)
-                              : '—'}
-                          </TableCell>
-                        );
-                      })}
-                    </TableRow>
-                  ))
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+                <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#0f172a' }}>
+                  Live Data Preview
+                </Typography>
+                <Chip
+                  label={`${currentFilteredRows.length} Record${currentFilteredRows.length === 1 ? '' : 's'}`}
+                  size="small"
+                  color={currentFilteredRows.length > 0 ? 'primary' : 'default'}
+                  sx={{ fontWeight: 700 }}
+                />
+                {academicYear !== 'All Years' && (
+                  <Chip label={`Year: ${academicYear}`} size="small" variant="outlined" />
                 )}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        )}
+                {searchQuery && (
+                  <Chip label={`Query: "${searchQuery}"`} size="small" variant="outlined" color="info" />
+                )}
+              </Box>
 
-        {/* Footer info in screen view */}
-        <Box
-          sx={{
-            p: 2,
-            bgcolor: '#f8fafc',
-            borderTop: '1px solid #e2e8f0',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: 1,
-            '@media print': { display: 'none !important' }
-          }}
-        >
-          <Typography variant="caption" color="text.secondary">
-            Showing {normalizedRows.length} records • Strict self-data isolation enforced by session user ID
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
-            FIMS Faculty Reporting Engine • Compliant with NAAC Criterion 3 & NBA Criterion 5
-          </Typography>
-        </Box>
-      </Paper>
+              <Stack direction="row" spacing={1.5} flexWrap="wrap">
+                <Button
+                  variant="contained"
+                  color="success"
+                  startIcon={<FileDownloadIcon />}
+                  onClick={handleExportExcel}
+                  disabled={currentFilteredRows.length === 0}
+                  sx={{
+                    textTransform: 'none',
+                    fontWeight: 600,
+                    borderRadius: 2,
+                    px: 2,
+                    bgcolor: '#16a34a',
+                    '&:hover': { bgcolor: '#15803d' }
+                  }}
+                >
+                  Export Excel (.xlsx)
+                </Button>
 
-      {/* =========================================================================
-          OFFICIAL SIGNATURE FOOTER (Visible ONLY during Print / PDF)
-         ========================================================================= */}
-      <Box
-        className="print-only-footer"
-        sx={{
-          display: 'none',
-          '@media print': {
-            display: 'block !important',
-            mt: 6,
-            pt: 4,
-            pageBreakInside: 'avoid'
+                <Button
+                  variant="outlined"
+                  color="primary"
+                  startIcon={<FileDownloadIcon />}
+                  onClick={handleExportCsv}
+                  disabled={currentFilteredRows.length === 0}
+                  sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 2, px: 2 }}
+                >
+                  Export CSV (.csv)
+                </Button>
+
+                <Button
+                  variant="contained"
+                  color="inherit"
+                  startIcon={<PrintIcon />}
+                  onClick={handlePrint}
+                  disabled={currentFilteredRows.length === 0}
+                  sx={{
+                    textTransform: 'none',
+                    fontWeight: 600,
+                    borderRadius: 2,
+                    px: 2,
+                    bgcolor: '#334155',
+                    color: '#ffffff',
+                    '&:hover': { bgcolor: '#1e293b' }
+                  }}
+                >
+                  Print / Download PDF
+                </Button>
+              </Stack>
+            </Box>
           }
-        }}
-      >
-        <Grid container justifyContent="space-between" alignItems="flex-start" sx={{ px: 2 }}>
-          <Grid size={{ xs: 5 }} sx={{ textAlign: 'left' }}>
-            <Box sx={{ borderBottom: '1px solid #000', mb: 1, width: 220, height: 40 }} />
-            <Typography variant="body2" sx={{ fontWeight: 700 }}>
-              Signature of Faculty Member
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              {faculty ? `${faculty.firstName} ${faculty.lastName}` : 'Faculty Member'}
-            </Typography>
-          </Grid>
-
-          <Grid size={{ xs: 5 }} sx={{ textAlign: 'right' }}>
-            <Box sx={{ borderBottom: '1px solid #000', mb: 1, width: 220, height: 40, ml: 'auto' }} />
-            <Typography variant="body2" sx={{ fontWeight: 700 }}>
-              Head of Department (HOD)
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              Department of {faculty?.department || 'Engineering'}
-            </Typography>
-          </Grid>
-        </Grid>
-
-        <Typography variant="caption" align="center" sx={{ display: 'block', mt: 4, color: '#64748b' }}>
-          Document verified and generated by FIMS Institutional Portal on {new Date().toLocaleDateString('en-GB')} at {new Date().toLocaleTimeString('en-GB')}.
-        </Typography>
-      </Box>
+        />
+      </Paper>
     </Box>
   );
 };

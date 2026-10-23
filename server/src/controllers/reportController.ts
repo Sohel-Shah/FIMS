@@ -1846,14 +1846,23 @@ export const getComprehensiveFacultyReportData = async (req: AuthRequest, res: R
 // ==================================================================
 export const getFacultySelfReportData = async (req: AuthRequest, res: Response) => {
   try {
-    const userId = req.user?.userId || (req.user as any)?.id;
-    if (!userId) {
+    const currentUserId = req.user?.userId || (req.user as any)?.id;
+    const currentUserRole = req.user?.role;
+    if (!currentUserId) {
       return res.status(401).json({ message: "Authentication required" });
     }
 
-    // STRICT USER-LEVEL ISOLATION: Query strictly against logged-in user's userId
+    const { academicYear, startDate, endDate, facultyId } = req.query;
+
+    let whereClause: any = { userId: currentUserId };
+    // If admin/superadmin and facultyId query param is provided, allow viewing that faculty's profile
+    if ((currentUserRole === 'ADMIN' || currentUserRole === 'SUPERADMIN') && facultyId) {
+      whereClause = { id: String(facultyId) };
+    }
+
+    // STRICT USER-LEVEL ISOLATION (or Admin-selected faculty)
     const profile = await prisma.facultyProfile.findUnique({
-      where: { userId },
+      where: whereClause,
       include: {
         user: { select: { email: true } },
         qualifications: true,
@@ -1865,6 +1874,7 @@ export const getFacultySelfReportData = async (req: AuthRequest, res: Response) 
         thesis: { orderBy: { year: 'desc' } },
         memberships: true,
         awards: { orderBy: { year: 'desc' } },
+        moocRecords: true,
         industryCollaborations: true,
         mous: { orderBy: { signingDate: 'desc' } },
         _count: {
@@ -1877,6 +1887,7 @@ export const getFacultySelfReportData = async (req: AuthRequest, res: Response) 
             experiences: true,
             memberships: true,
             awards: true,
+            moocRecords: true,
             industryCollaborations: true,
             mous: true,
           }
@@ -1887,8 +1898,6 @@ export const getFacultySelfReportData = async (req: AuthRequest, res: Response) 
     if (!profile) {
       return res.status(404).json({ message: "Faculty profile not found for the logged-in user" });
     }
-
-    const { academicYear, startDate, endDate } = req.query;
 
     const fromDate = startDate ? new Date(String(startDate)) : null;
     const toDate = endDate ? new Date(String(endDate)) : null;
@@ -1944,6 +1953,7 @@ export const getFacultySelfReportData = async (req: AuthRequest, res: Response) 
           if (acadYearStr && aw.year && !acadYearStr.includes(String(aw.year))) return false;
           return true;
         }),
+        moocRecords: profile.moocRecords,
         industryCollaborations: profile.industryCollaborations,
         mous: profile.mous.filter(m => matchesFilter(m, 'signingDate'))
       }

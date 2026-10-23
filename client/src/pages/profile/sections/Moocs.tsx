@@ -1,9 +1,8 @@
 // client/src/pages/profile/sections/Moocs.tsx
 // NBA Criterion 6.1.3 (MOOC/SWAYAM Development) & 6.1.4 (MOOC Certification)
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
-  Box, Button, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  Paper, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
+  Box, Button, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
   MenuItem, Typography, Tooltip, Chip
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
@@ -13,14 +12,23 @@ import AddIcon from '@mui/icons-material/Add';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store/store';
-
 import { useProfile } from '../ProfileContext';
+import FilterableDataTable, { type FilterableColumn } from '../../../components/FilterableDataTable';
+
+interface MoocRecord {
+  id: string;
+  type: string;
+  courseName: string;
+  platform?: string;
+  offeredBy?: string;
+  gradeObtained?: string;
+}
 
 const TYPES = ["Developed", "Certified"];
 
 const Moocs = () => {
   const { facultyId } = useProfile();
-  const [records, setRecords] = useState<any[]>([]);
+  const [records, setRecords] = useState<MoocRecord[]>([]);
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const token = useSelector((state: RootState) => state.auth.token);
@@ -102,6 +110,38 @@ const Moocs = () => {
     resetForm();
   };
 
+  const moocColumns: FilterableColumn<MoocRecord>[] = useMemo(() => [
+    {
+      id: 'type',
+      label: 'Type',
+      getValue: (row: MoocRecord) => row.type,
+      renderCell: (row: MoocRecord) => (
+        <Chip
+          size="small"
+          label={row.type}
+          color={row.type === 'Developed' ? 'primary' : 'success'}
+          variant="outlined"
+        />
+      ),
+    },
+    {
+      id: 'courseName',
+      label: 'Course Name',
+      getValue: (row: MoocRecord) => row.courseName,
+      renderCell: (row: MoocRecord) => <Typography sx={{ fontWeight: 500 }}>{row.courseName}</Typography>,
+    },
+    {
+      id: 'platform',
+      label: 'Platform / Offered By',
+      getValue: (row: MoocRecord) => (row.type === 'Developed' ? (row.platform || '-') : (row.offeredBy || '-')),
+    },
+    {
+      id: 'gradeObtained',
+      label: 'Grade',
+      getValue: (row: MoocRecord) => row.gradeObtained || '-',
+    },
+  ], []);
+
   return (
     <Box>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
@@ -114,42 +154,26 @@ const Moocs = () => {
         "Developed" = a MOOC/SWAYAM course you built (NBA 6.1.3). "Certified" = a MOOC certification you earned (NBA 6.1.4).
       </Typography>
 
-      <TableContainer component={Paper} variant="outlined">
-        <Table size="small">
-          <TableHead sx={{ bgcolor: 'grey.100' }}>
-            <TableRow>
-              <TableCell><strong>Type</strong></TableCell>
-              <TableCell><strong>Course Name</strong></TableCell>
-              <TableCell><strong>Platform / Offered By</strong></TableCell>
-              <TableCell><strong>Grade</strong></TableCell>
-              <TableCell><strong>Action</strong></TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {records.map((row) => (
-              <TableRow key={row.id} hover>
-                <TableCell><Chip size="small" label={row.type} color={row.type === 'Developed' ? 'primary' : 'success'} variant="outlined" /></TableCell>
-                <TableCell>{row.courseName}</TableCell>
-                <TableCell>{row.type === 'Developed' ? (row.platform || '-') : (row.offeredBy || '-')}</TableCell>
-                <TableCell>{row.gradeObtained || '-'}</TableCell>
-                <TableCell>
-                  <Tooltip title="Edit">
-                    <IconButton color="primary" size="small" onClick={() => handleEdit(row)}>
-                      <EditIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip title="Delete">
-                    <IconButton color="error" size="small" onClick={() => handleDelete(row.id)}>
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                </TableCell>
-              </TableRow>
-            ))}
-            {records.length === 0 && <TableRow><TableCell colSpan={5} align="center" sx={{ py: 3 }}>No MOOC records found.</TableCell></TableRow>}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      <FilterableDataTable
+        data={records}
+        columns={moocColumns}
+        rowKey="id"
+        emptyMessage="No MOOC records found."
+        rowActions={(row) => (
+          <>
+            <Tooltip title="Edit">
+              <IconButton color="primary" size="small" onClick={() => handleEdit(row)}>
+                <EditIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Delete">
+              <IconButton color="error" size="small" onClick={() => handleDelete(row.id)}>
+                <DeleteIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </>
+        )}
+      />
 
       <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
         <DialogTitle>{editingId ? "Edit MOOC Record" : "Add MOOC Record"}</DialogTitle>

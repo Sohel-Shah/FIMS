@@ -1,8 +1,7 @@
 // client/src/pages/profile/sections/Memberships.tsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
-  Box, Button, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  Paper, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
+  Box, Button, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
   MenuItem, Typography, Tooltip, Chip
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
@@ -15,6 +14,7 @@ import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store/store';
 import { useProfile } from '../ProfileContext';
+import FilterableDataTable, { type FilterableColumn } from '../../../components/FilterableDataTable';
 
 const MEMBERSHIP_TYPES = ["Professional Society", "Academic Body", "Editorial Board", "Other"];
 
@@ -25,9 +25,18 @@ const getFileUrl = (path?: string | null) => {
   return clean.startsWith('/') ? clean : `/${clean}`;
 };
 
+interface MembershipRecord {
+  id: string;
+  societyName: string;
+  membershipId?: string;
+  type: string;
+  grade?: string;
+  proofUrl?: string | null;
+}
+
 const Memberships = () => {
   const { facultyId } = useProfile();
-  const [memberships, setMemberships] = useState<any[]>([]);
+  const [memberships, setMemberships] = useState<MembershipRecord[]>([]);
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const token = useSelector((state: RootState) => state.auth.token);
@@ -144,6 +153,54 @@ const Memberships = () => {
     resetForm();
   };
 
+  const membershipColumns: FilterableColumn<MembershipRecord>[] = useMemo(() => [
+    {
+      id: 'societyName',
+      label: 'Society / Body',
+      getValue: (row: MembershipRecord) => row.societyName,
+      renderCell: (row: MembershipRecord) => <Typography sx={{ fontWeight: 500 }}>{row.societyName}</Typography>,
+    },
+    {
+      id: 'membershipId',
+      label: 'Membership ID',
+      getValue: (row: MembershipRecord) => row.membershipId || '-',
+    },
+    {
+      id: 'type',
+      label: 'Type',
+      getValue: (row: MembershipRecord) => row.type,
+      renderCell: (row: MembershipRecord) => <Chip label={row.type} size="small" variant="outlined" color="primary" />,
+    },
+    {
+      id: 'grade',
+      label: 'Grade',
+      getValue: (row: MembershipRecord) => row.grade || '-',
+    },
+    {
+      id: 'proofUrl',
+      label: 'Attachment',
+      align: 'center',
+      filterDisabled: true,
+      sortable: false,
+      renderCell: (row: MembershipRecord) => row.proofUrl ? (
+        <Tooltip title="View / Download Membership Certificate">
+          <IconButton
+            component="a"
+            href={getFileUrl(row.proofUrl)}
+            target="_blank"
+            rel="noopener noreferrer"
+            color="primary"
+            size="small"
+          >
+            <AttachFileIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      ) : (
+        <Typography variant="caption" color="textSecondary">—</Typography>
+      ),
+    },
+  ], []);
+
   return (
     <Box>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
@@ -160,69 +217,26 @@ const Memberships = () => {
         </Button>
       </Box>
 
-      <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }}>
-        <Table size="small">
-          <TableHead sx={{ bgcolor: 'grey.100' }}>
-            <TableRow>
-              <TableCell><strong>Society / Body</strong></TableCell>
-              <TableCell><strong>Membership ID</strong></TableCell>
-              <TableCell><strong>Type</strong></TableCell>
-              <TableCell><strong>Grade</strong></TableCell>
-              <TableCell align="center"><strong>Attachment</strong></TableCell>
-              <TableCell align="center"><strong>Action</strong></TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {memberships.map((row) => (
-              <TableRow key={row.id} hover>
-                <TableCell sx={{ fontWeight: 500 }}>{row.societyName}</TableCell>
-                <TableCell>{row.membershipId || '-'}</TableCell>
-                <TableCell>
-                  <Chip label={row.type} size="small" variant="outlined" color="primary" />
-                </TableCell>
-                <TableCell>{row.grade || '-'}</TableCell>
-                <TableCell align="center">
-                  {row.proofUrl ? (
-                    <Tooltip title="View / Download Membership Certificate">
-                      <IconButton
-                        component="a"
-                        href={getFileUrl(row.proofUrl)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        color="primary"
-                        size="small"
-                      >
-                        <AttachFileIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                  ) : (
-                    <Typography variant="caption" color="textSecondary">—</Typography>
-                  )}
-                </TableCell>
-                <TableCell align="center">
-                  <Tooltip title="Edit">
-                    <IconButton color="primary" size="small" onClick={() => handleEdit(row)}>
-                      <EditIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip title="Delete">
-                    <IconButton color="error" size="small" onClick={() => handleDelete(row.id)}>
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                </TableCell>
-              </TableRow>
-            ))}
-            {memberships.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={6} align="center" sx={{ py: 3 }}>
-                  No memberships found.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      <FilterableDataTable
+        data={memberships}
+        columns={membershipColumns}
+        rowKey="id"
+        emptyMessage="No memberships found."
+        rowActions={(row) => (
+          <>
+            <Tooltip title="Edit">
+              <IconButton color="primary" size="small" onClick={() => handleEdit(row)}>
+                <EditIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Delete">
+              <IconButton color="error" size="small" onClick={() => handleDelete(row.id)}>
+                <DeleteIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </>
+        )}
+      />
 
       <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
         <DialogTitle sx={{ bgcolor: '#f5f5f5', borderBottom: '1px solid #ddd' }}>

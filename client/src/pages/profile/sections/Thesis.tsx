@@ -1,9 +1,8 @@
 // client/src/pages/profile/sections/Thesis.tsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
-  Box, Button, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  Paper, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
-  MenuItem, Typography, Tooltip
+  Box, Button, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
+  MenuItem, Typography, Tooltip, Chip
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -12,8 +11,8 @@ import AddIcon from '@mui/icons-material/Add';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store/store';
-
 import { useProfile } from '../ProfileContext';
+import FilterableDataTable, { type FilterableColumn } from '../../../components/FilterableDataTable';
 
 const PROGRAMS = ["B.Tech", "M.Tech", "Ph.D", "Other"];
 const STATUS_OPTIONS = ["Completed", "Ongoing", "Submitted"];
@@ -100,51 +99,69 @@ const Thesis = () => {
     resetForm();
   };
 
+  const columns: FilterableColumn<any>[] = useMemo(() => [
+    {
+      id: 'studentName',
+      label: 'Student Name',
+      minWidth: 220,
+      format: (val) => <Typography variant="body2" fontWeight="bold">{val}</Typography>
+    },
+    {
+      id: 'program',
+      label: 'Program',
+      minWidth: 140,
+      format: (val) => <Chip label={val || 'Ph.D'} size="small" variant="outlined" color="primary" sx={{ height: 22 }} />
+    },
+    {
+      id: 'status',
+      label: 'Status',
+      minWidth: 120,
+      format: (val) => (
+        <Chip
+          label={val || 'Ongoing'}
+          size="small"
+          color={val === 'Completed' ? 'success' : 'warning'}
+          sx={{ height: 22, fontWeight: 600 }}
+        />
+      )
+    },
+    {
+      id: 'year',
+      label: 'Year',
+      minWidth: 110,
+      format: (val) => String(val || '—')
+    }
+  ], []);
+
+  const renderRowActions = (row: any) => (
+    <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.5 }}>
+      <Tooltip title="Edit">
+        <IconButton color="primary" size="small" onClick={() => handleEdit(row)}>
+          <EditIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
+      <Tooltip title="Delete">
+        <IconButton color="error" size="small" onClick={() => handleDelete(row.id)}>
+          <DeleteIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
+    </Box>
+  );
+
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 3 }}>
-        <Typography variant="h6" color="primary">Thesis Supervision</Typography>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => { resetForm(); setOpen(true); }}>
-          Add Record
-        </Button>
-      </Box>
-
-      <TableContainer component={Paper} variant="outlined">
-        <Table size="small">
-          <TableHead sx={{ bgcolor: 'grey.100' }}>
-            <TableRow>
-              <TableCell><strong>Student Name</strong></TableCell>
-              <TableCell><strong>Program</strong></TableCell>
-              <TableCell><strong>Status</strong></TableCell>
-              <TableCell><strong>Year</strong></TableCell>
-              <TableCell><strong>Action</strong></TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {theses.map((row) => (
-              <TableRow key={row.id} hover>
-                <TableCell>{row.studentName}</TableCell>
-                <TableCell>{row.program}</TableCell>
-                <TableCell>{row.status}</TableCell>
-                <TableCell>{row.year}</TableCell>
-                <TableCell>
-                  <Tooltip title="Edit">
-                    <IconButton color="primary" size="small" onClick={() => handleEdit(row)}>
-                      <EditIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip title="Delete">
-                    <IconButton color="error" size="small" onClick={() => handleDelete(row.id)}>
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                </TableCell>
-              </TableRow>
-            ))}
-            {theses.length === 0 && <TableRow><TableCell colSpan={5} align="center" sx={{ py: 3 }}>No supervision records found.</TableCell></TableRow>}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      <FilterableDataTable
+        title="Student Guidance / Thesis Supervision"
+        columns={columns}
+        data={theses}
+        emptyMessage="No supervision records found."
+        topAction={
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => { resetForm(); setOpen(true); }} sx={{ textTransform: 'none', borderRadius: 2 }}>
+            Add Record
+          </Button>
+        }
+        rowActions={renderRowActions}
+      />
 
       <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
         <DialogTitle>{editingId ? "Edit Thesis Supervision" : "Add Thesis Supervision"}</DialogTitle>

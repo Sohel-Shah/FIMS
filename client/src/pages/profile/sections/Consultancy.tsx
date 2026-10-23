@@ -1,8 +1,7 @@
 // client/src/pages/profile/sections/Consultancy.tsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
-  Box, Button, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  Paper, IconButton, Dialog, DialogTitle, DialogContent, DialogActions,
+  Box, Button, IconButton, Dialog, DialogTitle, DialogContent, DialogActions,
   TextField, MenuItem, Typography, Chip, Divider, Tooltip
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
@@ -15,6 +14,7 @@ import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store/store';
 import { useProfile } from '../ProfileContext';
+import FilterableDataTable, { type FilterableColumn } from '../../../components/FilterableDataTable';
 
 const STATUS_OPTIONS = ["Ongoing", "Completed", "Cancelled"];
 const ROLE_OPTIONS = ["Principal Consultant", "Co-Consultant", "Advisor", "Other"];
@@ -191,124 +191,163 @@ const Consultancy = () => {
 
   const totalAmount = projects.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
 
+  const columns: FilterableColumn<any>[] = useMemo(() => [
+    {
+      id: 'projectTitle',
+      label: 'Title / Description of Work',
+      minWidth: 240,
+      format: (_, row) => (
+        <Box sx={{ maxWidth: 260 }}>
+          <Typography variant="body2" fontWeight="bold">
+            {row.projectTitle}
+          </Typography>
+          {row.letterNo && (
+            <Typography variant="caption" color="text.secondary" display="block">
+              Sanction/Order: {row.letterNo}
+            </Typography>
+          )}
+        </Box>
+      )
+    },
+    {
+      id: 'fundingAgency',
+      label: 'Client / Sponsoring Agency',
+      minWidth: 200,
+      getValue: (row) => row.fundingAgency || '—',
+      format: (_, row) => (
+        <Box>
+          <Typography variant="body2" fontWeight={500}>{row.fundingAgency || '—'}</Typography>
+          {row.donorContactName && (
+            <Typography variant="caption" color="text.secondary" display="block">
+              Contact: {row.donorContactName}
+            </Typography>
+          )}
+        </Box>
+      )
+    },
+    {
+      id: 'amount',
+      label: 'Amount (₹)',
+      minWidth: 130,
+      getValue: (row) => `₹ ${Number(row.amount || 0).toLocaleString('en-IN')}`,
+      format: (_, row) => (
+        <Typography variant="body2" fontWeight="bold" color="success.main">
+          ₹ {Number(row.amount || 0).toLocaleString('en-IN')}
+        </Typography>
+      )
+    },
+    {
+      id: 'role',
+      label: 'Consultant (Role)',
+      minWidth: 160,
+      getValue: (row) => `${row.facultyIncharge || ''} (${row.role || 'Principal Consultant'})`,
+      format: (_, row) => (
+        <Box>
+          <Typography variant="body2">{row.facultyIncharge || 'Faculty'}</Typography>
+          <Typography variant="caption" color="text.secondary">({row.role || 'Consultant'})</Typography>
+          {row.coPiFaculty && (
+            <Typography variant="caption" color="text.secondary" display="block">
+              Co-Consultant: {row.coPiFaculty}
+            </Typography>
+          )}
+        </Box>
+      )
+    },
+    {
+      id: 'status',
+      label: 'Status',
+      minWidth: 110,
+      format: (val) => (
+        <Chip
+          label={val || 'Ongoing'}
+          size="small"
+          color={val === 'Ongoing' ? 'primary' : (val === 'Completed' ? 'success' : 'default')}
+          variant="outlined"
+          sx={{ height: 22, fontWeight: 600 }}
+        />
+      )
+    },
+    {
+      id: 'duration',
+      label: 'Duration',
+      minWidth: 160,
+      disableFilter: true,
+      format: (_, row) => (
+        <Typography variant="caption">
+          {row.durationFrom ? row.durationFrom.split('T')[0] : '—'} to {row.durationTo ? row.durationTo.split('T')[0] : 'Present'}
+        </Typography>
+      )
+    },
+    {
+      id: 'docs',
+      label: 'Docs',
+      minWidth: 80,
+      align: 'center',
+      disableFilter: true,
+      disableSort: true,
+      format: (_, row) => (
+        <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.5 }}>
+          {row.hyperlinkDoc && (
+            <Tooltip title="View Sanction / Report Document">
+              <IconButton href={`/${row.hyperlinkDoc.replace(/^\/+/, '')}`} target="_blank" size="small" color="primary">
+                <AttachFileIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+          {row.photos && row.photos.length > 0 && (
+            <Tooltip title={`${row.photos.length} Photos`}>
+              <IconButton size="small" color="secondary">
+                <ImageIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+          {!row.hyperlinkDoc && (!row.photos || row.photos.length === 0) && (
+            <Typography variant="caption" color="textSecondary">—</Typography>
+          )}
+        </Box>
+      )
+    }
+  ], []);
+
+  const renderRowActions = (row: any) => (
+    <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.5 }}>
+      <Tooltip title="Edit">
+        <IconButton size="small" color="primary" onClick={() => handleEdit(row)}>
+          <EditIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
+      <Tooltip title="Delete">
+        <IconButton size="small" color="error" onClick={() => handleDelete(row.id)}>
+          <DeleteIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
+    </Box>
+  );
+
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Box>
-          <Typography variant="h6" color="primary" fontWeight="bold">
-            Consultancy &amp; Advisory Services
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
-            Total Revenue: <strong>₹ {totalAmount.toLocaleString('en-IN')}</strong> across {projects.length} assignments
-          </Typography>
-        </Box>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => { resetForm(); setOpen(true); }}>
-          Add Consultancy
-        </Button>
-      </Box>
-
-      {/* TABLE VIEW */}
-      <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2 }}>
-        <Table size="small">
-          <TableHead sx={{ bgcolor: 'grey.100' }}>
-            <TableRow>
-              <TableCell><strong>Title / Description of Work</strong></TableCell>
-              <TableCell><strong>Client / Sponsoring Agency</strong></TableCell>
-              <TableCell><strong>Amount (₹)</strong></TableCell>
-              <TableCell><strong>Consultant (Role)</strong></TableCell>
-              <TableCell><strong>Status</strong></TableCell>
-              <TableCell><strong>Duration</strong></TableCell>
-              <TableCell><strong>Docs</strong></TableCell>
-              <TableCell><strong>Action</strong></TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {projects.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={8} align="center" sx={{ py: 3, color: 'text.secondary' }}>
-                  No consultancy records found. Click &quot;Add Consultancy&quot; to add one.
-                </TableCell>
-              </TableRow>
-            ) : (
-              projects.map((row) => (
-                <TableRow key={row.id} hover>
-                  <TableCell sx={{ maxWidth: 240 }}>
-                    <Typography variant="body2" fontWeight="bold">
-                      {row.projectTitle}
-                    </Typography>
-                    {row.letterNo && (
-                      <Typography variant="caption" color="text.secondary" display="block">
-                        Sanction/Order: {row.letterNo}
-                      </Typography>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="body2" fontWeight={500}>{row.fundingAgency || '—'}</Typography>
-                    {row.donorContactName && (
-                      <Typography variant="caption" color="text.secondary">
-                        Contact: {row.donorContactName}
-                      </Typography>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="body2" fontWeight="bold" color="success.main">
-                      ₹ {Number(row.amount || 0).toLocaleString('en-IN')}
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="body2">{row.facultyIncharge}</Typography>
-                    <Typography variant="caption" color="text.secondary">({row.role})</Typography>
-                    {row.coPiFaculty && (
-                      <Typography variant="caption" color="text.secondary" display="block">
-                        Co-Consultant: {row.coPiFaculty}
-                      </Typography>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Chip
-                      label={row.status}
-                      size="small"
-                      color={row.status === 'Ongoing' ? 'primary' : row.status === 'Completed' ? 'success' : 'default'}
-                      variant="outlined"
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="caption">
-                      {row.durationFrom ? row.durationFrom.split('T')[0] : '—'} to {row.durationTo ? row.durationTo.split('T')[0] : 'Present'}
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Box sx={{ display: 'flex', gap: 1 }}>
-                      {row.hyperlinkDoc && (
-                        <Tooltip title="View Sanction / Report Document">
-                          <IconButton href={`/${row.hyperlinkDoc.replace(/^\/+/, '')}`} target="_blank" size="small" color="primary">
-                            <AttachFileIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
-                      )}
-                      {row.photos && row.photos.length > 0 && (
-                        <Tooltip title={`${row.photos.length} Photos`}>
-                          <IconButton size="small" color="secondary">
-                            <ImageIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
-                      )}
-                    </Box>
-                  </TableCell>
-                  <TableCell>
-                    <IconButton size="small" color="primary" onClick={() => handleEdit(row)}>
-                      <EditIcon fontSize="small" />
-                    </IconButton>
-                    <IconButton size="small" color="error" onClick={() => handleDelete(row.id)}>
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  </TableCell>
-                </TableRow>
-              ))
+      <FilterableDataTable
+        title="Consultancy &amp; Advisory Services"
+        columns={columns}
+        data={projects}
+        emptyMessage="No consultancy records found."
+        topAction={
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            {totalAmount > 0 && (
+              <Chip
+                label={`Total: ₹${totalAmount.toLocaleString('en-IN')}`}
+                color="success"
+                variant="outlined"
+                sx={{ fontWeight: 600 }}
+              />
             )}
-          </TableBody>
-        </Table>
-      </TableContainer>
+            <Button variant="contained" startIcon={<AddIcon />} onClick={() => { resetForm(); setOpen(true); }} sx={{ textTransform: 'none', borderRadius: 2 }}>
+              Add Consultancy
+            </Button>
+          </Box>
+        }
+        rowActions={renderRowActions}
+      />
 
       {/* ADD / EDIT DIALOG */}
       <Dialog open={open} onClose={handleClose} maxWidth="md" fullWidth>

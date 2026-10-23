@@ -1,8 +1,7 @@
 // client/src/pages/profile/sections/Awards.tsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
-  Box, Button, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  Paper, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
+  Box, Button, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
   Typography, Tooltip, Chip
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
@@ -15,6 +14,7 @@ import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store/store';
 import { useProfile } from '../ProfileContext';
+import FilterableDataTable, { type FilterableColumn } from '../../../components/FilterableDataTable';
 
 const getFileUrl = (path?: string | null) => {
   if (!path) return '';
@@ -23,9 +23,18 @@ const getFileUrl = (path?: string | null) => {
   return clean.startsWith('/') ? clean : `/${clean}`;
 };
 
+interface AwardRecord {
+  id: string;
+  title: string;
+  agency?: string;
+  year?: string;
+  description?: string;
+  proofUrl?: string | null;
+}
+
 const Awards = () => {
   const { facultyId } = useProfile();
-  const [awards, setAwards] = useState<any[]>([]);
+  const [awards, setAwards] = useState<AwardRecord[]>([]);
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const token = useSelector((state: RootState) => state.auth.token);
@@ -142,6 +151,55 @@ const Awards = () => {
     resetForm();
   };
 
+  const awardColumns: FilterableColumn<AwardRecord>[] = useMemo(() => [
+    {
+      id: 'title',
+      label: 'Title',
+      getValue: (row: AwardRecord) => row.title,
+      renderCell: (row: AwardRecord) => (
+        <Box>
+          <Typography variant="body2" fontWeight="bold">
+            {row.title}
+          </Typography>
+          {row.description && <Typography variant="caption" color="textSecondary">{row.description}</Typography>}
+        </Box>
+      ),
+    },
+    {
+      id: 'agency',
+      label: 'Awarding Agency',
+      getValue: (row: AwardRecord) => row.agency || '-',
+    },
+    {
+      id: 'year',
+      label: 'Year',
+      getValue: (row: AwardRecord) => row.year || '-',
+    },
+    {
+      id: 'proofUrl',
+      label: 'Attachment',
+      align: 'center',
+      filterDisabled: true,
+      sortable: false,
+      renderCell: (row: AwardRecord) => row.proofUrl ? (
+        <Tooltip title="View / Download Award Certificate">
+          <IconButton
+            component="a"
+            href={getFileUrl(row.proofUrl)}
+            target="_blank"
+            rel="noopener noreferrer"
+            color="primary"
+            size="small"
+          >
+            <AttachFileIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      ) : (
+        <Typography variant="caption" color="textSecondary">—</Typography>
+      ),
+    },
+  ], []);
+
   return (
     <Box>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
@@ -158,70 +216,26 @@ const Awards = () => {
         </Button>
       </Box>
 
-      <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }}>
-        <Table size="small">
-          <TableHead sx={{ bgcolor: 'grey.100' }}>
-            <TableRow>
-              <TableCell><strong>Title</strong></TableCell>
-              <TableCell><strong>Awarding Agency</strong></TableCell>
-              <TableCell><strong>Year</strong></TableCell>
-              <TableCell align="center"><strong>Attachment</strong></TableCell>
-              <TableCell align="center"><strong>Action</strong></TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {awards.map((row) => (
-              <TableRow key={row.id} hover>
-                <TableCell>
-                  <Typography variant="body2" fontWeight="bold">
-                    {row.title}
-                  </Typography>
-                  {row.description && <Typography variant="caption" color="textSecondary">{row.description}</Typography>}
-                </TableCell>
-                <TableCell>{row.agency}</TableCell>
-                <TableCell>{row.year}</TableCell>
-                <TableCell align="center">
-                  {row.proofUrl ? (
-                    <Tooltip title="View / Download Award Certificate">
-                      <IconButton
-                        component="a"
-                        href={getFileUrl(row.proofUrl)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        color="primary"
-                        size="small"
-                      >
-                        <AttachFileIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                  ) : (
-                    <Typography variant="caption" color="textSecondary">—</Typography>
-                  )}
-                </TableCell>
-                <TableCell align="center">
-                  <Tooltip title="Edit">
-                    <IconButton color="primary" size="small" onClick={() => handleEdit(row)}>
-                      <EditIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip title="Delete">
-                    <IconButton color="error" size="small" onClick={() => handleDelete(row.id)}>
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                </TableCell>
-              </TableRow>
-            ))}
-            {awards.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={5} align="center" sx={{ py: 3 }}>
-                  No awards found.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      <FilterableDataTable
+        data={awards}
+        columns={awardColumns}
+        rowKey="id"
+        emptyMessage="No awards found."
+        rowActions={(row) => (
+          <>
+            <Tooltip title="Edit">
+              <IconButton color="primary" size="small" onClick={() => handleEdit(row)}>
+                <EditIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Delete">
+              <IconButton color="error" size="small" onClick={() => handleDelete(row.id)}>
+                <DeleteIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </>
+        )}
+      />
 
       <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
         <DialogTitle sx={{ bgcolor: '#f5f5f5', borderBottom: '1px solid #ddd' }}>

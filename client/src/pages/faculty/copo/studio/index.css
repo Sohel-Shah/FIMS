@@ -9,13 +9,13 @@
   --bg-card: #ffffff;
   --line: #e2e8f0;
   --border-color: #e2e8f0;
-  --brand: #1976d2;
-  --brand-hover: #1565c0;
-  --bg-brand-trans: rgba(25, 118, 210, 0.08);
+  --brand: #2563eb;
+  --brand-hover: #1d4ed8;
+  --bg-brand-trans: rgba(37, 99, 235, 0.08);
   --navy: #1e293b;
   --navy-2: #334155;
-  --teal: #1976d2;
-  --teal-soft: #e3f2fd;
+  --teal: #2563eb;
+  --teal-soft: #eff6ff;
   --amber: #d97706;
   --amber-soft: #fef3c7;
   --red: #dc2626;
@@ -23,8 +23,8 @@
   --green: #16a34a;
   --green-soft: #dcfce7;
   --muted: #64748b;
-  --card-radius: 10px;
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --card-radius: 12px;
+  --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px 0 rgba(0, 0, 0, 0.03);
   --transition-normal: all 0.15s ease-in-out;
   --mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
   --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -310,14 +310,19 @@ h1.pagetitle,
   margin-bottom: 20px;
 }
 
-/* Modern Clean Cards */
+/* Modern Clean Medium-Contrast White Cards */
 .card {
-  background: var(--panel);
+  background: #ffffff;
   border: 1px solid var(--line);
   border-radius: var(--card-radius);
-  padding: 20px 22px;
-  margin-bottom: 18px;
+  padding: 22px 24px;
+  margin-bottom: 20px;
   box-shadow: var(--shadow-card);
+  transition: var(--transition-normal);
+}
+
+.card:hover {
+  border-color: #cbd5e1;
 }
 
 .card h2 {
@@ -351,31 +356,41 @@ h1.pagetitle,
 }
 
 .field label {
-  font-size: 11.5px;
-  color: var(--text-muted);
+  font-size: 11px;
+  color: var(--text-sub);
   text-transform: uppercase;
-  letter-spacing: 0.4px;
-  font-weight: 600;
+  letter-spacing: 0.04em;
+  font-weight: 700;
 }
 
 /* Inputs & Form Controls */
 .copo-studio-app input[type=text],
 .copo-studio-app input[type=number],
+.copo-studio-app input[type=email],
 .copo-studio-app textarea,
 .copo-studio-app select,
 #app input[type=text],
 #app input[type=number],
+#app input[type=email],
 #app textarea,
 #app select {
   font-family: var(--sans);
-  font-size: 13.5px;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  font-size: 13px;
+  height: 38px;
+  padding: 7px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
   background: #ffffff;
   color: var(--ink);
   outline: none;
   transition: var(--transition-normal);
+}
+
+.copo-studio-app textarea,
+#app textarea {
+  height: auto;
+  min-height: 52px;
+  resize: vertical;
 }
 
 .copo-studio-app input:focus,
@@ -385,80 +400,87 @@ h1.pagetitle,
 #app textarea:focus,
 #app select:focus {
   border-color: var(--brand);
-  box-shadow: 0 0 0 2px var(--bg-brand-trans);
-}
-
-.copo-studio-app textarea,
-#app textarea {
-  resize: vertical;
-  min-height: 52px;
+  box-shadow: 0 0 0 3px var(--bg-brand-trans);
 }
 
 /* Buttons */
 .copo-studio-app button.btn,
-#app button.btn {
+#app button.btn,
+button.btn {
   all: unset;
   cursor: pointer;
-  font-size: 12.5px;
+  font-size: 13px;
   padding: 8px 16px;
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--brand);
   color: #ffffff;
   font-weight: 600;
-  letter-spacing: 0.2px;
+  letter-spacing: 0.1px;
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   transition: var(--transition-normal);
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
 }
 
 .copo-studio-app button.btn:hover,
-#app button.btn:hover {
+#app button.btn:hover,
+button.btn:hover {
   background: var(--brand-hover);
-  box-shadow: 0 2px 6px rgba(25, 118, 210, 0.25);
+  box-shadow: 0 2px 4px 0 rgba(37, 99, 235, 0.2);
 }
 
 .copo-studio-app button.btn.teal,
-#app button.btn.teal {
+#app button.btn.teal,
+button.btn.teal {
   background: var(--brand);
 }
 
 .copo-studio-app button.btn.teal:hover,
-#app button.btn.teal:hover {
+#app button.btn.teal:hover,
+button.btn.teal:hover {
   background: var(--brand-hover);
 }
 
 .copo-studio-app button.btn.ghost,
-#app button.btn.ghost {
-  background: transparent;
-  color: var(--brand);
-  border: 1px solid var(--line);
+#app button.btn.ghost,
+button.btn.ghost {
+  background: #ffffff;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.02);
 }
 
 .copo-studio-app button.btn.ghost:hover,
-#app button.btn.ghost:hover {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
+#app button.btn.ghost:hover,
+button.btn.ghost:hover {
+  background: #f8fafc;
+  color: var(--ink);
+  border-color: #94a3b8;
 }
 
 .copo-studio-app button.btn.danger,
-#app button.btn.danger {
+#app button.btn.danger,
+button.btn.danger {
   background: var(--red-soft);
   color: var(--red);
   border: 1px solid #fecaca;
 }
 
 .copo-studio-app button.btn.danger:hover,
-#app button.btn.danger:hover {
+#app button.btn.danger:hover,
+button.btn.danger:hover {
   background: #fee2e2;
 }
 
 .copo-studio-app button.btn.small,
-#app button.btn.small {
-  padding: 5px 10px;
-  font-size: 11.5px;
+#app button.btn.small,
+button.btn.small {
+  padding: 6px 12px;
+  font-size: 12px;
+  border-radius: 6px;
 }
 
 .rowflex {
@@ -476,28 +498,43 @@ h1.pagetitle,
 .copo-studio-app table,
 #app table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 13px;
   background: #ffffff;
 }
 
 .copo-studio-app table.data th,
-.copo-studio-app table.data td,
 #app table.data th,
-#app table.data td {
-  border: 1px solid var(--line);
-  padding: 8px 10px;
+table.data th {
+  background: #f8fafc;
+  color: #475569;
+  font-weight: 700;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid #f1f5f9;
   text-align: center;
+  white-space: nowrap;
 }
 
-.copo-studio-app table.data th,
-#app table.data th {
+.copo-studio-app table.data td,
+#app table.data td,
+table.data td {
+  border-bottom: 1px solid #f1f5f9;
+  border-right: 1px solid #f8fafc;
+  padding: 11px 14px;
+  text-align: center;
+  color: #1e293b;
+  vertical-align: middle;
+}
+
+.copo-studio-app table.data tr:hover td,
+#app table.data tr:hover td,
+table.data tr:hover td {
   background: #f8fafc;
-  color: var(--navy-2);
-  font-weight: 600;
-  font-size: 11.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
 }
 
 .copo-studio-app table.data td.left,
@@ -521,22 +558,19 @@ h1.pagetitle,
   padding: 5px;
 }
 
-.copo-studio-app table.data tr:nth-child(even) td,
-#app table.data tr:nth-child(even) td {
-  background: #fafafa;
-}
-
 .tablewrap {
   overflow-x: auto;
-  border-radius: 6px;
+  border-radius: 12px;
   border: 1px solid var(--line);
+  background: #ffffff;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.02);
 }
 
 /* Badges and Tags */
 .tag {
   display: inline-block;
-  padding: 2px 8px;
-  border-radius: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
   font-size: 11px;
   font-weight: 600;
   margin: 1px 2px;
@@ -545,6 +579,7 @@ h1.pagetitle,
 .tag.co {
   background: var(--teal-soft);
   color: var(--brand);
+  border: 1px solid #bfdbfe;
 }
 
 .pill {
@@ -552,15 +587,33 @@ h1.pagetitle,
   align-items: center;
   gap: 4px;
   font-size: 11px;
-  padding: 2px 8px;
-  border-radius: 12px;
+  padding: 3px 10px;
+  border-radius: 9999px;
   font-weight: 600;
+  border: 1px solid transparent;
 }
 
-.pill.l3 { background: var(--green-soft); color: var(--green); }
-.pill.l2 { background: var(--amber-soft); color: var(--amber); }
-.pill.l1 { background: var(--red-soft); color: var(--red); }
-.pill.l0 { background: #f1f5f9; color: var(--text-muted); }
+.pill.l3 { background: var(--green-soft); color: var(--green); border-color: #bbf7d0; }
+.pill.l2 { background: var(--amber-soft); color: var(--amber); border-color: #fde68a; }
+.pill.l1 { background: var(--red-soft); color: var(--red); border-color: #fecaca; }
+.pill.l0 { background: #f1f5f9; color: var(--text-muted); border-color: #e2e8f0; }
+
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  padding: 2.5px 9px;
+  border-radius: 9999px;
+  font-weight: 600;
+  text-transform: capitalize;
+  border: 1px solid transparent;
+}
+
+.role-badge.owner { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+.role-badge.admin { background: #fdf4ff; color: #7e22ce; border-color: #f5d0fe; }
+.role-badge.editor { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.role-badge.viewer { background: #f8fafc; color: #475569; border-color: #cbd5e1; }
 
 .muted { color: var(--text-muted); }
 .mono { font-family: var(--mono); }
@@ -572,29 +625,36 @@ h1.pagetitle,
   margin-top: 6px;
 }
 
-/* Exam Tabs */
+/* Module Navigation Tabs (Platform Pill Style) */
 .examtabs {
   display: flex;
-  gap: 6px;
-  margin-bottom: 16px;
+  gap: 4px;
+  margin-bottom: 20px;
   flex-wrap: wrap;
+  background: #f1f5f9;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
 }
 
 .examtabs button {
   all: unset;
   cursor: pointer;
-  padding: 7px 14px;
-  border-radius: 6px;
+  padding: 8px 14px;
+  border-radius: 8px;
   font-size: 12.5px;
   font-weight: 600;
-  border: 1px solid var(--line);
-  color: var(--text-sub);
-  background: #ffffff;
+  border: 1px solid transparent;
+  color: #475569;
+  background: transparent;
   transition: var(--transition-normal);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .examtabs button:hover {
-  background: #f1f5f9;
+  background: #e2e8f0;
   color: var(--ink);
 }
 
@@ -602,6 +662,8 @@ h1.pagetitle,
   background: var(--brand);
   color: #ffffff;
   border-color: var(--brand);
+  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.3);
+  font-weight: 700;
 }
 
 .badge-ok { color: var(--green); font-weight: 700; }

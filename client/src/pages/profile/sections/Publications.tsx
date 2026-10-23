@@ -1,11 +1,10 @@
 // client/src/pages/profile/sections/Publications.tsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
-  Box, Button, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  Paper, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
+  Box, Button, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
   MenuItem, Typography, Link, Chip, Divider, Tooltip
 } from '@mui/material';
-import Grid from '@mui/material/Grid'; // <--- UPDATED IMPORT to Grid2
+import Grid from '@mui/material/Grid';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import AddIcon from '@mui/icons-material/Add';
@@ -13,6 +12,7 @@ import LaunchIcon from '@mui/icons-material/Launch';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store/store';
+import FilterableDataTable, { type FilterableColumn } from '../../../components/FilterableDataTable';
 
 // Dropdown Options
 const PUB_TYPES = ["Journal", "Conference", "Book Chapter", "Book"];
@@ -158,77 +158,93 @@ const Publications = () => {
     resetForm();
   };
 
+  const columns: FilterableColumn<any>[] = useMemo(() => [
+    { id: 'academicYear', label: 'Year', minWidth: 120 },
+    {
+      id: 'title',
+      label: 'Title & Journal',
+      minWidth: 320,
+      getValue: (row) => `${row.title || ''} ${row.publicationName || ''} ${row.publisherName || ''}`.trim(),
+      format: (_, row) => (
+        <Box sx={{ maxWidth: 350 }}>
+          <Typography variant="body2" fontWeight="bold" sx={{ lineHeight: 1.2, mb: 0.5 }}>
+            {row.title}
+          </Typography>
+          <Typography variant="caption" display="block" color="textPrimary">
+            {row.publicationName}{row.publisherName ? ` • ${row.publisherName}` : ''}
+          </Typography>
+          <Typography variant="caption" color="textSecondary">
+            Vol: {row.volume || '—'}, Issue: {row.issue || '—'}, pp: {row.pages || '—'}
+          </Typography>
+        </Box>
+      )
+    },
+    { id: 'publicationType', label: 'Type', minWidth: 120 },
+    {
+      id: 'indexing',
+      label: 'Indexing',
+      minWidth: 160,
+      format: (val, row) => (
+        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.5 }}>
+          <Chip label={val || '—'} size="small" color="primary" variant="outlined" sx={{ height: 22 }} />
+          {row.quartile && row.quartile !== 'NA' && (
+            <Chip label={row.quartile} size="small" sx={{ bgcolor: '#e3f2fd', height: 22, fontWeight: 600 }} />
+          )}
+        </Box>
+      )
+    },
+    {
+      id: 'impactFactor',
+      label: 'Impact Factor',
+      minWidth: 120,
+      format: (val) => val > 0 ? val : '—'
+    },
+    {
+      id: 'link',
+      label: 'Link',
+      minWidth: 80,
+      align: 'center',
+      disableFilter: true,
+      disableSort: true,
+      format: (val) => val ? (
+        <IconButton href={val} target="_blank" size="small" color="secondary" title="Open Link">
+          <LaunchIcon fontSize="small" />
+        </IconButton>
+      ) : (
+        <Typography variant="caption" color="textSecondary">—</Typography>
+      )
+    }
+  ], []);
+
+  const renderRowActions = (row: any) => (
+    <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.5 }}>
+      <Tooltip title="Edit">
+        <IconButton color="primary" size="small" onClick={() => handleEdit(row)}>
+          <EditIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
+      <Tooltip title="Delete">
+        <IconButton color="error" size="small" onClick={() => handleDelete(row.id)}>
+          <DeleteIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
+    </Box>
+  );
+
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 3 }}>
-        <Typography variant="h6" color="primary">Research Publications</Typography>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => { resetForm(); setOpen(true); }}>
-          Add Publication
-        </Button>
-      </Box>
-
-      {/* TABLE VIEW */}
-      <TableContainer component={Paper} variant="outlined">
-        <Table size="small">
-          <TableHead sx={{ bgcolor: 'grey.100' }}>
-            <TableRow>
-              <TableCell><strong>Year</strong></TableCell>
-              <TableCell><strong>Title & Journal</strong></TableCell>
-              <TableCell><strong>Type</strong></TableCell>
-              <TableCell><strong>Indexing</strong></TableCell>
-              <TableCell><strong>Impact</strong></TableCell>
-              <TableCell><strong>Link</strong></TableCell>
-              <TableCell><strong>Action</strong></TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {publications.map((row) => (
-              <TableRow key={row.id} hover>
-                <TableCell>{row.academicYear}</TableCell>
-                <TableCell sx={{ maxWidth: 350 }}>
-                  <Typography variant="body2" fontWeight="bold" sx={{ lineHeight: 1.2, mb: 0.5 }}>
-                    {row.title}
-                  </Typography>
-                  <Typography variant="caption" display="block" color="textPrimary">
-                    {row.publicationName}{row.publisherName ? ` • ${row.publisherName}` : ''}
-                  </Typography>
-                  <Typography variant="caption" color="textSecondary">
-                    Vol: {row.volume || '-'}, Issue: {row.issue || '-'}, pp: {row.pages || '-'}
-                  </Typography>
-                </TableCell>
-                <TableCell>{row.publicationType}</TableCell>
-                <TableCell>
-                  <Chip label={row.indexing} size="small" color="primary" variant="outlined" />
-                  {row.quartile && row.quartile !== 'NA' && (
-                    <Chip label={row.quartile} size="small" sx={{ ml: 0.5, bgcolor: '#e3f2fd' }} />
-                  )}
-                </TableCell>
-                <TableCell>{row.impactFactor > 0 ? row.impactFactor : '-'}</TableCell>
-                <TableCell>
-                  {row.link && (
-                    <IconButton href={row.link} target="_blank" size="small" color="secondary" title="Open Link">
-                      <LaunchIcon fontSize="small" />
-                    </IconButton>
-                  )}
-                </TableCell>
-                <TableCell>
-                  <Tooltip title="Edit">
-                    <IconButton color="primary" size="small" onClick={() => handleEdit(row)}>
-                      <EditIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip title="Delete">
-                    <IconButton color="error" size="small" onClick={() => handleDelete(row.id)}>
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                </TableCell>
-              </TableRow>
-            ))}
-            {publications.length === 0 && <TableRow><TableCell colSpan={7} align="center" sx={{ py: 3 }}>No publications found.</TableCell></TableRow>}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      <FilterableDataTable
+        title="Research Publications"
+        columns={columns}
+        data={publications}
+        emptyMessage="No publications found."
+        topAction={
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => { resetForm(); setOpen(true); }} sx={{ textTransform: 'none', borderRadius: 2 }}>
+            Add Publication
+          </Button>
+        }
+        rowActions={renderRowActions}
+      />
 
       {/* FULL SCREEN DIALOG FOR 23 FIELDS */}
       <Dialog open={open} onClose={handleClose} maxWidth="lg" fullWidth>

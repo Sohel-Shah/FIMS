@@ -1,8 +1,7 @@
 // client/src/pages/profile/sections/Patents.tsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
-  Box, Button, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  Paper, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
+  Box, Button, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
   MenuItem, Typography, Divider, Tooltip, Chip
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
@@ -13,8 +12,8 @@ import AttachFileIcon from '@mui/icons-material/AttachFile';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store/store';
-
 import { useProfile } from '../ProfileContext';
+import FilterableDataTable, { type FilterableColumn } from '../../../components/FilterableDataTable';
 
 const PATENT_TYPES = ["National", "International", "Utility", "Design"];
 const STATUS_OPTIONS = ["Filed", "Published", "Granted"];
@@ -152,100 +151,132 @@ const Patents = () => {
     resetForm();
   };
 
+  const columns: FilterableColumn<any>[] = useMemo(() => [
+    { id: 'academicYear', label: 'Academic Year', minWidth: 120, getValue: (row) => row.academicYear || '—' },
+    {
+      id: 'patentTitle',
+      label: 'Title & App No.',
+      minWidth: 280,
+      getValue: (row) => `${row.patentTitle || row.title || ''} ${row.applicationNo || ''}`.trim(),
+      format: (_, row) => (
+        <Box sx={{ maxWidth: 280 }}>
+          <Typography variant="body2" fontWeight="bold">
+            {row.patentTitle || row.title}
+          </Typography>
+          <Typography variant="caption" color="textSecondary" display="block">
+            App No: {row.applicationNo || '—'} | {row.patentAgency || row.country || 'India'}
+          </Typography>
+        </Box>
+      )
+    },
+    {
+      id: 'patentType',
+      label: 'Type',
+      minWidth: 120,
+      getValue: (row) => row.patentType || 'National',
+      format: (val) => <Chip label={val || 'National'} size="small" variant="outlined" color="primary" sx={{ height: 22 }} />
+    },
+    {
+      id: 'status',
+      label: 'Status',
+      minWidth: 110,
+      getValue: (row) => row.currentStatus || row.status || 'Filed',
+      format: (val) => (
+        <Chip
+          label={val || 'Filed'}
+          size="small"
+          color={val === 'Granted' ? 'success' : (val === 'Published' ? 'info' : 'warning')}
+          sx={{ height: 22, fontWeight: 600 }}
+        />
+      )
+    },
+    {
+      id: 'patentNo',
+      label: 'Patent No. / Granted',
+      minWidth: 160,
+      getValue: (row) => row.patentNo || '—',
+      format: (_, row) => (
+        row.patentNo ? (
+          <Box>
+            <Typography variant="body2" fontWeight="bold">No: {row.patentNo}</Typography>
+            {row.grantedDate && (
+              <Typography variant="caption" color="success.main" display="block">
+                Granted: {row.grantedDate.split('T')[0]}
+              </Typography>
+            )}
+          </Box>
+        ) : (
+          <Typography variant="caption" color="textSecondary">—</Typography>
+        )
+      )
+    },
+    {
+      id: 'inventors',
+      label: 'Inventors',
+      minWidth: 150,
+      getValue: (row) => row.facultyPI || row.inventors || '—',
+      format: (val) => <Typography variant="caption">{val}</Typography>
+    },
+    {
+      id: 'dates',
+      label: 'Dates',
+      minWidth: 140,
+      disableFilter: true,
+      format: (_, row) => (
+        <Box>
+          <Typography variant="caption" display="block">Filed: {row.fileDate?.split('T')[0] || '—'}</Typography>
+          {row.publishedDate && <Typography variant="caption" display="block">Pub: {row.publishedDate?.split('T')[0]}</Typography>}
+        </Box>
+      )
+    },
+    {
+      id: 'proofUrl',
+      label: 'Proof',
+      minWidth: 80,
+      align: 'center',
+      disableFilter: true,
+      disableSort: true,
+      format: (val) => val ? (
+        <Tooltip title="View Proof Document">
+          <IconButton href={`/${val.replace(/^\/+/, '')}`} target="_blank" size="small" color="primary">
+            <AttachFileIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      ) : (
+        <Typography variant="caption" color="textSecondary">—</Typography>
+      )
+    }
+  ], []);
+
+  const renderRowActions = (row: any) => (
+    <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.5 }}>
+      <Tooltip title="Edit">
+        <IconButton color="primary" size="small" onClick={() => handleEdit(row)}>
+          <EditIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
+      <Tooltip title="Delete">
+        <IconButton color="error" size="small" onClick={() => handleDelete(row.id)}>
+          <DeleteIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
+    </Box>
+  );
+
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 3 }}>
-        <Typography variant="h6" color="primary" fontWeight="bold">Patents &amp; IPR</Typography>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => { resetForm(); setOpen(true); }}>
-          Add Patent Details
-        </Button>
-      </Box>
-
-      <TableContainer component={Paper} variant="outlined">
-        <Table size="small">
-          <TableHead sx={{ bgcolor: 'grey.100' }}>
-            <TableRow>
-              <TableCell><strong>Academic Year</strong></TableCell>
-              <TableCell><strong>Title &amp; App No.</strong></TableCell>
-              <TableCell><strong>Type</strong></TableCell>
-              <TableCell><strong>Status</strong></TableCell>
-              <TableCell><strong>Patent No. / Granted</strong></TableCell>
-              <TableCell><strong>Inventors</strong></TableCell>
-              <TableCell><strong>Dates</strong></TableCell>
-              <TableCell><strong>Proof</strong></TableCell>
-              <TableCell><strong>Action</strong></TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {patents.map((row) => (
-              <TableRow key={row.id} hover>
-                <TableCell>{row.academicYear || '-'}</TableCell>
-                <TableCell sx={{ maxWidth: 260 }}>
-                  <Typography variant="body2" fontWeight="bold">
-                    {row.patentTitle || row.title}
-                  </Typography>
-                  <Typography variant="caption" color="textSecondary">
-                    App No: {row.applicationNo || '-'} | {row.patentAgency || row.country || 'India'}
-                  </Typography>
-                </TableCell>
-                <TableCell>
-                  <Chip label={row.patentType || 'National'} size="small" variant="outlined" color="primary" />
-                </TableCell>
-                <TableCell>
-                  <Typography variant="body2" color={(row.currentStatus || row.status) === 'Granted' ? 'success.main' : 'textPrimary'} fontWeight="bold">
-                    {row.currentStatus || row.status}
-                  </Typography>
-                </TableCell>
-                <TableCell>
-                  {row.patentNo ? (
-                    <Box>
-                      <Typography variant="body2" fontWeight="bold">No: {row.patentNo}</Typography>
-                      {row.grantedDate && (
-                        <Typography variant="caption" color="success.main" display="block">
-                          Granted: {row.grantedDate.split('T')[0]}
-                        </Typography>
-                      )}
-                    </Box>
-                  ) : (
-                    <Typography variant="caption" color="textSecondary">—</Typography>
-                  )}
-                </TableCell>
-                <TableCell sx={{ maxWidth: 180 }}>
-                  <Typography variant="caption">{row.facultyPI || row.inventors || '-'}</Typography>
-                </TableCell>
-                <TableCell>
-                  <Typography variant="caption" display="block">Filed: {row.fileDate?.split('T')[0]}</Typography>
-                  {row.publishedDate && <Typography variant="caption" display="block">Pub: {row.publishedDate?.split('T')[0]}</Typography>}
-                </TableCell>
-                <TableCell>
-                  {row.proofUrl ? (
-                    <Tooltip title="View Proof Document">
-                      <IconButton href={`/${row.proofUrl.replace(/^\/+/, '')}`} target="_blank" size="small" color="primary">
-                        <AttachFileIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                  ) : (
-                    <Typography variant="caption" color="textSecondary">—</Typography>
-                  )}
-                </TableCell>
-                <TableCell>
-                  <Tooltip title="Edit">
-                    <IconButton color="primary" size="small" onClick={() => handleEdit(row)}>
-                      <EditIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip title="Delete">
-                    <IconButton color="error" size="small" onClick={() => handleDelete(row.id)}>
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                </TableCell>
-              </TableRow>
-            ))}
-            {patents.length === 0 && <TableRow><TableCell colSpan={9} align="center" sx={{ py: 3 }}>No patents found.</TableCell></TableRow>}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      <FilterableDataTable
+        title="Patents &amp; IPR"
+        columns={columns}
+        data={patents}
+        emptyMessage="No patents found."
+        topAction={
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => { resetForm(); setOpen(true); }} sx={{ textTransform: 'none', borderRadius: 2 }}>
+            Add Patent Details
+          </Button>
+        }
+        rowActions={renderRowActions}
+      />
 
       <Dialog open={open} onClose={handleClose} maxWidth="md" fullWidth>
         <DialogTitle sx={{ bgcolor: '#f5f5f5', borderBottom: '1px solid #ddd' }}>

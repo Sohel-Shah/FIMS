@@ -1,8 +1,7 @@
 // client/src/pages/profile/sections/Training.tsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
-  Box, Button, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  Paper, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
+  Box, Button, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
   MenuItem, Typography, Tooltip, Chip, Divider
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
@@ -13,8 +12,8 @@ import AttachFileIcon from '@mui/icons-material/AttachFile';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store/store';
-
 import { useProfile } from '../ProfileContext';
+import FilterableDataTable, { type FilterableColumn } from '../../../components/FilterableDataTable';
 
 const EVENT_TYPES = [
   "FDP",
@@ -228,96 +227,124 @@ const Training = () => {
     resetForm();
   };
 
+  const columns: FilterableColumn<any>[] = useMemo(() => [
+    {
+      id: 'name',
+      label: 'Event Name',
+      minWidth: 240,
+      format: (_, row) => (
+        <Box sx={{ maxWidth: 260 }}>
+          <Typography variant="body2" fontWeight="bold">
+            {row.name}
+          </Typography>
+          {row.expertName && (
+            <Typography variant="caption" color="textSecondary" display="block">
+              Expert: {row.expertName} {row.expertDesignation ? `(${row.expertDesignation})` : ''}
+            </Typography>
+          )}
+          {row.noOfParticipants && (
+            <Typography variant="caption" color="primary" display="block">
+              Participants: {row.noOfParticipants} ({row.beneficiaries || 'All'})
+            </Typography>
+          )}
+        </Box>
+      )
+    },
+    {
+      id: 'type',
+      label: 'Type',
+      minWidth: 120,
+      getValue: (row) => row.type === 'Other' && row.otherType ? row.otherType : row.type,
+      format: (val) => <Chip label={val || 'FDP'} size="small" variant="outlined" color="primary" sx={{ height: 22 }} />
+    },
+    {
+      id: 'role',
+      label: 'Your Role',
+      minWidth: 140,
+      getValue: (row) => row.role || 'Organizer'
+    },
+    {
+      id: 'location',
+      label: 'Location',
+      minWidth: 120,
+      getValue: (row) => row.location || '—'
+    },
+    {
+      id: 'organizer',
+      label: 'Organizer',
+      minWidth: 180,
+      getValue: (row) => row.organizer || '—'
+    },
+    {
+      id: 'dates',
+      label: 'Dates',
+      minWidth: 150,
+      disableFilter: true,
+      format: (_, row) => (
+        <Typography variant="caption">
+          {row.startDate ? row.startDate.split('T')[0] : '—'}
+          {row.endDate && row.endDate !== row.startDate ? ` to ${row.endDate.split('T')[0]}` : ''}
+        </Typography>
+      )
+    },
+    {
+      id: 'durationDays',
+      label: 'Duration',
+      minWidth: 110,
+      getValue: (row) => `${row.durationDays || 1} ${Number(row.durationDays) === 1 ? 'Day' : 'Days'}`
+    },
+    {
+      id: 'proofUrl',
+      label: 'Proof',
+      minWidth: 80,
+      align: 'center',
+      disableFilter: true,
+      disableSort: true,
+      format: (val) => val ? (
+        <Tooltip title="View Proof Document">
+          <IconButton href={`/${val.replace(/^\/+/, '')}`} target="_blank" size="small" color="primary">
+            <AttachFileIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      ) : (
+        <Typography variant="caption" color="textSecondary">—</Typography>
+      )
+    }
+  ], []);
+
+  const renderRowActions = (row: any) => (
+    <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.5 }}>
+      <Tooltip title="Edit">
+        <IconButton color="primary" size="small" onClick={() => handleEdit(row)}>
+          <EditIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
+      <Tooltip title="Delete">
+        <IconButton color="error" size="small" onClick={() => handleDelete(row.id)}>
+          <DeleteIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
+    </Box>
+  );
+
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-        <Typography variant="h6" color="primary" fontWeight="bold">Training / FDPs / STTPs</Typography>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => { resetForm(); setOpen(true); }}>
-          Add Event
-        </Button>
-      </Box>
-      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2 }}>
+      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
         Use &quot;Organizer&quot; or &quot;Organized by Self/Department&quot; for FDP/STTP your department ran (NBA 6.1.5). Use &quot;Resource Person&quot; or &quot;Participant&quot; for events held elsewhere (NBA 6.1.2).
       </Typography>
 
-      <TableContainer component={Paper} variant="outlined">
-        <Table size="small">
-          <TableHead sx={{ bgcolor: 'grey.100' }}>
-            <TableRow>
-              <TableCell><strong>Event Name</strong></TableCell>
-              <TableCell><strong>Type</strong></TableCell>
-              <TableCell><strong>Your Role</strong></TableCell>
-              <TableCell><strong>Location</strong></TableCell>
-              <TableCell><strong>Organizer</strong></TableCell>
-              <TableCell><strong>Dates</strong></TableCell>
-              <TableCell><strong>Duration</strong></TableCell>
-              <TableCell><strong>Proof</strong></TableCell>
-              <TableCell><strong>Action</strong></TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {events.map((row) => (
-              <TableRow key={row.id} hover>
-                <TableCell sx={{ maxWidth: 220 }}>
-                  <Typography variant="body2" fontWeight="bold">
-                    {row.name}
-                  </Typography>
-                  {row.expertName && (
-                    <Typography variant="caption" color="textSecondary" display="block">
-                      Expert: {row.expertName} {row.expertDesignation ? `(${row.expertDesignation})` : ''}
-                    </Typography>
-                  )}
-                  {row.noOfParticipants && (
-                    <Typography variant="caption" color="primary" display="block">
-                      Participants: {row.noOfParticipants} ({row.beneficiaries || 'All'})
-                    </Typography>
-                  )}
-                </TableCell>
-                <TableCell>
-                  <Chip
-                    label={row.type === 'Other' && row.otherType ? row.otherType : row.type}
-                    size="small"
-                    variant="outlined"
-                    color="primary"
-                  />
-                </TableCell>
-                <TableCell>{row.role || 'Organizer'}</TableCell>
-                <TableCell>{row.location || '-'}</TableCell>
-                <TableCell>{row.organizer || '-'}</TableCell>
-                <TableCell>
-                  {row.startDate && row.startDate.split('T')[0]}
-                  {row.endDate && row.endDate !== row.startDate ? ` to ${row.endDate.split('T')[0]}` : ''}
-                </TableCell>
-                <TableCell>{row.durationDays || 1} {Number(row.durationDays) === 1 ? 'Day' : 'Days'}</TableCell>
-                <TableCell>
-                  {row.proofUrl ? (
-                    <Tooltip title="View Proof Document">
-                      <IconButton href={`/${row.proofUrl.replace(/^\/+/, '')}`} target="_blank" size="small" color="primary">
-                        <AttachFileIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                  ) : (
-                    <Typography variant="caption" color="textSecondary">—</Typography>
-                  )}
-                </TableCell>
-                <TableCell>
-                  <Tooltip title="Edit">
-                    <IconButton color="primary" size="small" onClick={() => handleEdit(row)}>
-                      <EditIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip title="Delete">
-                    <IconButton color="error" size="small" onClick={() => handleDelete(row.id)}>
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                </TableCell>
-              </TableRow>
-            ))}
-            {events.length === 0 && <TableRow><TableCell colSpan={9} align="center" sx={{ py: 3 }}>No events found.</TableCell></TableRow>}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      <FilterableDataTable
+        title="Training / FDPs / STTPs"
+        columns={columns}
+        data={events}
+        emptyMessage="No events found."
+        topAction={
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => { resetForm(); setOpen(true); }} sx={{ textTransform: 'none', borderRadius: 2 }}>
+            Add Event
+          </Button>
+        }
+        rowActions={renderRowActions}
+      />
 
       {/* ADD / EDIT DIALOG */}
       <Dialog open={open} onClose={handleClose} maxWidth="md" fullWidth>

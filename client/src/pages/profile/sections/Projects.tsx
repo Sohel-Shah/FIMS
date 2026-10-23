@@ -1,8 +1,7 @@
 // client/src/pages/profile/sections/Projects.tsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
-  Box, Button, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  Paper, IconButton, Dialog, DialogTitle, DialogContent, DialogActions,
+  Box, Button, IconButton, Dialog, DialogTitle, DialogContent, DialogActions,
   TextField, MenuItem, Typography, Chip, Divider, Tooltip
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
@@ -14,6 +13,7 @@ import ImageIcon from '@mui/icons-material/Image';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store/store';
+import FilterableDataTable, { type FilterableColumn } from '../../../components/FilterableDataTable';
 
 // NBA Criterion 6.2.4 / 6.2.6
 const CATEGORIES = ["Sponsored Research", "Seed Money", "Grant-in-Aid", "Other Research"];
@@ -183,93 +183,129 @@ const Projects = () => {
     resetForm();
   };
 
+  const columns: FilterableColumn<any>[] = useMemo(() => [
+    {
+      id: 'projectTitle',
+      label: 'Title',
+      minWidth: 240,
+      format: (val) => <Typography variant="body2" fontWeight="bold">{val}</Typography>
+    },
+    {
+      id: 'category',
+      label: 'Category',
+      minWidth: 150,
+      format: (val) => <Chip label={val || 'Sponsored Research'} size="small" variant="outlined" color="secondary" sx={{ height: 22 }} />
+    },
+    {
+      id: 'fundingAgency',
+      label: 'Agency & Amount',
+      minWidth: 190,
+      getValue: (row) => `${row.fundingAgency || ''} ₹ ${Number(row.amount || 0).toLocaleString('en-IN')}`,
+      format: (_, row) => (
+        <Box>
+          <Typography variant="body2">{row.fundingAgency || '—'}</Typography>
+          <Typography variant="caption" fontWeight="bold" color="success.main" display="block">
+            ₹ {Number(row.amount || 0).toLocaleString('en-IN')}
+          </Typography>
+        </Box>
+      )
+    },
+    {
+      id: 'role',
+      label: 'Role',
+      minWidth: 150,
+      getValue: (row) => `${row.role || ''} ${row.facultyIncharge || ''}`,
+      format: (_, row) => (
+        <Box>
+          <Typography variant="caption" display="block">{row.facultyIncharge || 'Faculty'} ({row.role || 'PI'})</Typography>
+          {row.coPiFaculty && <Typography variant="caption" color="textSecondary">Co-PI: {row.coPiFaculty}</Typography>}
+        </Box>
+      )
+    },
+    {
+      id: 'status',
+      label: 'Status',
+      minWidth: 110,
+      format: (val) => (
+        <Chip
+          label={val || 'Ongoing'}
+          size="small"
+          color={val === 'Ongoing' ? 'warning' : (val === 'Completed' ? 'success' : 'default')}
+          sx={{ height: 22, fontWeight: 600 }}
+        />
+      )
+    },
+    {
+      id: 'duration',
+      label: 'Duration',
+      minWidth: 160,
+      disableFilter: true,
+      format: (_, row) => (
+        <Typography variant="caption">
+          {row.durationFrom ? row.durationFrom.split('T')[0] : '—'} to {row.durationTo ? row.durationTo.split('T')[0] : 'Present'}
+        </Typography>
+      )
+    },
+    {
+      id: 'docs',
+      label: 'Docs',
+      minWidth: 80,
+      align: 'center',
+      disableFilter: true,
+      disableSort: true,
+      format: (_, row) => (
+        <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.5 }}>
+          {row.hyperlinkDoc && (
+            <Tooltip title="View Document">
+              <IconButton href={`/${row.hyperlinkDoc.replace(/^\/+/, '')}`} target="_blank" size="small" color="primary">
+                <AttachFileIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+          {row.photos && row.photos.length > 0 && (
+            <Tooltip title={`${row.photos.length} Photos`}>
+              <IconButton size="small" color="secondary">
+                <ImageIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+          {!row.hyperlinkDoc && (!row.photos || row.photos.length === 0) && (
+            <Typography variant="caption" color="textSecondary">—</Typography>
+          )}
+        </Box>
+      )
+    }
+  ], []);
+
+  const renderRowActions = (row: any) => (
+    <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.5 }}>
+      <Tooltip title="Edit">
+        <IconButton color="primary" size="small" onClick={() => handleEdit(row)}>
+          <EditIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
+      <Tooltip title="Delete">
+        <IconButton color="error" size="small" onClick={() => handleDelete(row.id)}>
+          <DeleteIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
+    </Box>
+  );
+
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 3 }}>
-        <Typography variant="h6" color="primary" fontWeight="bold">Sponsored &amp; Research Projects</Typography>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => { resetForm(); setOpen(true); }}>
-          Add Project
-        </Button>
-      </Box>
-
-      {/* TABLE VIEW */}
-      <TableContainer component={Paper} variant="outlined">
-        <Table size="small">
-          <TableHead sx={{ bgcolor: 'grey.100' }}>
-            <TableRow>
-              <TableCell><strong>Title</strong></TableCell>
-              <TableCell><strong>Category</strong></TableCell>
-              <TableCell><strong>Agency & Amount</strong></TableCell>
-              <TableCell><strong>Role</strong></TableCell>
-              <TableCell><strong>Status</strong></TableCell>
-              <TableCell><strong>Duration</strong></TableCell>
-              <TableCell><strong>Docs</strong></TableCell>
-              <TableCell><strong>Action</strong></TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {projects.map((row) => (
-              <TableRow key={row.id} hover>
-                <TableCell sx={{ maxWidth: 220 }}>
-                  <Typography variant="body2" fontWeight="bold">
-                    {row.projectTitle}
-                  </Typography>
-                </TableCell>
-                <TableCell>
-                  <Chip label={row.category} size="small" variant="outlined" color="secondary" />
-                </TableCell>
-                <TableCell>
-                  <Typography variant="body2">{row.fundingAgency}</Typography>
-                  <Typography variant="caption" fontWeight="bold" color="success.main">
-                    ₹ {Number(row.amount || 0).toLocaleString('en-IN')}
-                  </Typography>
-                </TableCell>
-                <TableCell>
-                  <Typography variant="caption" display="block">{row.facultyIncharge} ({row.role})</Typography>
-                  {row.coPiFaculty && <Typography variant="caption" color="textSecondary">Co-PI: {row.coPiFaculty}</Typography>}
-                </TableCell>
-                <TableCell>
-                  <Chip label={row.status} size="small" color={row.status === 'Ongoing' ? 'success' : 'default'} variant="outlined" />
-                </TableCell>
-                <TableCell>
-                  {row.durationFrom && row.durationFrom.split('T')[0]} to {row.durationTo ? row.durationTo.split('T')[0] : 'Present'}
-                </TableCell>
-                <TableCell>
-                  <Box sx={{ display: 'flex', gap: 1 }}>
-                    {row.hyperlinkDoc && (
-                      <Tooltip title="View Document">
-                        <IconButton href={`/${row.hyperlinkDoc.replace(/^\/+/, '')}`} target="_blank" size="small" color="primary">
-                          <AttachFileIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-                    )}
-                    {row.photos && row.photos.length > 0 && (
-                      <Tooltip title={`${row.photos.length} Photos`}>
-                        <IconButton size="small" color="secondary">
-                          <ImageIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-                    )}
-                  </Box>
-                </TableCell>
-                <TableCell>
-                  <Tooltip title="Edit">
-                    <IconButton color="primary" size="small" onClick={() => handleEdit(row)}>
-                      <EditIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip title="Delete">
-                    <IconButton color="error" size="small" onClick={() => handleDelete(row.id)}>
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                </TableCell>
-              </TableRow>
-            ))}
-            {projects.length === 0 && <TableRow><TableCell colSpan={8} align="center" sx={{ py: 3 }}>No projects found.</TableCell></TableRow>}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      <FilterableDataTable
+        title="Sponsored &amp; Research Projects"
+        columns={columns}
+        data={projects}
+        emptyMessage="No projects found."
+        topAction={
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => { resetForm(); setOpen(true); }} sx={{ textTransform: 'none', borderRadius: 2 }}>
+            Add Project
+          </Button>
+        }
+        rowActions={renderRowActions}
+      />
 
       {/* DIALOG FORM */}
       <Dialog open={open} onClose={handleClose} maxWidth="md" fullWidth>

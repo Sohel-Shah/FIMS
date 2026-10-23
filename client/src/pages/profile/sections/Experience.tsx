@@ -1,8 +1,7 @@
 // client/src/pages/profile/sections/Experience.tsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
-  Box, Button, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  Paper, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
+  Box, Button, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
   MenuItem, Checkbox, FormControlLabel, Tooltip, Typography, Chip
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
@@ -15,6 +14,7 @@ import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store/store';
 import { useProfile } from '../ProfileContext';
+import FilterableDataTable, { type FilterableColumn } from '../../../components/FilterableDataTable';
 
 interface Experience {
   id: string;
@@ -165,6 +165,55 @@ const Experience = () => {
     return dateStr.split('T')[0];
   };
 
+  const experienceColumns: FilterableColumn<Experience>[] = useMemo(() => [
+    {
+      id: 'organization',
+      label: 'Organization',
+      getValue: (row: Experience) => row.organization,
+      renderCell: (row: Experience) => <Typography sx={{ fontWeight: 500 }}>{row.organization}</Typography>,
+    },
+    {
+      id: 'designation',
+      label: 'Designation',
+      getValue: (row: Experience) => row.designation,
+    },
+    {
+      id: 'type',
+      label: 'Type',
+      getValue: (row: Experience) => row.type,
+      renderCell: (row: Experience) => <Chip label={row.type} size="small" variant="outlined" color="primary" />,
+    },
+    {
+      id: 'duration',
+      label: 'Duration',
+      getValue: (row: Experience) => `${formatDate(row.startDate)} to ${formatDate(row.endDate)}`,
+      renderCell: (row: Experience) => `${formatDate(row.startDate)} to ${formatDate(row.endDate)}`,
+    },
+    {
+      id: 'proofUrl',
+      label: 'Attachment',
+      align: 'center',
+      filterDisabled: true,
+      sortable: false,
+      renderCell: (row: Experience) => row.proofUrl ? (
+        <Tooltip title="View / Download Experience Letter">
+          <IconButton
+            component="a"
+            href={getFileUrl(row.proofUrl)}
+            target="_blank"
+            rel="noopener noreferrer"
+            color="primary"
+            size="small"
+          >
+            <AttachFileIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      ) : (
+        <Typography variant="caption" color="textSecondary">—</Typography>
+      ),
+    },
+  ], []);
+
   return (
     <Box>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
@@ -181,69 +230,26 @@ const Experience = () => {
         </Button>
       </Box>
 
-      <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }}>
-        <Table>
-          <TableHead sx={{ bgcolor: 'grey.100' }}>
-            <TableRow>
-              <TableCell><strong>Organization</strong></TableCell>
-              <TableCell><strong>Designation</strong></TableCell>
-              <TableCell><strong>Type</strong></TableCell>
-              <TableCell><strong>Duration</strong></TableCell>
-              <TableCell align="center"><strong>Attachment</strong></TableCell>
-              <TableCell align="center"><strong>Action</strong></TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {exps.map((row) => (
-              <TableRow key={row.id} hover>
-                <TableCell sx={{ fontWeight: 500 }}>{row.organization}</TableCell>
-                <TableCell>{row.designation}</TableCell>
-                <TableCell>
-                  <Chip label={row.type} size="small" variant="outlined" color="primary" />
-                </TableCell>
-                <TableCell>{formatDate(row.startDate)} to {formatDate(row.endDate)}</TableCell>
-                <TableCell align="center">
-                  {row.proofUrl ? (
-                    <Tooltip title="View / Download Experience Letter">
-                      <IconButton
-                        component="a"
-                        href={getFileUrl(row.proofUrl)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        color="primary"
-                        size="small"
-                      >
-                        <AttachFileIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                  ) : (
-                    <Typography variant="caption" color="textSecondary">—</Typography>
-                  )}
-                </TableCell>
-                <TableCell align="center">
-                  <Tooltip title="Edit">
-                    <IconButton color="primary" size="small" onClick={() => handleEdit(row)}>
-                      <EditIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip title="Delete">
-                    <IconButton color="error" size="small" onClick={() => handleDelete(row.id)}>
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                </TableCell>
-              </TableRow>
-            ))}
-            {exps.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={6} align="center" sx={{ py: 3 }}>
-                  No experience records found.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      <FilterableDataTable
+        data={exps}
+        columns={experienceColumns}
+        rowKey="id"
+        emptyMessage="No experience records found."
+        rowActions={(row) => (
+          <>
+            <Tooltip title="Edit">
+              <IconButton color="primary" size="small" onClick={() => handleEdit(row)}>
+                <EditIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Delete">
+              <IconButton color="error" size="small" onClick={() => handleDelete(row.id)}>
+                <DeleteIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </>
+        )}
+      />
 
       <Dialog open={open} onClose={handleClose} maxWidth="md" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
         <DialogTitle sx={{ bgcolor: '#f5f5f5', borderBottom: '1px solid #ddd' }}>

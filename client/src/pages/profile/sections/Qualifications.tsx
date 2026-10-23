@@ -1,8 +1,7 @@
 // client/src/pages/profile/sections/Qualifications.tsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
-  Box, Button, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  Paper, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
+  Box, Button, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
   Tooltip, Typography
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
@@ -16,6 +15,7 @@ import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store/store';
 import { useProfile } from '../ProfileContext';
+import FilterableDataTable, { type FilterableColumn } from '../../../components/FilterableDataTable';
 
 interface Qualification {
   id: string;
@@ -162,73 +162,66 @@ const Qualifications = () => {
     resetForm();
   };
 
+  const columns: FilterableColumn<Qualification>[] = useMemo(() => [
+    { id: 'degree', label: 'Degree', minWidth: 150 },
+    { id: 'specialization', label: 'Specialization', minWidth: 170, format: (val) => val || '—' },
+    { id: 'university', label: 'University / Institute', minWidth: 220 },
+    { id: 'yearOfPassing', label: 'Year', minWidth: 110 },
+    {
+      id: 'proofUrl',
+      label: 'Attachment',
+      minWidth: 110,
+      align: 'center',
+      disableFilter: true,
+      disableSort: true,
+      format: (val) => val ? (
+        <Tooltip title="View / Download Degree Certificate">
+          <IconButton
+            component="a"
+            href={getFileUrl(val)}
+            target="_blank"
+            rel="noopener noreferrer"
+            color="primary"
+            size="small"
+          >
+            <AttachFileIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      ) : (
+        <Typography variant="caption" color="text.secondary">—</Typography>
+      )
+    }
+  ], []);
+
+  const renderRowActions = (row: Qualification) => (
+    <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.5 }}>
+      <Tooltip title="Edit">
+        <IconButton color="primary" size="small" onClick={() => handleEdit(row)}>
+          <EditIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
+      <Tooltip title="Delete">
+        <IconButton color="error" size="small" onClick={() => handleDelete(row.id)}>
+          <DeleteIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
+    </Box>
+  );
+
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => { resetForm(); setOpen(true); }}>
-          Add Degree
-        </Button>
-      </Box>
-
-      <TableContainer component={Paper} variant="outlined">
-        <Table>
-          <TableHead sx={{ bgcolor: 'grey.100' }}>
-            <TableRow>
-              <TableCell><strong>Degree</strong></TableCell>
-              <TableCell><strong>Specialization</strong></TableCell>
-              <TableCell><strong>University</strong></TableCell>
-              <TableCell><strong>Year</strong></TableCell>
-              <TableCell align="center"><strong>Attachment</strong></TableCell>
-              <TableCell align="center"><strong>Action</strong></TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {quals.map((row) => (
-              <TableRow key={row.id}>
-                <TableCell>{row.degree}</TableCell>
-                <TableCell>{row.specialization || '—'}</TableCell>
-                <TableCell>{row.university}</TableCell>
-                <TableCell>{row.yearOfPassing}</TableCell>
-                <TableCell align="center">
-                  {row.proofUrl ? (
-                    <Tooltip title="View / Download Degree Certificate">
-                      <IconButton
-                        component="a"
-                        href={getFileUrl(row.proofUrl)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        color="primary"
-                        size="small"
-                      >
-                        <AttachFileIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                  ) : (
-                    <Typography variant="caption" color="text.secondary">—</Typography>
-                  )}
-                </TableCell>
-                <TableCell align="center">
-                  <Tooltip title="Edit">
-                    <IconButton color="primary" size="small" onClick={() => handleEdit(row)}>
-                      <EditIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip title="Delete">
-                    <IconButton color="error" size="small" onClick={() => handleDelete(row.id)}>
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                </TableCell>
-              </TableRow>
-            ))}
-            {quals.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={6} align="center">No qualifications added yet.</TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      <FilterableDataTable<Qualification>
+        title="Academic Qualifications"
+        columns={columns}
+        data={quals}
+        emptyMessage="No qualifications added yet."
+        topAction={
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => { resetForm(); setOpen(true); }} sx={{ textTransform: 'none', borderRadius: 2 }}>
+            Add Degree
+          </Button>
+        }
+        rowActions={renderRowActions}
+      />
 
       <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
         <DialogTitle>{editingId ? "Edit Qualification" : "Add Qualification"}</DialogTitle>

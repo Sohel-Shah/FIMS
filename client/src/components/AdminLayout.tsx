@@ -86,7 +86,7 @@ const AdminLayout = () => {
       section: 'Academics Oversight',
       items: [
         { text: 'Department Sub-Branches', icon: <AccountTreeIcon />, path: '/admin/programs' },
-        { text: 'CO-PO Attainment & Planner', icon: <MenuBookIcon />, path: '/admin/copo-studio' },
+        { text: 'CO-PO Attainment', icon: <MenuBookIcon />, path: '/admin/copo-studio' },
         { text: 'Question Paper Approvals', icon: <FactCheckIcon />, path: '/admin/question-paper-approvals' },
         { text: 'Hall Tickets', icon: <ConfirmationNumberIcon />, path: '/admin/hall-tickets' },
         { text: 'Curriculum Oversight', icon: <AutoStoriesIcon />, path: '/admin/curriculum-oversight' },
@@ -141,7 +141,7 @@ const AdminLayout = () => {
       section: 'Academics Oversight',
       items: [
         { text: 'Department Sub-Branches', icon: <AccountTreeIcon />, path: '/admin/programs' },
-        { text: 'CO-PO Attainment & Planner', icon: <MenuBookIcon />, path: '/admin/copo-studio' },
+        { text: 'CO-PO Attainment', icon: <MenuBookIcon />, path: '/admin/copo-studio' },
         { text: 'Question Paper Approvals', icon: <FactCheckIcon />, path: '/admin/question-paper-approvals' },
         { text: 'Hall Tickets', icon: <ConfirmationNumberIcon />, path: '/admin/hall-tickets' },
         { text: 'Curriculum Oversight', icon: <AutoStoriesIcon />, path: '/admin/curriculum-oversight' },

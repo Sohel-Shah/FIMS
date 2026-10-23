@@ -432,4 +432,112 @@ router.get('/report/courses/:id/attainment', (req: Request, res: Response) => {
   });
 });
 
+// ==========================================
+// 4. /api/v2/copo/delegations ROUTES
+// ==========================================
+const DELEGATIONS_FILE = path.join(DATA_DIR, 'copo_delegations.json');
+
+const DEFAULT_DELEGATIONS = [
+  {
+    id: "del_default_superadmin",
+    name: "System Superadmin",
+    email: "superadmin@coeptech.ac.in",
+    department: "All Departments",
+    role: "GLOBAL_COPO_ADMIN",
+    roleLabel: "Global CO-PO Administrator",
+    scope: "Institutional-Wide",
+    permissions: "Full Access & Department Delegation",
+    status: "ACTIVE",
+    isDefault: true,
+    grantedAt: "2026-01-01T00:00:00.000Z"
+  },
+  {
+    id: "del_mech_hod",
+    name: "Dr. S. K. Patil",
+    email: "faculty@coeptech.ac.in",
+    department: "Mechanical Engineering",
+    role: "HOD_DELEGATE",
+    roleLabel: "Head of Department (HOD)",
+    scope: "Mechanical Engineering",
+    permissions: "Full Department Attainment & Faculty Allocation",
+    status: "ACTIVE",
+    isDefault: false,
+    grantedAt: "2026-07-01T00:00:00.000Z"
+  }
+];
+
+function getStoredDelegations(): any[] {
+  try {
+    if (fs.existsSync(DELEGATIONS_FILE)) {
+      const raw = fs.readFileSync(DELEGATIONS_FILE, 'utf-8');
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch (e) {
+    console.error('Error reading delegations:', e);
+  }
+  return DEFAULT_DELEGATIONS;
+}
+
+function saveStoredDelegations(list: any[]) {
+  try {
+    fs.writeFileSync(DELEGATIONS_FILE, JSON.stringify(list, null, 2), 'utf-8');
+  } catch (e) {
+    console.error('Error saving delegations:', e);
+  }
+}
+
+// GET /api/v2/copo/delegations
+router.get('/v2/copo/delegations', (req: Request, res: Response) => {
+  const delegations = getStoredDelegations();
+  const dept = req.query.department as string;
+  if (dept && dept !== 'ALL') {
+    const filtered = delegations.filter(d => d.isDefault || d.department === 'All Departments' || d.department === dept);
+    return res.json(filtered);
+  }
+  res.json(delegations);
+});
+
+// POST /api/v2/copo/delegations
+router.post('/v2/copo/delegations', (req: Request, res: Response) => {
+  try {
+    const { name, email, department, role, roleLabel, permissions } = req.body;
+    if (!email || !department) {
+      return res.status(400).json({ error: 'Email and department are required' });
+    }
+    const list = getStoredDelegations();
+    const newDelegation = {
+      id: `del_${Date.now()}`,
+      name: name || email.split('@')[0],
+      email: email.trim().toLowerCase(),
+      department: department.trim(),
+      role: role || 'HOD_DELEGATE',
+      roleLabel: roleLabel || (role === 'HOD_DELEGATE' ? 'Head of Department (HOD)' : 'Department CO-PO Coordinator'),
+      scope: department,
+      permissions: permissions || 'Department Full Access & Mapping',
+      status: 'ACTIVE',
+      isDefault: false,
+      grantedAt: new Date().toISOString()
+    };
+    list.push(newDelegation);
+    saveStoredDelegations(list);
+    res.status(201).json(newDelegation);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/v2/copo/delegations/:id
+router.delete('/v2/copo/delegations/:id', (req: Request, res: Response) => {
+  const { id } = req.params;
+  let list = getStoredDelegations();
+  const target = list.find(d => d.id === id);
+  if (target?.isDefault) {
+    return res.status(403).json({ error: 'Cannot revoke default global superadmin rights' });
+  }
+  list = list.filter(d => d.id !== id);
+  saveStoredDelegations(list);
+  res.json({ success: true, message: 'Delegation revoked successfully' });
+});
+
 export default router;

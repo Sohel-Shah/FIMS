@@ -864,20 +864,8 @@ export default function TeachFlow() {
                         <Admin st={st} user={user} dispatch={dispatch} />
                       )
                     } />
-                    <Route path="academic-planner" element={
-                      !isAdmin ? (
-                        <Navigate to={rootRedirect} replace />
-                      ) : (
-                        <AcademicPlanner token={token} user={user} basePath={basePath} />
-                      )
-                    } />
-                    <Route path="/academic-planner" element={
-                      !isAdmin ? (
-                        <Navigate to={rootRedirect} replace />
-                      ) : (
-                        <AcademicPlanner token={token} user={user} basePath={basePath} />
-                      )
-                    } />
+                    <Route path="academic-planner" element={<Navigate to="/admin/curriculum-oversight" replace />} />
+                    <Route path="/academic-planner" element={<Navigate to="/admin/curriculum-oversight" replace />} />
                     <Route path="*" element={<Navigate to={rootRedirect} replace />} />
                   </Routes>
                 </div>

@@ -1,9 +1,8 @@
 // client/src/pages/profile/sections/Mou.tsx
 // Section 14: Memorandum of Understanding (MoU) Details
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
-  Box, Button, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  Paper, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
+  Box, Button, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
   MenuItem, Typography, Divider, Tooltip, Chip, Autocomplete, InputAdornment,
   Card
 } from '@mui/material';
@@ -22,6 +21,7 @@ import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store/store';
 import { useProfile } from '../ProfileContext';
+import FilterableDataTable, { type FilterableColumn } from '../../../components/FilterableDataTable';
 
 // ---------------- Dropdown Constants ----------------
 const ORGANIZATION_TYPES = [
@@ -76,11 +76,33 @@ const getFileUrl = (path?: string) => {
   return clean.startsWith('/') ? clean : `/${clean}`;
 };
 
+export interface MouRecord {
+  id: string;
+  academicYear?: string;
+  collaboratingOrg: string;
+  contactPerson?: string;
+  contactPersonDesignation?: string;
+  organizationType?: string;
+  facultyCoordinator?: string;
+  coFacultyCoordinator?: string;
+  signingDate?: string;
+  expiryDate?: string;
+  validityDuration?: string;
+  status?: string;
+  financialCommitment?: number | string | null;
+  actualFundsReceived?: number | string | null;
+  studentsBenefited?: number | null;
+  facultyBenefited?: number | null;
+  signedMouUrl?: string | null;
+  activityReportUrls?: string[];
+  [key: string]: any;
+}
+
 export const Mou = () => {
   const { facultyId, profile, getApiUrl } = useProfile();
   const token = useSelector((state: RootState) => state.auth.token);
 
-  const [mous, setMous] = useState<any[]>([]);
+  const [mous, setMous] = useState<MouRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -321,6 +343,160 @@ export const Mou = () => {
     setAttachmentModalOpen(true);
   };
 
+  const mouColumns: FilterableColumn<MouRecord>[] = useMemo(() => [
+    {
+      id: 'academicYear',
+      label: 'Academic Year',
+      getValue: (row: MouRecord) => row.academicYear || 'N/A',
+      renderCell: (row: MouRecord) => <Chip label={row.academicYear || 'N/A'} size="small" variant="outlined" color="primary" />,
+    },
+    {
+      id: 'collaboratingOrg',
+      label: 'Collaborating Organization',
+      getValue: (row: MouRecord) => row.collaboratingOrg || '',
+      renderCell: (row: MouRecord) => (
+        <Box sx={{ maxWidth: 220 }}>
+          <Typography variant="subtitle2" fontWeight="bold">
+            {row.collaboratingOrg}
+          </Typography>
+          {row.contactPerson && (
+            <Typography variant="caption" color="textSecondary" display="block">
+              Contact: {row.contactPerson} {row.contactPersonDesignation ? `(${row.contactPersonDesignation})` : ''}
+            </Typography>
+          )}
+        </Box>
+      ),
+    },
+    {
+      id: 'organizationType',
+      label: 'Organization Type',
+      getValue: (row: MouRecord) => row.organizationType || 'Industry',
+      renderCell: (row: MouRecord) => (
+        <Chip
+          label={row.organizationType || 'Industry'}
+          size="small"
+          variant="outlined"
+          color="secondary"
+        />
+      ),
+    },
+    {
+      id: 'coordinator',
+      label: 'Coordinator(s)',
+      getValue: (row: MouRecord) => row.facultyCoordinator || 'N/A',
+      renderCell: (row: MouRecord) => (
+        <Box>
+          <Typography variant="body2" fontWeight={500}>
+            {row.facultyCoordinator || 'N/A'}
+          </Typography>
+          {row.coFacultyCoordinator && (
+            <Typography variant="caption" color="textSecondary" display="block">
+              Co-Coord: {row.coFacultyCoordinator}
+            </Typography>
+          )}
+        </Box>
+      ),
+    },
+    {
+      id: 'signingDate',
+      label: 'Signing & Expiry',
+      getValue: (row: MouRecord) => `${row.signingDate ? row.signingDate.split('T')[0] : 'N/A'} - ${row.expiryDate ? row.expiryDate.split('T')[0] : 'N/A'}`,
+      renderCell: (row: MouRecord) => (
+        <Box>
+          <Typography variant="caption" display="block">
+            <strong>Signed:</strong> {row.signingDate ? row.signingDate.split('T')[0] : 'N/A'}
+          </Typography>
+          <Typography variant="caption" display="block">
+            <strong>Expiry:</strong> {row.expiryDate ? row.expiryDate.split('T')[0] : 'N/A'}
+          </Typography>
+          {row.validityDuration && (
+            <Typography variant="caption" color="textSecondary" display="block">
+              Duration: {row.validityDuration}
+            </Typography>
+          )}
+        </Box>
+      ),
+    },
+    {
+      id: 'status',
+      label: 'Status',
+      getValue: (row: MouRecord) => row.status || 'Active',
+      renderCell: (row: MouRecord) => (
+        <Chip
+          label={row.status || 'Active'}
+          size="small"
+          color={getStatusColor(row.status)}
+          variant="filled"
+          sx={{ fontWeight: 600 }}
+        />
+      ),
+    },
+    {
+      id: 'financialCommitment',
+      label: 'Financial Commitment (₹)',
+      getValue: (row: MouRecord) => (row.financialCommitment != null ? String(row.financialCommitment) : '0'),
+      renderCell: (row: MouRecord) => (
+        row.financialCommitment != null && Number(row.financialCommitment) > 0 ? (
+          <Box>
+            <Typography variant="body2" fontWeight={600} color="primary.main">
+              ₹ {Number(row.financialCommitment).toLocaleString('en-IN')}
+            </Typography>
+            {row.actualFundsReceived != null && Number(row.actualFundsReceived) > 0 && (
+              <Typography variant="caption" color="textSecondary" display="block">
+                Received: ₹ {Number(row.actualFundsReceived).toLocaleString('en-IN')}
+              </Typography>
+            )}
+          </Box>
+        ) : (
+          <Typography variant="body2" color="textSecondary">
+            —
+          </Typography>
+        )
+      ),
+    },
+    {
+      id: 'beneficiaries',
+      label: 'Beneficiaries',
+      getValue: (row: MouRecord) => `Students: ${row.studentsBenefited ?? 0}, Faculty: ${row.facultyBenefited ?? 0}`,
+      renderCell: (row: MouRecord) => (
+        <Box>
+          <Typography variant="caption" display="block">
+            Students: <strong>{row.studentsBenefited ?? 0}</strong>
+          </Typography>
+          <Typography variant="caption" display="block">
+            Faculty: <strong>{row.facultyBenefited ?? 0}</strong>
+          </Typography>
+        </Box>
+      ),
+    },
+    {
+      id: 'attachments',
+      label: 'Attachments',
+      align: 'center',
+      filterDisabled: true,
+      sortable: false,
+      renderCell: (row: MouRecord) => {
+        const hasSignedDoc = Boolean(row.signedMouUrl);
+        const reportsCount = row.activityReportUrls?.length || 0;
+        const totalAttachments = (hasSignedDoc ? 1 : 0) + reportsCount;
+        return (
+          <Tooltip title="View Attachments (Signed MoU, Supporting Evidence & Reports)">
+            <Button
+              size="small"
+              variant={totalAttachments > 0 ? "outlined" : "text"}
+              color={totalAttachments > 0 ? "primary" : "inherit"}
+              startIcon={<AttachFileIcon fontSize="small" />}
+              onClick={() => handleOpenAttachments(row)}
+              sx={{ textTransform: 'none', fontSize: '0.78rem' }}
+            >
+              {totalAttachments > 0 ? `Files (${totalAttachments})` : 'None'}
+            </Button>
+          </Tooltip>
+        );
+      },
+    },
+  ], []);
+
   return (
     <Box sx={{ p: { xs: 1.5, sm: 3 } }}>
       {/* Header Banner */}
@@ -346,171 +522,45 @@ export const Mou = () => {
         </Button>
       </Box>
 
-      {/* Responsive Table View */}
-      <TableContainer component={Paper} elevation={1} sx={{ borderRadius: 2, overflow: 'hidden' }}>
-        <Table sx={{ minWidth: 800 }}>
-          <TableHead sx={{ bgcolor: '#f4f6f8' }}>
-            <TableRow>
-              <TableCell sx={{ fontWeight: 'bold' }}>Academic Year</TableCell>
-              <TableCell sx={{ fontWeight: 'bold' }}>Collaborating Organization</TableCell>
-              <TableCell sx={{ fontWeight: 'bold' }}>Organization Type</TableCell>
-              <TableCell sx={{ fontWeight: 'bold' }}>Coordinator(s)</TableCell>
-              <TableCell sx={{ fontWeight: 'bold' }}>Signing & Expiry</TableCell>
-              <TableCell sx={{ fontWeight: 'bold' }}>Status</TableCell>
-              <TableCell sx={{ fontWeight: 'bold' }}>Financial Commitment (₹)</TableCell>
-              <TableCell sx={{ fontWeight: 'bold' }}>Beneficiaries</TableCell>
-              <TableCell sx={{ fontWeight: 'bold', textAlign: 'center' }}>Attachments</TableCell>
-              <TableCell sx={{ fontWeight: 'bold', textAlign: 'center' }}>Actions</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {mous.map((row) => {
-              const hasSignedDoc = Boolean(row.signedMouUrl);
-              const reportsCount = row.activityReportUrls?.length || 0;
-              const totalAttachments = (hasSignedDoc ? 1 : 0) + reportsCount;
-
-              return (
-                <TableRow key={row.id} hover>
-                  <TableCell>
-                    <Chip label={row.academicYear || 'N/A'} size="small" variant="outlined" color="primary" />
-                  </TableCell>
-                  <TableCell sx={{ maxWidth: 220 }}>
-                    <Typography variant="subtitle2" fontWeight="bold">
-                      {row.collaboratingOrg}
-                    </Typography>
-                    {row.contactPerson && (
-                      <Typography variant="caption" color="textSecondary" display="block">
-                        Contact: {row.contactPerson} {row.contactPersonDesignation ? `(${row.contactPersonDesignation})` : ''}
-                      </Typography>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Chip
-                      label={row.organizationType || 'Industry'}
-                      size="small"
-                      variant="outlined"
-                      color="secondary"
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="body2" fontWeight={500}>
-                      {row.facultyCoordinator || 'N/A'}
-                    </Typography>
-                    {row.coFacultyCoordinator && (
-                      <Typography variant="caption" color="textSecondary" display="block">
-                        Co-Coord: {row.coFacultyCoordinator}
-                      </Typography>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="caption" display="block">
-                      <strong>Signed:</strong> {row.signingDate ? row.signingDate.split('T')[0] : 'N/A'}
-                    </Typography>
-                    <Typography variant="caption" display="block">
-                      <strong>Expiry:</strong> {row.expiryDate ? row.expiryDate.split('T')[0] : 'N/A'}
-                    </Typography>
-                    {row.validityDuration && (
-                      <Typography variant="caption" color="textSecondary" display="block">
-                        Duration: {row.validityDuration}
-                      </Typography>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Chip
-                      label={row.status || 'Active'}
-                      size="small"
-                      color={getStatusColor(row.status)}
-                      variant="filled"
-                      sx={{ fontWeight: 600 }}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    {row.financialCommitment != null && Number(row.financialCommitment) > 0 ? (
-                      <Box>
-                        <Typography variant="body2" fontWeight={600} color="primary.main">
-                          ₹ {Number(row.financialCommitment).toLocaleString('en-IN')}
-                        </Typography>
-                        {row.actualFundsReceived != null && Number(row.actualFundsReceived) > 0 && (
-                          <Typography variant="caption" color="textSecondary" display="block">
-                            Received: ₹ {Number(row.actualFundsReceived).toLocaleString('en-IN')}
-                          </Typography>
-                        )}
-                      </Box>
-                    ) : (
-                      <Typography variant="body2" color="textSecondary">
-                        —
-                      </Typography>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="caption" display="block">
-                      Students: <strong>{row.studentsBenefited ?? 0}</strong>
-                    </Typography>
-                    <Typography variant="caption" display="block">
-                      Faculty: <strong>{row.facultyBenefited ?? 0}</strong>
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="center">
-                    <Tooltip title="View Attachments (Signed MoU, Supporting Evidence & Reports)">
-                      <Button
-                        size="small"
-                        variant={totalAttachments > 0 ? "outlined" : "text"}
-                        color={totalAttachments > 0 ? "primary" : "inherit"}
-                        startIcon={<AttachFileIcon fontSize="small" />}
-                        onClick={() => handleOpenAttachments(row)}
-                        sx={{ textTransform: 'none', fontSize: '0.78rem' }}
-                      >
-                        {totalAttachments > 0 ? `Files (${totalAttachments})` : 'None'}
-                      </Button>
-                    </Tooltip>
-                  </TableCell>
-                  <TableCell align="center">
-                    <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.5 }}>
-                      <Tooltip title="View Attachments">
-                        <IconButton
-                          color="info"
-                          size="small"
-                          onClick={() => handleOpenAttachments(row)}
-                        >
-                          <VisibilityIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="Edit MoU">
-                        <IconButton
-                          color="primary"
-                          size="small"
-                          onClick={() => handleEdit(row)}
-                        >
-                          <EditIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="Delete MoU">
-                        <IconButton
-                          color="error"
-                          size="small"
-                          onClick={() => handleDelete(row.id)}
-                        >
-                          <DeleteIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-                    </Box>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-
-            {mous.length === 0 && !loading && (
-              <TableRow>
-                <TableCell colSpan={10} align="center" sx={{ py: 4 }}>
-                  <Typography variant="body1" color="textSecondary">
-                    No MoU records found. Click <strong>"Add MoU Details"</strong> above to register an MoU.
-                  </Typography>
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      {/* Responsive Filterable Data Table */}
+      <FilterableDataTable
+        data={mous}
+        columns={mouColumns}
+        loading={loading}
+        rowKey="id"
+        emptyMessage="No MoU records found. Click 'Add MoU Details' above to register an MoU."
+        rowActions={(row: MouRecord) => (
+          <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.5 }}>
+            <Tooltip title="View Attachments">
+              <IconButton
+                color="info"
+                size="small"
+                onClick={() => handleOpenAttachments(row)}
+              >
+                <VisibilityIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Edit MoU">
+              <IconButton
+                color="primary"
+                size="small"
+                onClick={() => handleEdit(row)}
+              >
+                <EditIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Delete MoU">
+              <IconButton
+                color="error"
+                size="small"
+                onClick={() => handleDelete(row.id)}
+              >
+                <DeleteIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </Box>
+        )}
+      />
 
       {/* ============================================================== */}
       {/* ADD / EDIT MODAL FORM                                         */}

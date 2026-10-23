@@ -53,6 +53,65 @@ function savePlannerData(data: any): boolean {
 router.get('/', async (req: Request, res: Response) => {
   try {
     const data = getPlannerData();
+    const reqDept = req.query.department as string;
+
+    if (reqDept && reqDept !== 'ALL') {
+      data.department = reqDept;
+    }
+
+    // Auto-populate programs from database or default registry if empty
+    if (!data.programs || data.programs.length === 0) {
+      try {
+        const dbPrograms: any[] = await (prisma as any).program.findMany({
+          where: reqDept && reqDept !== 'ALL' ? { department: reqDept } : undefined
+        });
+        if (dbPrograms && dbPrograms.length > 0) {
+          data.programs = dbPrograms.map((p: any) => ({
+            id: p.id || `prog_${p.code}`,
+            name: p.name,
+            type: p.level === 'PG' ? 'PG2' : p.level === 'PHD' ? 'PhD' : 'UG4',
+            major: p.specialization || p.name,
+            minor: '',
+            degree: p.degree,
+            totalTarget: p.level === 'PG' ? 80 : 160,
+            semMin: p.level === 'PG' ? 18 : 20,
+            semMax: p.level === 'PG' ? 24 : 26,
+            divisions: p.divisions?.length || 1,
+            semesters: Array.from({ length: p.durationYears ? p.durationYears * 2 : 8 }, (_, i) => ({
+              sem: i + 1,
+              courses: []
+            }))
+          }));
+        }
+      } catch {}
+    }
+
+    // Provide default initial curriculum versions if none exist
+    if (!data.versions || data.versions.length === 0) {
+      data.versions = [
+        {
+          id: "ver_rev2026",
+          versionTag: "v1.0 (Revision 2026)",
+          academicYear: "2026-27",
+          status: "Active",
+          effectiveDate: "2026-07-01",
+          createdBy: "Dean Academics / Board of Studies",
+          notes: "Approved autonomous curriculum aligned with NEP 2020 credit framework",
+          isDefault: true
+        },
+        {
+          id: "ver_rev2025",
+          versionTag: "v1.1 (Revision 2025)",
+          academicYear: "2025-26",
+          status: "Archived",
+          effectiveDate: "2025-07-01",
+          createdBy: "Academic Council",
+          notes: "Legacy curriculum cycle with previous elective basket structure",
+          isDefault: false
+        }
+      ];
+    }
+
     // Also fetch registered faculty from DB if planner has none
     if (!data.faculty || data.faculty.length === 0) {
       try {
@@ -86,6 +145,64 @@ router.put('/', async (req: Request, res: Response) => {
     };
     savePlannerData(updated);
     return res.status(200).json({ success: true, message: 'Academic plan saved successfully', data: updated });
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// 2a. POST /api/v2/academic-planner/versions (Create Curriculum Version)
+router.post('/versions', async (req: Request, res: Response) => {
+  try {
+    const { versionTag, academicYear, notes, status, createdBy } = req.body;
+    if (!versionTag) return res.status(400).json({ error: "Version tag is required" });
+
+    const current = getPlannerData();
+    const newVersion = {
+      id: `ver_${Date.now()}`,
+      versionTag: versionTag.trim(),
+      academicYear: academicYear || "2026-27",
+      status: status || "Draft",
+      effectiveDate: new Date().toISOString().split('T')[0],
+      createdBy: createdBy || "Administrator",
+      notes: notes || "New curriculum iteration",
+      isDefault: false,
+      createdAt: new Date().toISOString()
+    };
+
+    if (status === 'Active') {
+      current.versions = (current.versions || []).map((v: any) => ({
+        ...v,
+        status: v.status === 'Active' ? 'Archived' : v.status
+      }));
+    }
+
+    current.versions = [newVersion, ...(current.versions || [])];
+    savePlannerData(current);
+    return res.status(201).json({ success: true, message: 'Version created', data: newVersion, versions: current.versions });
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// 2b. PUT /api/v2/academic-planner/versions/:id/activate
+router.put('/versions/:id/activate', async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const current = getPlannerData();
+    let activated: any = null;
+
+    current.versions = (current.versions || []).map((v: any) => {
+      if (v.id === id) {
+        activated = { ...v, status: 'Active' };
+        return activated;
+      }
+      return { ...v, status: v.status === 'Active' ? 'Archived' : v.status };
+    });
+
+    if (!activated) return res.status(404).json({ error: "Version not found" });
+
+    savePlannerData(current);
+    return res.status(200).json({ success: true, message: `Version ${activated.versionTag} marked active`, data: activated, versions: current.versions });
   } catch (err: any) {
     return res.status(500).json({ error: err.message });
   }
@@ -125,15 +242,69 @@ router.post('/set-active-year', async (req: Request, res: Response) => {
 // 4. GET /api/v2/academic-planner/faculty
 router.get('/faculty', async (req: Request, res: Response) => {
   try {
+    const dept = req.query.department as string;
+    let profiles: any[] = [];
+    try {
+      profiles = await (prisma as any).facultyProfile.findMany({
+        where: dept && dept !== 'ALL' ? {
+          department: {
+            contains: dept,
+            mode: 'insensitive'
+          }
+        } : undefined,
+        select: {
+          id: true,
+          userId: true,
+          empId: true,
+          firstName: true,
+          middleName: true,
+          lastName: true,
+          designation: true,
+          department: true,
+          areaOfSpecialization: true,
+          universityEmail: true,
+          user: {
+            select: { id: true, email: true, role: true }
+          }
+        },
+        orderBy: { firstName: 'asc' }
+      });
+    } catch (e) {
+      console.warn("Could not query facultyProfile, falling back to user", e);
+    }
+
+    if (profiles && profiles.length > 0) {
+      return res.status(200).json(profiles.map((p: any) => ({
+        id: p.userId || p.id,
+        empId: p.empId || '—',
+        name: `${p.firstName || ''} ${p.lastName || ''}`.trim() || p.user?.email || 'Faculty Member',
+        email: p.universityEmail || p.user?.email || '—',
+        department: p.department || dept || 'Mechanical Engineering',
+        designation: p.designation || 'Assistant Professor',
+        specialization: p.areaOfSpecialization || '—',
+        maxLoad: 16
+      })));
+    }
+
+    // Fallback to User table if no profiles match
     const dbUsers: any[] = await (prisma as any).user.findMany({
+      where: dept && dept !== 'ALL' ? {
+        department: {
+          contains: dept,
+          mode: 'insensitive'
+        }
+      } : undefined,
       select: { id: true, name: true, email: true, department: true, role: true }
     });
     return res.status(200).json(dbUsers.map((u: any) => ({
       id: u.id,
+      empId: u.id.slice(0, 8).toUpperCase(),
       name: u.name || u.email,
       email: u.email,
-      department: u.department || 'Mechanical Engineering',
-      designation: u.role === 'ADMIN' ? 'Professor & Head' : 'Assistant Professor'
+      department: u.department || dept || 'Mechanical Engineering',
+      designation: u.role === 'ADMIN' ? 'Professor & Head' : 'Assistant Professor',
+      specialization: 'General',
+      maxLoad: 16
     })));
   } catch (err: any) {
     return res.status(500).json({ error: err.message });

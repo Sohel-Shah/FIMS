@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
 import { useAcademicYear, normalizeYear } from '../context/AcademicYearContext';
+import { formatAcademicYearRelative, getRelativeYearMeta } from '../../../../../utils/academicYear';
 import * as XLSX from 'xlsx';
 
 // ─── Utilities ────────────────────────────────────────────────────────────────
@@ -9,6 +10,19 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 const toRoman = (n) => ROMAN[n - 1] || String(n);
+
+const REGISTERED_DEPARTMENTS = [
+  "Mechanical Engineering",
+  "Computer Engineering",
+  "Information Technology",
+  "Civil Engineering",
+  "Electrical Engineering",
+  "Electronics & Telecommunication",
+  "Instrumentation & Control",
+  "Metallurgy & Material Science",
+  "Production Engineering",
+  "Applied Science"
+];
 
 const PROGRAM_TYPES = [
   { key: 'UG4', label: 'UG 4-year (B.E. / B.Tech)' },
@@ -75,13 +89,36 @@ const DEFAULT_GRADING = [
 ];
 
 const DEFAULT_ACADEMIC_YEARS = [
-  { id: uid(), label: '2026–27' },
-  { id: uid(), label: '2025–26' },
-  { id: uid(), label: '2024–25' },
+  { id: 'ay_2026_27', label: '2026-27', isActive: true },
+  { id: 'ay_2025_26', label: '2025-26', isActive: false },
+  { id: 'ay_2024_25', label: '2024-25', isActive: false },
+];
+
+const DEFAULT_VERSIONS = [
+  {
+    id: "ver_rev2026",
+    versionTag: "v1.0 (Revision 2026)",
+    academicYear: "2026-27",
+    status: "Active",
+    effectiveDate: "2026-07-01",
+    createdBy: "Dean Academics / BoS",
+    notes: "NEP 2020 autonomous credit framework curriculum",
+    isDefault: true
+  },
+  {
+    id: "ver_rev2025",
+    versionTag: "v1.1 (Revision 2025)",
+    academicYear: "2025-26",
+    status: "Archived",
+    effectiveDate: "2025-07-01",
+    createdBy: "Academic Council",
+    notes: "Legacy curriculum cycle with previous elective basket structure",
+    isDefault: false
+  }
 ];
 
 // ─── Main Component ───────────────────────────────────────────────────────────
-export default function AcademicPlanner({ token, user, basePath = '/admin/copo-studio' }) {
+export default function AcademicPlanner({ token, user, basePath = '/admin/curriculum-oversight' }) {
   const navigate = useNavigate();
   const { addToast, confirmAction } = useToast();
   const {
@@ -93,18 +130,35 @@ export default function AcademicPlanner({ token, user, basePath = '/admin/copo-s
 
   const [activeTab, setActiveTab] = useState('dept-setup');
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [autoSaveStatus, setAutoSaveStatus] = useState('saved'); // 'saved' | 'saving' | 'error'
+  const [lastSavedAt, setLastSavedAt] = useState(null);
+  const [syncingFaculty, setSyncingFaculty] = useState(false);
+  const initialLoadDone = useRef(false);
+  const saveTimeoutRef = useRef(null);
 
   // ─── Planner State ──────────────────────────────────────────────────────
-  const [department, setDepartment] = useState({ name: '' });
+  const [department, setDepartment] = useState({ name: 'Mechanical Engineering' });
   const [programs, setPrograms] = useState([]);
   const [faculty, setFaculty] = useState([]);
   const [timetable, setTimetable] = useState([]);
   const [academicYears, setAcademicYears] = useState(globalAcademicYears || DEFAULT_ACADEMIC_YEARS);
-  const [versions, setVersions] = useState([]);
+  const [versions, setVersions] = useState(DEFAULT_VERSIONS);
+  const [activeVersionId, setActiveVersionId] = useState('ver_rev2026');
   const [framework, setFramework] = useState({ ug: DEFAULT_UG_FRAMEWORK, pg: DEFAULT_PG_FRAMEWORK, grading: DEFAULT_GRADING });
   const [calendar, setCalendar] = useState([]);
   const [activeYear, setActiveYear] = useState(null);
+
+  // Version Control Modals
+  const [showVersionModal, setShowVersionModal] = useState(false);
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [newVersionTag, setNewVersionTag] = useState('');
+  const [newVersionNotes, setNewVersionNotes] = useState('');
+  const [newVersionStatus, setNewVersionStatus] = useState('Draft');
+  const [newVersionYear, setNewVersionYear] = useState(activeYearLabel || '2026-27');
+  const [creatingVersion, setCreatingVersion] = useState(false);
+
+  // Auto-population state
+  const [populatingFromRegistry, setPopulatingFromRegistry] = useState(false);
 
   const API = `/api/v2/academic-planner`;
   const headers = { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' };
@@ -118,15 +172,49 @@ export default function AcademicPlanner({ token, user, basePath = '/admin/copo-s
     }
   }, [activeYearLabel, academicYears]);
 
+  // ─── Sync Faculty with Central Directory (/admin/faculty-directory) ──────
+  const syncFacultyFromDirectory = useCallback(async (deptToSync, silent = false) => {
+    const targetDept = deptToSync || department.name || 'Mechanical Engineering';
+    try {
+      setSyncingFaculty(true);
+      const res = await fetch(`/api/v2/academic-planner/faculty?department=${encodeURIComponent(targetDept)}`, { headers });
+      if (res.ok) {
+        const fetched = await res.json();
+        if (Array.isArray(fetched) && fetched.length > 0) {
+          setFaculty(prev => {
+            const existingMap = new Map((prev || []).map(f => [f.id || f.email, f]));
+            return fetched.map(d => {
+              const existing = existingMap.get(d.id) || existingMap.get(d.email);
+              return {
+                ...d,
+                maxLoad: existing?.maxLoad !== undefined ? existing.maxLoad : (d.maxLoad || 16)
+              };
+            });
+          });
+          if (!silent) addToast(`Synchronized ${fetched.length} faculty members from central directory for ${targetDept}.`, 'success');
+        }
+      }
+    } catch (e) {
+      if (!silent) addToast('Error synchronizing faculty directory.', 'error');
+    } finally {
+      setSyncingFaculty(false);
+    }
+  }, [department.name, token]);
+
   // ─── Load from API ─────────────────────────────────────────────────────
-  const loadPlan = useCallback(async () => {
+  const loadPlan = useCallback(async (deptToLoad) => {
     try {
       setLoading(true);
-      const res = await fetch(API, { headers });
+      const queryDept = deptToLoad || department.name || 'Mechanical Engineering';
+      const res = await fetch(`${API}?department=${encodeURIComponent(queryDept)}`, { headers });
       if (res.ok) {
         const data = await res.json();
         if (data.programs?.length) setPrograms(data.programs);
-        if (data.faculty?.length) setFaculty(data.faculty);
+        if (data.faculty?.length) {
+          setFaculty(data.faculty);
+        } else {
+          syncFacultyFromDirectory(queryDept, true);
+        }
         if (data.timetable?.length) setTimetable(data.timetable);
         if (data.academicYears?.length) {
           setAcademicYears(data.academicYears);
@@ -137,7 +225,11 @@ export default function AcademicPlanner({ token, user, basePath = '/admin/copo-s
             setGlobalActiveYear(activeObj.label);
           }
         }
-        if (data.versions?.length) setVersions(data.versions);
+        if (data.versions?.length) {
+          setVersions(data.versions);
+          const activeVer = data.versions.find(v => v.status === 'Active') || data.versions[0];
+          if (activeVer) setActiveVersionId(activeVer.id);
+        }
         if (data.calendar?.length) setCalendar(data.calendar);
         if (data.framework) setFramework(data.framework);
         if (data.department && data.department !== 'default') setDepartment({ name: data.department });
@@ -146,16 +238,117 @@ export default function AcademicPlanner({ token, user, basePath = '/admin/copo-s
       console.error('Failed to load academic plan:', e);
     } finally {
       setLoading(false);
+      initialLoadDone.current = true;
+      setAutoSaveStatus('saved');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token]);
+  }, [token, syncFacultyFromDirectory]);
 
   useEffect(() => { loadPlan(); }, [loadPlan]);
 
-  // ─── Save to API ───────────────────────────────────────────────────────
-  const savePlan = useCallback(async (patch = {}) => {
+  // ─── Auto-Populate from Department Sub-Branches Registry (/api/programs) ───
+  const handleAutoPopulateFromRegistry = async (deptToUse) => {
+    const targetDept = deptToUse || department.name || 'Mechanical Engineering';
     try {
-      setSaving(true);
+      setPopulatingFromRegistry(true);
+      const res = await fetch(`/api/programs?department=${encodeURIComponent(targetDept)}`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const list = json?.data || json?.programs || (Array.isArray(json) ? json : []);
+        if (list.length > 0) {
+          const mapped = list.map(p => ({
+            id: uid(),
+            code: p.code || `PROG_${Date.now()}`,
+            name: p.name,
+            type: p.level === 'PG' ? 'PG2' : p.level === 'PHD' ? 'PhD' : p.level === 'DIPLOMA' ? 'UG3' : 'UG4',
+            degree: p.degree || (p.level === 'PG' ? 'MTech' : 'BTech'),
+            major: p.specialization || p.name,
+            minor: '',
+            totalTarget: p.level === 'PG' ? 80 : 160,
+            semMin: p.level === 'PG' ? 18 : 20,
+            semMax: p.level === 'PG' ? 24 : 26,
+            divisions: (p.divisions && p.divisions.length) || 1,
+            semesters: Array.from({ length: p.durationYears ? p.durationYears * 2 : (p.level === 'PG' ? 4 : 8) }, (_, i) => ({
+              sem: i + 1,
+              courses: []
+            }))
+          }));
+          setPrograms(mapped);
+          setDepartment({ name: targetDept });
+          addToast(`⚡ Auto-populated ${mapped.length} programs for ${targetDept} from Department Sub-Branches registry!`, 'success');
+          savePlan({ programs: mapped, department: targetDept });
+        } else {
+          addToast(`No registered sub-branches found for ${targetDept} in registry.`, 'info');
+        }
+      }
+    } catch (e) {
+      console.error(e);
+      addToast('Error fetching programs from registry', 'error');
+    } finally {
+      setPopulatingFromRegistry(false);
+    }
+  };
+
+  // ─── Version Control Actions ───
+  const handleCreateVersion = async (e) => {
+    e.preventDefault();
+    if (!newVersionTag.trim()) return addToast("Version tag is required (e.g. v2.0 or Revision 2027)", "warning");
+    setCreatingVersion(true);
+    try {
+      const res = await fetch(`/api/v2/academic-planner/versions`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          versionTag: newVersionTag.trim(),
+          academicYear: newVersionYear,
+          notes: newVersionNotes,
+          status: newVersionStatus,
+          createdBy: user?.name || user?.email || "Academic Dean"
+        })
+      });
+      if (res.ok) {
+        const result = await res.json();
+        setVersions(result.versions || [result.data, ...versions]);
+        setActiveVersionId(result.data.id);
+        setShowVersionModal(false);
+        setNewVersionTag('');
+        setNewVersionNotes('');
+        addToast(`Curriculum Version ${result.data.versionTag} created successfully!`, 'success');
+      } else {
+        addToast('Failed to create version', 'error');
+      }
+    } catch (err) {
+      addToast('Network error creating version', 'error');
+    } finally {
+      setCreatingVersion(false);
+    }
+  };
+
+  const handleActivateVersion = async (verId) => {
+    try {
+      const res = await fetch(`/api/v2/academic-planner/versions/${verId}/activate`, {
+        method: 'PUT',
+        headers
+      });
+      if (res.ok) {
+        const result = await res.json();
+        setVersions(result.versions);
+        setActiveVersionId(verId);
+        addToast(`Version marked as institutional Active!`, 'success');
+      } else {
+        addToast('Failed to activate version', 'error');
+      }
+    } catch (err) {
+      addToast('Network error activating version', 'error');
+    }
+  };
+
+  // ─── Real-Time Auto-Save ───────────────────────────────────────────────
+  const savePlan = useCallback(async (patch = {}, isAuto = false) => {
+    try {
+      setAutoSaveStatus('saving');
       const payload = {
         department: department.name || 'default',
         programs, faculty, timetable, academicYears, versions, framework, calendar,
@@ -163,104 +356,523 @@ export default function AcademicPlanner({ token, user, basePath = '/admin/copo-s
       };
       const res = await fetch(API, { method: 'PUT', headers, body: JSON.stringify(payload) });
       if (res.ok) {
-        addToast('Plan saved successfully.', 'success');
+        setAutoSaveStatus('saved');
+        setLastSavedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+        if (!isAuto) {
+          addToast('Curriculum & Academic Plan saved successfully.', 'success');
+        }
       } else {
-        addToast('Failed to save plan.', 'error');
+        setAutoSaveStatus('error');
+        if (!isAuto) addToast('Failed to save plan.', 'error');
       }
     } catch (e) {
-      addToast('Network error while saving.', 'error');
-    } finally {
-      setSaving(false);
+      setAutoSaveStatus('error');
+      if (!isAuto) addToast('Network error while saving.', 'error');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [department, programs, faculty, timetable, academicYears, versions, framework, calendar, token]);
 
-  if (loading) return <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>Loading Academic Planner…</div>;
+  // Debounced Auto-Save on state changes (500ms after user edits)
+  useEffect(() => {
+    if (!initialLoadDone.current || loading) return;
+
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
+    }
+
+    setAutoSaveStatus('saving');
+    saveTimeoutRef.current = setTimeout(() => {
+      savePlan({}, true);
+    }, 500);
+
+    return () => {
+      if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+    };
+  }, [programs, faculty, timetable, versions, framework, calendar]);
+
+  const activeVerObj = versions.find(v => v.id === activeVersionId) || versions[0] || { versionTag: "v1.0 (Revision 2026)", status: "Active" };
+
+  if (loading) return <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>Loading Academic Planner &amp; Curriculum Builder…</div>;
 
   return (
     <div>
-      {/* Admin Top Navigation Switcher */}
-      <div style={{ marginBottom: 18 }}>
-        <div className="examtabs" style={{ display: 'inline-flex', gap: 6, padding: '4px', background: '#e2e8f0', borderRadius: 8 }}>
-          <button
-            onClick={() => navigate(basePath || '/admin/copo-studio')}
-            style={{ fontSize: 12.5, padding: '7px 16px', fontWeight: 600, borderRadius: 6, background: 'transparent', color: '#475569', border: 'none', cursor: 'pointer' }}
-          >
-            📚 Courses &amp; CO-PO Attainment
-          </button>
-          <button
-            className="active"
-            style={{ fontSize: 12.5, padding: '7px 16px', fontWeight: 600, borderRadius: 6, background: 'var(--navy-1, #1976d2)', color: '#fff' }}
-          >
-            🏛️ Academic Planner (Master Curriculum &amp; Load)
-          </button>
+      {/* Page Header with Real-Time Auto-Save Indicator */}
+      <div style={{ marginBottom: 24, display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 6 }}>
+            <h1 className="pagetitle" style={{ margin: 0, color: '#1e3a8a', fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span>🏛️ Master Curriculum &amp; Academic Planner</span>
+            </h1>
+            <span style={{ fontSize: 11.5, padding: '3px 9px', borderRadius: 16, background: '#ede9fe', color: '#6d28d9', fontWeight: 700, border: '1px solid #ddd6fe' }}>
+              Curriculum Oversight
+            </span>
+            <span style={{ fontSize: 11.5, padding: '3px 10px', borderRadius: 16, background: '#ecfdf5', color: '#047857', fontWeight: 700, border: '1px solid #a7f3d0', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              ★ Active CAY: {activeYearLabel || '2026-27'}
+            </span>
+          </div>
+          <p className="pagesub" style={{ marginBottom: 0, color: '#64748b', fontSize: 13.5 }}>
+            Department-level autonomous curriculum design, AICTE/UGC credit frameworks, version control, and faculty workload management.
+          </p>
+        </div>
+
+        {/* Live Auto-Save Status Indicator (Replaces manual Save button) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4 }}>
+          {autoSaveStatus === 'saving' && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#1d4ed8', background: '#eff6ff', padding: '6px 14px', borderRadius: 20, fontWeight: 600, border: '1px solid #bfdbfe' }}>
+              <span style={{ width: 10, height: 10, border: '2px solid #2563eb', borderTopColor: 'transparent', borderRadius: '50%', display: 'inline-block', animation: 'spin 0.6s linear infinite' }} />
+              Saving…
+            </span>
+          )}
+          {autoSaveStatus === 'saved' && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#047857', background: '#ecfdf5', padding: '6px 14px', borderRadius: 20, fontWeight: 600, border: '1px solid #a7f3d0' }}>
+              ✓ Auto-saved {lastSavedAt ? `(${lastSavedAt})` : ''}
+            </span>
+          )}
+          {autoSaveStatus === 'error' && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#b91c1c', background: '#fee2e2', padding: '6px 14px', borderRadius: 20, fontWeight: 600, border: '1px solid #fecaca' }}>
+              ⚠ Auto-save error
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Page Header */}
-      <div style={{ marginBottom: 20 }}>
-        <h1 className="pagetitle">Academic Planner (Master Curriculum &amp; Faculty Load)</h1>
-        <p className="pagesub">
-          Department-level curriculum design, faculty load management, timetable, and academic calendar — admin only.
-        </p>
+      {/* Global Context Bar: Department, Central Academic Year, Curriculum Version Control */}
+      <div className="card" style={{ padding: '20px 24px', marginBottom: 24 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 20, alignItems: 'end' }}>
+          
+          {/* Department Selector */}
+          <div>
+            <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Department Scope
+            </label>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <select
+                value={department.name || 'Mechanical Engineering'}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setDepartment({ name: val });
+                  loadPlan(val);
+                  syncFacultyFromDirectory(val, false);
+                }}
+                style={{
+                  height: 38, padding: '7px 12px', borderRadius: 8, border: '1px solid #cbd5e1',
+                  fontSize: 13, fontWeight: 600, color: '#0f172a', background: '#fff', flex: 1
+                }}
+              >
+                {REGISTERED_DEPARTMENTS.map(d => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
+              </select>
+              <button
+                onClick={() => handleAutoPopulateFromRegistry(department.name)}
+                disabled={populatingFromRegistry}
+                className="btn small"
+                style={{ height: 38, background: '#2563eb', color: '#fff', fontSize: 11.5, padding: '0 12px', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                title="Automatically pull registered programs & sub-branches for this department"
+              >
+                {populatingFromRegistry ? 'Syncing...' : '⚡ Auto-Populate'}
+              </button>
+            </div>
+          </div>
+
+          {/* Central Academic Year Dropdown */}
+          <div>
+            <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Academic Year (Central Registry)
+            </label>
+            <select
+              value={activeYear || academicYears[0]?.id}
+              onChange={(e) => {
+                const yId = e.target.value;
+                setActiveYear(yId);
+                const selectedObj = academicYears.find(y => y.id === yId);
+                if (selectedObj) setGlobalActiveYear(selectedObj.label);
+              }}
+              style={{
+                width: '100%', height: 38, padding: '7px 12px', borderRadius: 8, border: '1px solid #cbd5e1',
+                fontSize: 13, fontWeight: 600, color: '#0f172a', background: '#fff'
+              }}
+            >
+              {academicYears.map(y => (
+                <option key={y.id} value={y.id}>
+                  {formatAcademicYearRelative(y.label, activeYearLabel)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Curriculum Version Control System */}
+          <div>
+            <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Curriculum Version &amp; Status
+            </label>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <select
+                value={activeVersionId}
+                onChange={(e) => setActiveVersionId(e.target.value)}
+                style={{
+                  height: 38, padding: '7px 12px', borderRadius: 8, border: '1px solid #cbd5e1',
+                  fontSize: 13, fontWeight: 600, color: '#1d4ed8', background: '#eff6ff', flex: 1, minWidth: 150
+                }}
+              >
+                {versions.map(v => (
+                  <option key={v.id} value={v.id}>
+                    {v.versionTag} {v.status === 'Active' ? '★ (Active)' : `[${v.status}]`}
+                  </option>
+                ))}
+              </select>
+
+              <span
+                style={{
+                  fontSize: 11, padding: '4px 9px', borderRadius: 16, fontWeight: 700,
+                  background: activeVerObj.status === 'Active' ? '#ecfdf5' : '#f1f5f9',
+                  color: activeVerObj.status === 'Active' ? '#047857' : '#475569',
+                  border: `1px solid ${activeVerObj.status === 'Active' ? '#a7f3d0' : '#e2e8f0'}`
+                }}
+              >
+                {activeVerObj.status || 'Active'}
+              </span>
+
+              {activeVerObj.status !== 'Active' && (
+                <button
+                  onClick={() => handleActivateVersion(activeVersionId)}
+                  className="btn small"
+                  style={{ height: 38, background: '#16a34a', color: '#fff', fontSize: 11.5, padding: '0 10px' }}
+                >
+                  Set Active
+                </button>
+              )}
+
+              <button
+                onClick={() => {
+                  setNewVersionYear(academicYears.find(y => y.id === activeYear)?.label || '2026-27');
+                  setShowVersionModal(true);
+                }}
+                className="btn small"
+                style={{ height: 38, background: '#2563eb', color: '#fff', fontSize: 11.5, padding: '0 12px', fontWeight: 600 }}
+              >
+                + New Version
+              </button>
+
+              <button
+                onClick={() => setShowHistoryModal(true)}
+                className="btn ghost small"
+                style={{ height: 38, padding: '0 10px', fontSize: 11.5 }}
+              >
+                📜 History
+              </button>
+            </div>
+          </div>
+
+        </div>
       </div>
 
-      {/* Tab Navigation */}
-      <div className="examtabs" style={{ flexWrap: 'wrap', marginBottom: 22, gap: 6 }}>
+      {/* Module Navigation Tabs (Platform Pill Style) */}
+      <div className="examtabs" style={{ marginBottom: 24 }}>
         {TABS.map(t => (
           <button
             key={t.id}
             className={activeTab === t.id ? 'active' : ''}
             onClick={() => setActiveTab(t.id)}
-            style={{ fontSize: 12, padding: '6px 12px' }}
+            style={{
+              fontSize: 12.5,
+              padding: '8px 14px',
+              fontWeight: activeTab === t.id ? 700 : 600,
+              borderRadius: 8,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6
+            }}
           >
-            <span style={{ marginRight: 4 }}>{t.icon}</span>{t.label}
+            <span>{t.icon}</span>
+            <span>{t.label}</span>
           </button>
         ))}
       </div>
 
-      {/* Save Bar */}
-      <div className="rowflex" style={{ marginBottom: 16 }}>
-        <div className="spacer" />
-        <button
-          className="btn teal small"
-          onClick={() => savePlan()}
-          disabled={saving}
-        >
-          {saving ? 'Saving…' : '💾 Save Plan'}
-        </button>
-      </div>
-
       {/* Tab Content */}
-      {activeTab === 'dept-setup' && <TabDeptSetup department={department} setDepartment={setDepartment} programs={programs} setPrograms={setPrograms} academicYears={academicYears} setAcademicYears={setAcademicYears} versions={versions} setVersions={setVersions} activeYear={activeYear} setActiveYear={setActiveYear} addToast={addToast} confirmAction={confirmAction} savePlan={savePlan} />}
-      {activeTab === 'builder' && <TabCurriculumBuilder programs={programs} setPrograms={setPrograms} academicYears={academicYears} activeYear={activeYear} addToast={addToast} confirmAction={confirmAction} token={token} />}
+      {activeTab === 'dept-setup' && (
+        <TabDeptSetup
+          department={department}
+          setDepartment={setDepartment}
+          programs={programs}
+          setPrograms={setPrograms}
+          academicYears={academicYears}
+          setAcademicYears={setAcademicYears}
+          versions={versions}
+          setVersions={setVersions}
+          activeYear={activeYear}
+          setActiveYear={setActiveYear}
+          addToast={addToast}
+          confirmAction={confirmAction}
+          savePlan={savePlan}
+          token={token}
+          handleAutoPopulate={handleAutoPopulateFromRegistry}
+        />
+      )}
+      {activeTab === 'builder' && (
+        <TabCurriculumBuilder
+          programs={programs}
+          setPrograms={setPrograms}
+          academicYears={academicYears}
+          activeYear={activeYear}
+          activeVersion={activeVerObj}
+          addToast={addToast}
+          confirmAction={confirmAction}
+          token={token}
+        />
+      )}
       {activeTab === 'validation' && <TabValidation programs={programs} framework={framework} activeYear={activeYear} academicYears={academicYears} />}
       {activeTab === 'framework-ug' && <TabFramework type="ug" framework={framework} setFramework={setFramework} />}
       {activeTab === 'framework-pg' && <TabFramework type="pg" framework={framework} setFramework={setFramework} />}
       {activeTab === 'grading' && <TabGrading framework={framework} setFramework={setFramework} />}
-      {activeTab === 'faculty' && <TabFaculty faculty={faculty} setFaculty={setFaculty} addToast={addToast} confirmAction={confirmAction} />}
+      {activeTab === 'faculty' && (
+        <TabFaculty
+          faculty={faculty}
+          setFaculty={setFaculty}
+          department={department}
+          programs={programs}
+          setActiveTab={setActiveTab}
+          syncFacultyFromDirectory={syncFacultyFromDirectory}
+          syncingFaculty={syncingFaculty}
+          addToast={addToast}
+          confirmAction={confirmAction}
+        />
+      )}
       {activeTab === 'load-dist' && <TabLoadDist programs={programs} setPrograms={setPrograms} faculty={faculty} academicYears={academicYears} activeYear={activeYear} addToast={addToast} />}
       {activeTab === 'load-summary' && <TabLoadSummary programs={programs} faculty={faculty} activeYear={activeYear} academicYears={academicYears} />}
       {activeTab === 'timetable' && <TabTimetable timetable={timetable} setTimetable={setTimetable} programs={programs} faculty={faculty} addToast={addToast} confirmAction={confirmAction} />}
       {activeTab === 'calendar' && <TabCalendar calendar={calendar} setCalendar={setCalendar} academicYears={academicYears} activeYear={activeYear} addToast={addToast} confirmAction={confirmAction} />}
-      {activeTab === 'export' && <TabExport programs={programs} faculty={faculty} timetable={timetable} academicYears={academicYears} department={department} />}
+      {activeTab === 'export' && <TabExport programs={programs} faculty={faculty} timetable={timetable} academicYears={academicYears} department={department} activeVersion={activeVerObj} />}
       {activeTab === 'excel' && <TabExcel programs={programs} setPrograms={setPrograms} faculty={faculty} setFaculty={setFaculty} timetable={timetable} setTimetable={setTimetable} addToast={addToast} />}
+
+      {/* ── Modal: Create New Curriculum Version ── */}
+      {showVersionModal && (
+        <div
+          style={{
+            position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.65)',
+            backdropFilter: 'blur(4px)',
+            zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16
+          }}
+          onClick={(e) => { if (e.target === e.currentTarget) setShowVersionModal(false); }}
+        >
+          <div style={{ background: '#fff', borderRadius: 12, width: 520, maxWidth: '95vw', padding: 24, boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)' }}>
+            <h2 style={{ margin: '0 0 6px', fontSize: 18, color: '#1e293b' }}>Create Curriculum Version / Revision</h2>
+            <p style={{ margin: '0 0 16px', fontSize: 13, color: '#64748b' }}>
+              Create an explicit curriculum revision iteration for {department.name}.
+            </p>
+            <form onSubmit={handleCreateVersion}>
+              <div style={{ marginBottom: 12 }}>
+                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: '#334155', marginBottom: 4 }}>
+                  Version Identifier / Tag *
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. v1.2 (Elective Restructure) or Revision 2027"
+                  value={newVersionTag}
+                  onChange={e => setNewVersionTag(e.target.value)}
+                  style={{ width: '100%', boxSizing: 'border-box', padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: 6, fontSize: 13 }}
+                  required
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: '#334155', marginBottom: 4 }}>
+                    Academic Year Cycle
+                  </label>
+                  <select
+                    value={newVersionYear}
+                    onChange={e => setNewVersionYear(e.target.value)}
+                    style={{ width: '100%', padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: 6, fontSize: 13 }}
+                  >
+                    {academicYears.map(y => (
+                      <option key={y.id} value={y.label}>{formatAcademicYearRelative(y.label, activeYearLabel)}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: '#334155', marginBottom: 4 }}>
+                    Version Status
+                  </label>
+                  <select
+                    value={newVersionStatus}
+                    onChange={e => setNewVersionStatus(e.target.value)}
+                    style={{ width: '100%', padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: 6, fontSize: 13 }}
+                  >
+                    <option value="Draft">Draft (Work in Progress)</option>
+                    <option value="Under Review">Under Review (BoS / Council)</option>
+                    <option value="Active">Active (Publish Immediately)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ marginBottom: 16 }}>
+                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: '#334155', marginBottom: 4 }}>
+                  Revision Summary / Change Notes
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder="Describe key curriculum updates, AICTE credit framework changes, or new elective baskets…"
+                  value={newVersionNotes}
+                  onChange={e => setNewVersionNotes(e.target.value)}
+                  style={{ width: '100%', boxSizing: 'border-box', padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: 6, fontSize: 13 }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                <button type="button" className="btn ghost small" onClick={() => setShowVersionModal(false)}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn small" style={{ background: '#4f46e5', color: '#fff' }} disabled={creatingVersion}>
+                  {creatingVersion ? 'Creating…' : 'Create Version'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── Modal: Version History Log ── */}
+      {showHistoryModal && (
+        <div
+          style={{
+            position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.65)',
+            backdropFilter: 'blur(4px)',
+            zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16
+          }}
+          onClick={(e) => { if (e.target === e.currentTarget) setShowHistoryModal(false); }}
+        >
+          <div style={{ background: '#fff', borderRadius: 12, width: 750, maxWidth: '95vw', padding: 24, maxHeight: '85vh', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+              <div>
+                <h2 style={{ margin: 0, fontSize: 18, color: '#1e293b' }}>Curriculum Version History &amp; Audit Trail</h2>
+                <p style={{ margin: '4px 0 0', fontSize: 12.5, color: '#64748b' }}>
+                  Complete revision history across academic years for {department.name}.
+                </p>
+              </div>
+              <button onClick={() => setShowHistoryModal(false)} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: '#64748b' }}>✕</button>
+            </div>
+
+            <div className="tablewrap">
+              <table className="data">
+                <thead>
+                  <tr>
+                    <th className="left">Version Tag</th>
+                    <th>Academic Year</th>
+                    <th>Status</th>
+                    <th>Effective Date</th>
+                    <th>Author / Approver</th>
+                    <th className="left">Change Notes</th>
+                    <th style={{ width: 100 }}>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {versions.map(v => (
+                    <tr key={v.id}>
+                      <td className="left" style={{ fontWeight: 700, color: '#0369a1' }}>{v.versionTag}</td>
+                      <td>{v.academicYear}</td>
+                      <td>
+                        <span style={{
+                          fontSize: 10.5, padding: '2px 7px', borderRadius: 4, fontWeight: 700,
+                          background: v.status === 'Active' ? '#dcfce7' : v.status === 'Draft' ? '#fef9c3' : '#f1f5f9',
+                          color: v.status === 'Active' ? '#15803d' : v.status === 'Draft' ? '#a16207' : '#475569'
+                        }}>
+                          {v.status}
+                        </span>
+                      </td>
+                      <td className="mono">{v.effectiveDate || '—'}</td>
+                      <td>{v.createdBy || 'Dean Academics'}</td>
+                      <td className="left" style={{ fontSize: 12, color: '#64748b' }}>{v.notes || '—'}</td>
+                      <td>
+                        {v.status !== 'Active' ? (
+                          <button
+                            className="btn small"
+                            style={{ background: '#16a34a', color: '#fff', fontSize: 11, padding: '4px 8px' }}
+                            onClick={() => {
+                              handleActivateVersion(v.id);
+                              setShowHistoryModal(false);
+                            }}
+                          >
+                            Activate
+                          </button>
+                        ) : (
+                          <span style={{ fontSize: 11, fontWeight: 700, color: '#16a34a' }}>✓ Active</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
-
 // ─── TAB: Department & Programs ───────────────────────────────────────────────
-function TabDeptSetup({ department, setDepartment, programs, setPrograms, academicYears, setAcademicYears, versions, setVersions, activeYear, setActiveYear, addToast, confirmAction, savePlan }) {
+function TabDeptSetup({ department, setDepartment, programs, setPrograms, academicYears, setAcademicYears, versions, setVersions, activeYear, setActiveYear, addToast, confirmAction, savePlan, token, handleAutoPopulate }) {
   const { activeYearLabel, setActiveYear: setGlobalActiveYear, setAcademicYears: setGlobalAcademicYears } = useAcademicYear();
   const [editId, setEditId] = useState(null);
-  const [deptName, setDeptName] = useState(department.name);
+  const [deptName, setDeptName] = useState(department.name || 'Mechanical Engineering');
   const [form, setForm] = useState({ name: '', type: 'UG4', major: '', minor: '', totalTarget: 160, semMin: 20, semMax: 26, divisions: 1 });
-  const [newYear, setNewYear] = useState('');
+  const [registeredSubBranches, setRegisteredSubBranches] = useState([]);
+  const [loadingBranches, setLoadingBranches] = useState(false);
+
+  // Fetch sub-branches for the selected department
+  useEffect(() => {
+    const fetchSubBranches = async () => {
+      if (!deptName) return;
+      try {
+        setLoadingBranches(true);
+        const res = await fetch(`/api/programs?department=${encodeURIComponent(deptName)}`, {
+          headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+        });
+        if (res.ok) {
+          const json = await res.json();
+          const list = json?.data || json?.programs || (Array.isArray(json) ? json : []);
+          setRegisteredSubBranches(list);
+        }
+      } catch (err) {
+        console.error("Failed to load sub-branches for dept setup:", err);
+      } finally {
+        setLoadingBranches(false);
+      }
+    };
+    fetchSubBranches();
+  }, [deptName, token]);
 
   const handleDeptSave = (e) => {
     e.preventDefault();
     setDepartment({ name: deptName });
     addToast('Department name saved.', 'success');
+  };
+
+  const handleSubBranchSelect = (subBranchCode) => {
+    if (!subBranchCode) return;
+    const item = registeredSubBranches.find(b => b.code === subBranchCode || b.id === subBranchCode);
+    if (item) {
+      const isPg = item.level === 'PG';
+      const isPhd = item.level === 'PHD';
+      const isDiploma = item.level === 'DIPLOMA';
+      const progType = isPg ? 'PG2' : isPhd ? 'PhD' : isDiploma ? 'UG3' : 'UG4';
+      const targetCredits = isPg ? 80 : isPhd ? 40 : 160;
+      setForm({
+        name: item.name,
+        type: progType,
+        major: item.specialization || item.name,
+        minor: '',
+        totalTarget: targetCredits,
+        semMin: isPg ? 18 : 20,
+        semMax: isPg ? 24 : 26,
+        divisions: (item.divisions && item.divisions.length) || 1
+      });
+      addToast(`Auto-filled details for "${item.name}" from Department Registry!`, 'info');
+    }
   };
 
   const handleProgSave = (e) => {
@@ -291,102 +903,77 @@ function TabDeptSetup({ department, setDepartment, programs, setPrograms, academ
     addToast('Programme deleted.', 'success');
   };
 
-  const addAcadYear = () => {
-    if (!newYear.trim()) return;
-    if (academicYears.find(y => normalizeYear(y.label) === normalizeYear(newYear.trim()))) return addToast('Year already exists.', 'warning');
-    const y = { id: uid(), label: newYear.trim(), isActive: true };
-    const updatedYears = [y, ...academicYears.map(item => ({ ...item, isActive: false }))];
-    setAcademicYears(updatedYears);
-    setGlobalAcademicYears(updatedYears);
-    setActiveYear(y.id);
-    setGlobalActiveYear(y.label);
-    setNewYear('');
-    addToast('Academic year added and marked ACTIVE.', 'success');
-    if (savePlan) savePlan({ academicYears: updatedYears });
-  };
-
   return (
     <div>
-      {/* Department Name */}
-      <div className="card">
-        <h2>Department</h2>
-        <form onSubmit={handleDeptSave}>
-          <div className="field">
-            <label>Department name</label>
-            <input type="text" value={deptName} onChange={e => setDeptName(e.target.value)} placeholder="e.g. Department of Computer Science & Engineering" />
-          </div>
-          <button className="btn teal small" type="submit">Save Department</button>
-        </form>
-      </div>
-
-      {/* Academic Years */}
-      <div className="card">
-        <h2>Academic Years</h2>
-        <div className="rowflex" style={{ marginBottom: 12 }}>
-          <input type="text" placeholder="e.g. 2027–28" value={newYear} onChange={e => setNewYear(e.target.value)} style={{ flex: 1, maxWidth: 200 }} />
-          <button className="btn teal small" onClick={addAcadYear}>+ Add Year</button>
+      {/* Department Name & Auto-Populate from Registry */}
+      <div className="card" style={{ marginBottom: 18 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 12 }}>
+          <h2 style={{ margin: 0 }}>Department &amp; Sub-Branches Registry Sync</h2>
+          {handleAutoPopulate && (
+            <button
+              onClick={() => handleAutoPopulate(deptName)}
+              className="btn small"
+              style={{ background: '#2563eb', color: '#fff', display: 'flex', alignItems: 'center', gap: 6 }}
+            >
+              ⚡ Auto-Populate Programs from Registry
+            </button>
+          )}
         </div>
-        <div className="tablewrap">
-          <table className="data">
-            <thead><tr><th className="left">Academic Year</th><th style={{ width: 100 }}>Status</th><th style={{ width: 80 }}></th></tr></thead>
-            <tbody>
-              {academicYears.map(y => {
-                const isItemActive = (y.id && y.id === activeYear) ||
-                  y.isActive ||
-                  (activeYearLabel && normalizeYear(y.label) === normalizeYear(activeYearLabel));
-                return (
-                  <tr key={y.id}>
-                    <td className="left">{y.label}</td>
-                    <td>
-                      {isItemActive
-                        ? <span className="role-badge admin" style={{ backgroundColor: '#0f172a', color: '#fff', fontWeight: 700, letterSpacing: '0.5px' }}>ACTIVE</span>
-                        : (
-                          <button
-                            className="btn ghost small"
-                            onClick={async () => {
-                              setActiveYear(y.id);
-                              setGlobalActiveYear(y.label || y.id);
-                              const updatedYears = academicYears.map(item => ({
-                                ...item,
-                                isActive: item.id === y.id
-                              }));
-                              setAcademicYears(updatedYears);
-                              setGlobalAcademicYears(updatedYears);
-                              addToast(`Academic Year set to ${y.label}`, 'success');
-                              if (savePlan) savePlan({ academicYears: updatedYears });
-                            }}
-                          >
-                            Set Active
-                          </button>
-                        )}
-                    </td>
-                    <td>
-                      <button className="btn danger small" onClick={async () => {
-                        if (!(await confirmAction(`Remove academic year ${y.label}?`))) return;
-                        const nextYears = academicYears.filter(x => x.id !== y.id);
-                        setAcademicYears(nextYears);
-                        setGlobalAcademicYears(nextYears);
-                        if (activeYear === y.id) setActiveYear(nextYears[0]?.id || null);
-                        if (savePlan) savePlan({ academicYears: nextYears });
-                      }}>✕</button>
-                    </td>
-                  </tr>
-                );
-              })}
-              {academicYears.length === 0 && <tr><td colSpan={3} className="muted" style={{ textAlign: 'center', padding: 16 }}>No academic years defined.</td></tr>}
-            </tbody>
-          </table>
+        <form onSubmit={handleDeptSave} style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          <div className="field" style={{ flex: 1, minWidth: 260, marginBottom: 0 }}>
+            <label>Select Department</label>
+            <select
+              value={deptName}
+              onChange={e => {
+                setDeptName(e.target.value);
+                setDepartment({ name: e.target.value });
+              }}
+              style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #cbd5e1' }}
+            >
+              {REGISTERED_DEPARTMENTS.map(d => (
+                <option key={d} value={d}>{d}</option>
+              ))}
+            </select>
+          </div>
+          <button className="btn teal small" type="submit" style={{ padding: '9px 16px' }}>Set Department</button>
+        </form>
+        <div className="hint" style={{ marginTop: 8 }}>
+          Sub-branches and specializations are registered under /admin/programs and can be auto-populated directly into this curriculum planner.
         </div>
       </div>
 
       {/* Programmes */}
       <div className="card">
-        <h2>Programmes <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>({programs.length} added)</span></h2>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+          <h2 style={{ margin: 0 }}>Programmes &amp; Sub-Branches <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>({programs.length} added)</span></h2>
+        </div>
+
+        {/* Quick Pick from Sub-Branches Registry */}
+        {registeredSubBranches.length > 0 && (
+          <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 8, padding: '10px 14px', marginBottom: 16 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#166534', marginBottom: 6 }}>
+              ✨ Auto-Fill Programme Details from {deptName} Sub-Branches Registry:
+            </div>
+            <select
+              onChange={(e) => handleSubBranchSelect(e.target.value)}
+              defaultValue=""
+              style={{ width: '100%', padding: '6px 10px', borderRadius: 6, border: '1px solid #86efac', fontSize: 12.5, color: '#14532d', background: '#fff' }}
+            >
+              <option value="" disabled>-- Select a registered sub-branch to auto-fill form below --</option>
+              {registeredSubBranches.map(b => (
+                <option key={b.code || b.id} value={b.code || b.id}>
+                  {b.name} ({b.level} • {b.degree} • Specialization: {b.specialization || 'General'})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         <form onSubmit={handleProgSave} style={{ marginBottom: 16 }}>
           <div className="grid2" style={{ gap: 10, marginBottom: 10 }}>
             <div className="field" style={{ marginBottom: 0 }}>
-              <label>Programme title</label>
-              <input type="text" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. B.Tech Computer Engineering" required />
+              <label>Programme title *</label>
+              <input type="text" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. B.Tech Mechanical Engineering" required />
             </div>
             <div className="field" style={{ marginBottom: 0 }}>
               <label>Programme type</label>
@@ -396,11 +983,11 @@ function TabDeptSetup({ department, setDepartment, programs, setPrograms, academ
             </div>
             <div className="field" style={{ marginBottom: 0 }}>
               <label>Major / Specialization</label>
-              <input type="text" value={form.major} onChange={e => setForm(f => ({ ...f, major: e.target.value }))} placeholder="Computer Engineering" />
+              <input type="text" value={form.major} onChange={e => setForm(f => ({ ...f, major: e.target.value }))} placeholder="e.g. General Mechanical & Design" />
             </div>
             <div className="field" style={{ marginBottom: 0 }}>
               <label>Minor (optional)</label>
-              <input type="text" value={form.minor} onChange={e => setForm(f => ({ ...f, minor: e.target.value }))} placeholder="Data Science" />
+              <input type="text" value={form.minor} onChange={e => setForm(f => ({ ...f, minor: e.target.value }))} placeholder="e.g. Robotics & AI" />
             </div>
             <div className="field" style={{ marginBottom: 0 }}>
               <label>Total target credits</label>
@@ -471,7 +1058,7 @@ function TabDeptSetup({ department, setDepartment, programs, setPrograms, academ
 }
 
 // ─── TAB: Curriculum Builder ──────────────────────────────────────────────────
-function TabCurriculumBuilder({ programs, setPrograms, academicYears, activeYear, addToast, confirmAction, reloadData, token }) {
+function TabCurriculumBuilder({ programs, setPrograms, academicYears, activeYear, activeVersion, addToast, confirmAction, reloadData, token }) {
   const [activeProg, setActiveProg] = useState(programs[0]?.id || null);
   const [activeSem, setActiveSem] = useState(1);
   const [builderTab, setBuilderTab] = useState('SEM'); // 'SEM' | 'MINOR' | 'HONORS'
@@ -613,13 +1200,26 @@ function TabCurriculumBuilder({ programs, setPrograms, academicYears, activeYear
     <div>
       {/* Programme selector */}
       <div className="card">
-        <div className="rowflex" style={{ marginBottom: 12 }}>
-          <div className="field" style={{ marginBottom: 0, flex: 1 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+          <div className="field" style={{ marginBottom: 0, flex: 1, minWidth: 260 }}>
             <label>Programme</label>
             <select value={activeProg || ''} onChange={e => { setActiveProg(e.target.value); setActiveSem(1); }}>
               {programs.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </div>
+          {activeVersion && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px', background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 8 }}>
+              <span style={{ fontSize: 12, fontWeight: 700, color: '#166534' }}>
+                Curriculum Revision:
+              </span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: '#047857' }}>
+                {activeVersion.versionTag}
+              </span>
+              <span style={{ fontSize: 10.5, padding: '2px 6px', borderRadius: 4, background: '#16a34a', color: '#fff', fontWeight: 700 }}>
+                {activeVersion.status || 'Active'}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Builder type tabs: SEM / MINOR / HONORS */}
@@ -1049,105 +1649,252 @@ function TabGrading({ framework, setFramework }) {
 }
 
 // ─── TAB: Faculty Directory ───────────────────────────────────────────────────
-function TabFaculty({ faculty, setFaculty, addToast, confirmAction }) {
-  const [editId, setEditId] = useState(null);
-  const [form, setForm] = useState({ name: '', designation: '', specialization: '', maxLoad: 16, email: '' });
+function TabFaculty({ faculty, setFaculty, department, programs, setActiveTab, syncFacultyFromDirectory, syncingFaculty, addToast }) {
+  const [searchTerm, setSearchTerm] = useState('');
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!form.name.trim()) return addToast('Name is required.', 'warning');
-    if (editId) {
-      setFaculty(prev => prev.map(f => f.id === editId ? { ...f, ...form } : f));
-      setEditId(null);
-      addToast('Faculty updated.', 'success');
-    } else {
-      if (faculty.find(f => f.name.toLowerCase() === form.name.trim().toLowerCase())) return addToast('A faculty member with this name already exists.', 'warning');
-      setFaculty(prev => [...prev, { id: uid(), ...form }]);
-      addToast('Faculty added.', 'success');
-    }
-    setForm({ name: '', designation: '', specialization: '', maxLoad: 16, email: '' });
-  };
+  // Auto-aggregate assigned courses & teaching load across all programs & semesters
+  const facultyWorkload = faculty.map(f => {
+    let totalL = 0, totalT = 0, totalP = 0;
+    const courses = [];
+    (programs || []).forEach(prog => {
+      (prog.semesters || []).forEach(s => {
+        (s.courses || []).forEach(c => {
+          const a = (c.assignments || []).find(x => x.facultyId === f.id);
+          if (a) {
+            totalL += a.L || 0;
+            totalT += a.T || 0;
+            totalP += a.P || 0;
+            courses.push({
+              progName: prog.name,
+              sem: s.sem,
+              code: c.code || '',
+              title: c.title,
+              L: a.L || 0,
+              T: a.T || 0,
+              P: a.P || 0,
+              total: (a.L || 0) + (a.T || 0) + (a.P || 0)
+            });
+          }
+        });
+      });
+    });
+    const totalLoad = totalL + totalT + totalP;
+    const maxLoad = f.maxLoad || 16;
+    const pct = Math.round((totalLoad / maxLoad) * 100);
+    const isOverloaded = totalLoad > maxLoad;
+    return { ...f, totalL, totalT, totalP, totalLoad, maxLoad, pct, isOverloaded, courses };
+  });
 
-  const startEdit = (f) => {
-    setEditId(f.id);
-    setForm({ name: f.name, designation: f.designation || '', specialization: f.specialization || '', maxLoad: f.maxLoad || 16, email: f.email || '' });
-  };
+  const filteredFaculty = facultyWorkload.filter(f => {
+    if (!searchTerm.trim()) return true;
+    const q = searchTerm.toLowerCase();
+    return (
+      (f.name && f.name.toLowerCase().includes(q)) ||
+      (f.email && f.email.toLowerCase().includes(q)) ||
+      (f.empId && f.empId.toLowerCase().includes(q)) ||
+      (f.designation && f.designation.toLowerCase().includes(q))
+    );
+  });
 
-  const handleDelete = async (id) => {
-    if (!(await confirmAction('Delete this faculty member? Their assignments will also be removed.'))) return;
-    setFaculty(prev => prev.filter(f => f.id !== id));
-    addToast('Faculty deleted.', 'success');
+  const handleUpdateMaxLoad = (id, newCap) => {
+    const validCap = Math.max(1, Math.min(50, Number(newCap) || 16));
+    setFaculty(prev => prev.map(f => f.id === id ? { ...f, maxLoad: validCap } : f));
   };
 
   return (
     <div>
-      <div className="card">
-        <h2>{editId ? 'Edit Faculty' : 'Add Faculty'}</h2>
-        <form onSubmit={handleSubmit}>
-          <div className="grid2">
-            <div className="field">
-              <label>Full name</label>
-              <input type="text" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Dr. A. B. Patil" required />
-            </div>
-            <div className="field">
-              <label>Designation</label>
-              <input type="text" value={form.designation} onChange={e => setForm(f => ({ ...f, designation: e.target.value }))} placeholder="Assistant Professor" />
-            </div>
-            <div className="field">
-              <label>Specialisation</label>
-              <input type="text" value={form.specialization} onChange={e => setForm(f => ({ ...f, specialization: e.target.value }))} placeholder="Data Structures, DBMS" />
-            </div>
-            <div className="field">
-              <label>Email (optional)</label>
-              <input type="text" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="dr.patil@college.edu" />
-            </div>
-            <div className="field">
-              <label>Max load (hrs/week)</label>
-              <input type="number" min="1" max="40" value={form.maxLoad} onChange={e => setForm(f => ({ ...f, maxLoad: Number(e.target.value) }))} />
-            </div>
+      <div className="card" style={{ marginBottom: 20 }}>
+        {/* Header Bar */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
+          <div>
+            <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span>👥 Department Faculty Directory &amp; Workload Registry</span>
+              <span style={{ fontSize: 12, padding: '2px 8px', borderRadius: 4, background: '#f1f5f9', color: '#475569', fontWeight: 600 }}>
+                {department?.name || 'Mechanical Engineering'}
+              </span>
+            </h2>
+            <p className="muted" style={{ margin: '4px 0 0', fontSize: 12.5 }}>
+              Automatically synchronized with the Central Faculty Directory (<code>/admin/faculty-directory</code>). Manage load caps and review course allocations.
+            </p>
           </div>
-          <div className="rowflex">
-            <button className="btn teal small" type="submit">{editId ? 'Update Faculty' : '+ Add Faculty'}</button>
-            {editId && <button className="btn ghost small" type="button" onClick={() => { setEditId(null); setForm({ name: '', designation: '', specialization: '', maxLoad: 16, email: '' }); }}>Cancel</button>}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              onClick={() => syncFacultyFromDirectory(department?.name, false)}
+              disabled={syncingFaculty}
+              className="btn small"
+              style={{ background: '#2563eb', color: '#fff', display: 'flex', alignItems: 'center', gap: 6 }}
+            >
+              {syncingFaculty ? 'Syncing...' : '🔄 Sync from Central Directory'}
+            </button>
+            <button
+              onClick={() => setActiveTab('load-dist')}
+              className="btn ghost small"
+              style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+            >
+              ⚖️ Open Load Distribution Planner
+            </button>
           </div>
-        </form>
-      </div>
+        </div>
 
-      <div className="card">
-        <h2>Faculty Directory <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>({faculty.length} members)</span></h2>
-        {faculty.length > 0 ? (
+        {/* Filter / Search Bar */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, gap: 12 }}>
+          <div style={{ position: 'relative', width: 320, maxWidth: '100%' }}>
+            <input
+              type="text"
+              placeholder="Search faculty by name, emp ID, email, designation..."
+              value={searchTerm}
+              onChange={e => setSearchTerm(e.target.value)}
+              style={{ width: '100%', padding: '7px 12px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
+            />
+            {searchTerm && (
+              <button
+                onClick={() => setSearchTerm('')}
+                style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8' }}
+              >✕</button>
+            )}
+          </div>
+          <span className="muted" style={{ fontSize: 12 }}>
+            Showing {filteredFaculty.length} of {faculty.length} department faculty members
+          </span>
+        </div>
+
+        {/* Workload Assignment Table */}
+        {filteredFaculty.length > 0 ? (
           <div className="tablewrap">
             <table className="data">
               <thead>
                 <tr>
-                  <th className="left">Name</th>
-                  <th>Designation</th>
-                  <th>Specialisation</th>
-                  <th>Email</th>
-                  <th>Max Load/wk</th>
-                  <th></th>
+                  <th className="left" style={{ minWidth: 200 }}>Faculty Name &amp; Designation</th>
+                  <th className="left" style={{ minWidth: 170 }}>Email &amp; Employee ID</th>
+                  <th className="left" style={{ minWidth: 280 }}>Assigned Courses &amp; Teaching Load</th>
+                  <th style={{ width: 140 }}>Max Load Cap</th>
+                  <th style={{ width: 150 }}>Workload Status</th>
                 </tr>
               </thead>
               <tbody>
-                {faculty.map(f => (
+                {filteredFaculty.map(f => (
                   <tr key={f.id}>
-                    <td className="left" style={{ fontWeight: 600 }}>{f.name}</td>
-                    <td>{f.designation || '—'}</td>
-                    <td>{f.specialization || '—'}</td>
-                    <td className="muted">{f.email || '—'}</td>
-                    <td className="mono">{f.maxLoad} hrs</td>
-                    <td>
-                      <div className="rowflex" style={{ gap: 6 }}>
-                        <button className="btn ghost small" onClick={() => startEdit(f)}>Edit</button>
-                        <button className="btn danger small" onClick={() => handleDelete(f.id)}>Del</button>
+                    <td className="left">
+                      <div style={{ fontWeight: 600, color: '#0f172a', fontSize: 13 }}>{f.name}</div>
+                      <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 3 }}>
+                        <span style={{ fontSize: 11, padding: '1px 6px', borderRadius: 4, background: '#eff6ff', color: '#1d4ed8', fontWeight: 600 }}>
+                          {f.designation || 'Assistant Professor'}
+                        </span>
+                        {f.specialization && f.specialization !== '—' && (
+                          <span style={{ fontSize: 11, color: '#64748b' }}>
+                            • {f.specialization}
+                          </span>
+                        )}
                       </div>
+                    </td>
+                    <td className="left">
+                      <div style={{ fontSize: 12.5, color: '#334155' }}>{f.email || '—'}</div>
+                      <div style={{ marginTop: 2 }}>
+                        <span className="mono" style={{ fontSize: 10.5, padding: '1px 5px', borderRadius: 3, background: '#f1f5f9', color: '#475569' }}>
+                          EMP ID: {f.empId || f.id.slice(0, 8).toUpperCase()}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="left">
+                      {f.courses.length > 0 ? (
+                        <div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 4 }}>
+                            {f.courses.map((c, i) => (
+                              <span
+                                key={i}
+                                title={`${c.progName} — Sem ${toRoman(c.sem)}: L=${c.L}, T=${c.T}, P=${c.P}`}
+                                style={{
+                                  fontSize: 11, padding: '2px 7px', borderRadius: 4,
+                                  background: '#f8fafc', border: '1px solid #cbd5e1', color: '#1e293b'
+                                }}
+                              >
+                                {c.code ? <strong>{c.code}: </strong> : ''}{c.title} 
+                                <span style={{ color: '#0284c7', fontWeight: 700, marginLeft: 4 }}>({c.total}h)</span>
+                              </span>
+                            ))}
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11.5 }}>
+                            <span style={{ fontWeight: 600, color: '#0369a1' }}>
+                              Teaching Load: {f.totalLoad} hrs/wk <span className="muted" style={{ fontWeight: 400 }}>(L:{f.totalL} T:{f.totalT} P:{f.totalP})</span>
+                            </span>
+                            <button
+                              onClick={() => setActiveTab('load-dist')}
+                              style={{ background: 'none', border: 'none', color: '#4f46e5', cursor: 'pointer', fontSize: 11, textDecoration: 'underline', padding: 0 }}
+                            >
+                              ✎ Edit in Load Planner
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <span className="muted" style={{ fontSize: 12, fontStyle: 'italic' }}>No courses assigned yet</span>
+                          <button
+                            onClick={() => setActiveTab('load-dist')}
+                            className="btn ghost small"
+                            style={{ padding: '2px 8px', fontSize: 11 }}
+                          >
+                            + Assign Load
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <input
+                          type="number"
+                          min="1"
+                          max="40"
+                          value={f.maxLoad}
+                          onChange={e => handleUpdateMaxLoad(f.id, e.target.value)}
+                          title="Configure maximum teaching load cap (hrs/week) for validation"
+                          style={{
+                            width: 58,
+                            padding: '4px 6px',
+                            borderRadius: 4,
+                            border: '1.5px solid #cbd5e1',
+                            textAlign: 'center',
+                            fontWeight: 700,
+                            fontSize: 13,
+                            color: '#1e293b'
+                          }}
+                        />
+                        <span style={{ fontSize: 11, color: '#64748b' }}>hrs/wk</span>
+                      </div>
+                    </td>
+                    <td>
+                      {f.totalLoad === 0 ? (
+                        <span style={{ fontSize: 11.5, padding: '3px 8px', borderRadius: 4, background: '#f1f5f9', color: '#64748b' }}>
+                          Unassigned
+                        </span>
+                      ) : !f.isOverloaded ? (
+                        <span style={{ fontSize: 11.5, padding: '3px 8px', borderRadius: 4, background: '#dcfce7', color: '#166534', fontWeight: 600 }}>
+                          ✓ {f.totalLoad}/{f.maxLoad} hrs ({f.pct}%)
+                        </span>
+                      ) : (
+                        <span style={{ fontSize: 11.5, padding: '3px 8px', borderRadius: 4, background: '#fee2e2', color: '#991b1b', fontWeight: 700 }}>
+                          ⚠ Overload: {f.totalLoad}/{f.maxLoad}h (+{f.totalLoad - f.maxLoad}h)
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        ) : <p className="muted hint">No faculty added yet. Add faculty above.</p>}
+        ) : (
+          <div style={{ padding: '32px 16px', textAlign: 'center', background: '#f8fafc', borderRadius: 8 }}>
+            <p className="muted" style={{ margin: '0 0 12px', fontSize: 13.5 }}>
+              {searchTerm ? `No faculty found matching "${searchTerm}".` : `No faculty records loaded for ${department?.name}.`}
+            </p>
+            <button
+              onClick={() => syncFacultyFromDirectory(department?.name, false)}
+              className="btn small"
+              style={{ background: '#2563eb', color: '#fff' }}
+            >
+              🔄 Fetch Faculty from Central Directory
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -1,9 +1,8 @@
 // client/src/pages/profile/sections/IndustryCollaboration.tsx
 // NBA Criterion 6.1.7: Faculty Internship/Training/Collaboration with Industry
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
-  Box, Button, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  Paper, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
+  Box, Button, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
   Typography, Tooltip, Chip
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
@@ -16,6 +15,7 @@ import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store/store';
 import { useProfile } from '../ProfileContext';
+import FilterableDataTable, { type FilterableColumn } from '../../../components/FilterableDataTable';
 
 const getFileUrl = (path?: string | null) => {
   if (!path) return '';
@@ -24,9 +24,19 @@ const getFileUrl = (path?: string | null) => {
   return clean.startsWith('/') ? clean : `/${clean}`;
 };
 
+interface IndustryCollabRecord {
+  id: string;
+  title: string;
+  companyName: string;
+  place?: string;
+  duration?: string;
+  outcomes?: string;
+  proofUrl?: string | null;
+}
+
 const IndustryCollaboration = () => {
   const { facultyId } = useProfile();
-  const [records, setRecords] = useState<any[]>([]);
+  const [records, setRecords] = useState<IndustryCollabRecord[]>([]);
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const token = useSelector((state: RootState) => state.auth.token);
@@ -146,6 +156,58 @@ const IndustryCollaboration = () => {
     resetForm();
   };
 
+  const collabColumns: FilterableColumn<IndustryCollabRecord>[] = useMemo(() => [
+    {
+      id: 'title',
+      label: 'Title',
+      getValue: (row: IndustryCollabRecord) => row.title,
+      renderCell: (row: IndustryCollabRecord) => <Typography sx={{ fontWeight: 500 }}>{row.title}</Typography>,
+    },
+    {
+      id: 'companyName',
+      label: 'Company & Place',
+      getValue: (row: IndustryCollabRecord) => `${row.companyName}${row.place ? `, ${row.place}` : ''}`,
+    },
+    {
+      id: 'duration',
+      label: 'Duration',
+      getValue: (row: IndustryCollabRecord) => row.duration || '-',
+    },
+    {
+      id: 'outcomes',
+      label: 'Outcomes',
+      getValue: (row: IndustryCollabRecord) => row.outcomes || '-',
+      renderCell: (row: IndustryCollabRecord) => (
+        <Typography variant="body2" sx={{ maxWidth: 250, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={row.outcomes || ''}>
+          {row.outcomes || '-'}
+        </Typography>
+      ),
+    },
+    {
+      id: 'proofUrl',
+      label: 'Attachment',
+      align: 'center',
+      filterDisabled: true,
+      sortable: false,
+      renderCell: (row: IndustryCollabRecord) => row.proofUrl ? (
+        <Tooltip title="View / Download Supporting Document">
+          <IconButton
+            component="a"
+            href={getFileUrl(row.proofUrl)}
+            target="_blank"
+            rel="noopener noreferrer"
+            color="primary"
+            size="small"
+          >
+            <AttachFileIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      ) : (
+        <Typography variant="caption" color="textSecondary">—</Typography>
+      ),
+    },
+  ], []);
+
   return (
     <Box>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
@@ -162,67 +224,26 @@ const IndustryCollaboration = () => {
         </Button>
       </Box>
 
-      <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }}>
-        <Table size="small">
-          <TableHead sx={{ bgcolor: 'grey.100' }}>
-            <TableRow>
-              <TableCell><strong>Title</strong></TableCell>
-              <TableCell><strong>Company & Place</strong></TableCell>
-              <TableCell><strong>Duration</strong></TableCell>
-              <TableCell><strong>Outcomes</strong></TableCell>
-              <TableCell align="center"><strong>Attachment</strong></TableCell>
-              <TableCell align="center"><strong>Action</strong></TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {records.map((row) => (
-              <TableRow key={row.id} hover>
-                <TableCell sx={{ fontWeight: 500 }}>{row.title}</TableCell>
-                <TableCell>{row.companyName}{row.place ? `, ${row.place}` : ''}</TableCell>
-                <TableCell>{row.duration || '-'}</TableCell>
-                <TableCell sx={{ maxWidth: 250 }}>{row.outcomes || '-'}</TableCell>
-                <TableCell align="center">
-                  {row.proofUrl ? (
-                    <Tooltip title="View / Download Supporting Document">
-                      <IconButton
-                        component="a"
-                        href={getFileUrl(row.proofUrl)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        color="primary"
-                        size="small"
-                      >
-                        <AttachFileIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                  ) : (
-                    <Typography variant="caption" color="textSecondary">—</Typography>
-                  )}
-                </TableCell>
-                <TableCell align="center">
-                  <Tooltip title="Edit">
-                    <IconButton color="primary" size="small" onClick={() => handleEdit(row)}>
-                      <EditIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip title="Delete">
-                    <IconButton color="error" size="small" onClick={() => handleDelete(row.id)}>
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                </TableCell>
-              </TableRow>
-            ))}
-            {records.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={6} align="center" sx={{ py: 3 }}>
-                  No records found.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      <FilterableDataTable
+        data={records}
+        columns={collabColumns}
+        rowKey="id"
+        emptyMessage="No records found."
+        rowActions={(row) => (
+          <>
+            <Tooltip title="Edit">
+              <IconButton color="primary" size="small" onClick={() => handleEdit(row)}>
+                <EditIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Delete">
+              <IconButton color="error" size="small" onClick={() => handleDelete(row.id)}>
+                <DeleteIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </>
+        )}
+      />
 
       <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
         <DialogTitle sx={{ bgcolor: '#f5f5f5', borderBottom: '1px solid #ddd' }}>

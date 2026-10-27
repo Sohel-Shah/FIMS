@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Box,
   Table,
@@ -244,11 +244,113 @@ export const DataTableEngine: React.FC<DataTableEngineProps> = ({
     onColumnFiltersChange(newFilters);
   };
 
-  // Paginated Rows
+  // Print detection so all filtered rows render across print pages instead of only current pagination page
+  const [isPrinting, setIsPrinting] = useState(false);
+
+  useEffect(() => {
+    const handleBeforePrint = () => setIsPrinting(true);
+    const handleAfterPrint = () => setIsPrinting(false);
+
+    window.addEventListener('beforeprint', handleBeforePrint);
+    window.addEventListener('afterprint', handleAfterPrint);
+    return () => {
+      window.removeEventListener('beforeprint', handleBeforePrint);
+      window.removeEventListener('afterprint', handleAfterPrint);
+    };
+  }, []);
+
+  // Proportional print width calculation so all active columns fit strictly within 100% of printable landscape page
+  const getColPrintWeight = (colId: string): number => {
+    switch (colId) {
+      case 'srNo': return 32;
+      case 'title':
+      case 'projectTitle':
+      case 'paperTitle':
+      case 'assignmentTitle':
+      case 'programTitle':
+      case 'courseTitle':
+      case 'thesisTitle':
+      case 'awardName':
+      case 'details': return 160;
+      case 'journal':
+      case 'client':
+      case 'organizer':
+      case 'companyName':
+      case 'organization':
+      case 'studentName':
+      case 'collaboratingOrg': return 120;
+      case 'publisher':
+      case 'office':
+      case 'fundingAgency':
+      case 'awardingBody':
+      case 'platform':
+      case 'partnerInstitute': return 95;
+      case 'type':
+      case 'status':
+      case 'currentStatus':
+      case 'stage':
+      case 'level':
+      case 'quartile':
+      case 'role':
+      case 'guideRole':
+      case 'category':
+      case 'membershipGrade': return 65;
+      case 'date':
+      case 'fileDate':
+      case 'grantedDate':
+      case 'startDate':
+      case 'endDate':
+      case 'durationFrom':
+      case 'durationTo':
+      case 'fromDate':
+      case 'toDate':
+      case 'completionDate':
+      case 'signingDate':
+      case 'validTill':
+      case 'year':
+      case 'academicYear':
+      case 'sinceYear':
+      case 'recentYear': return 70;
+      case 'amount':
+      case 'revenue':
+      case 'financialCommitment':
+      case 'impactFactor':
+      case 'credits':
+      case 'score': return 65;
+      case 'doi':
+      case 'issn':
+      case 'patentNumber':
+      case 'sanctionOrderNo':
+      case 'membershipNo': return 80;
+      case 'proof': return 50;
+      default: return 75;
+    }
+  };
+
+  const totalPrintWeight = useMemo(() => {
+    return activeColumns.reduce((sum, c) => sum + getColPrintWeight(c.id), 0);
+  }, [activeColumns]);
+
+  const printFontSize = useMemo(() => {
+    const count = activeColumns.length;
+    if (count <= 6) return '8.5pt';
+    if (count <= 9) return '7.5pt';
+    if (count <= 12) return '6.8pt';
+    return '6.2pt';
+  }, [activeColumns.length]);
+
+  const printCellPadding = useMemo(() => {
+    const count = activeColumns.length;
+    if (count <= 6) return '4px 6px';
+    if (count <= 9) return '3px 4px';
+    return '2px 3px';
+  }, [activeColumns.length]);
+
+  // Paginated Rows or All Filtered Rows during print
   const paginatedRows = useMemo(() => {
-    if (rowsPerPage === -1) return filteredRows;
+    if (rowsPerPage === -1 || isPrinting) return filteredRows;
     return filteredRows.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
-  }, [filteredRows, page, rowsPerPage]);
+  }, [filteredRows, page, rowsPerPage, isPrinting]);
 
   return (
     <Box sx={{ width: '100%' }}>
@@ -306,23 +408,41 @@ export const DataTableEngine: React.FC<DataTableEngineProps> = ({
 
       {/* Main Table */}
       <TableContainer
+        className="report-table-container"
         sx={{
           maxHeight: 650,
           border: '1px solid #e2e8f0',
           '@media print': {
-            maxHeight: 'none',
-            overflow: 'visible',
+            maxHeight: 'none !important',
+            overflow: 'visible !important',
             width: '100% !important',
-            border: '1px solid #cbd5e1'
+            minWidth: '0 !important',
+            maxWidth: '100% !important',
+            border: 'none !important',
+            boxShadow: 'none !important'
           }
         }}
       >
-        <Table stickyHeader size="small" sx={{ minWidth: 650 }}>
+        <Table
+          stickyHeader
+          size="small"
+          sx={{
+            minWidth: 650,
+            '@media print': {
+              minWidth: '0 !important',
+              width: '100% !important',
+              maxWidth: '100% !important',
+              tableLayout: 'fixed !important',
+              borderCollapse: 'collapse !important'
+            }
+          }}
+        >
           <TableHead>
             <TableRow>
               {activeColumns.map(col => {
                 const isFiltered = Boolean(columnFilters[col.id] && columnFilters[col.id].length > 0);
                 const isSorted = sortColumn === col.id;
+                const colPrintWidth = `${((getColPrintWeight(col.id) / totalPrintWeight) * 100).toFixed(2)}%`;
 
                 return (
                   <TableCell
@@ -344,12 +464,20 @@ export const DataTableEngine: React.FC<DataTableEngineProps> = ({
                         bgcolor: isFiltered ? '#bae6fd' : '#f1f5f9'
                       },
                       '@media print': {
-                        bgcolor: '#f8fafc !important',
+                        bgcolor: '#f1f5f9 !important',
                         color: '#0f172a !important',
-                        fontSize: '9px !important',
-                        py: '4px !important',
-                        px: '6px !important',
-                        whiteSpace: 'normal !important'
+                        fontSize: `${printFontSize} !important`,
+                        py: `${printCellPadding.split(' ')[0]} !important`,
+                        px: `${printCellPadding.split(' ')[1]} !important`,
+                        whiteSpace: 'normal !important',
+                        width: `${colPrintWidth} !important`,
+                        minWidth: '0 !important',
+                        maxWidth: `${colPrintWidth} !important`,
+                        border: '1px solid #cbd5e1 !important',
+                        boxSizing: 'border-box !important',
+                        overflow: 'hidden !important',
+                        wordBreak: 'break-word !important',
+                        hyphens: 'auto !important'
                       }
                     }}
                   >
@@ -477,11 +605,16 @@ export const DataTableEngine: React.FC<DataTableEngineProps> = ({
                     sx={{
                       bgcolor: idx % 2 === 0 ? '#ffffff' : '#f8fafc',
                       '&:hover': { bgcolor: '#f1f5f9' },
-                      '@media print': { pageBreakInside: 'avoid' }
+                      '@media print': {
+                        pageBreakInside: 'avoid !important',
+                        breakInside: 'avoid !important',
+                        bgcolor: idx % 2 === 0 ? '#ffffff !important' : '#f8fafc !important'
+                      }
                     }}
                   >
                     {activeColumns.map(col => {
                       const cellValue = row[col.id];
+                      const colPrintWidth = `${((getColPrintWeight(col.id) / totalPrintWeight) * 100).toFixed(2)}%`;
 
                       return (
                         <TableCell
@@ -495,10 +628,20 @@ export const DataTableEngine: React.FC<DataTableEngineProps> = ({
                             maxWidth: 320,
                             wordBreak: 'break-word',
                             '@media print': {
-                              fontSize: '9px !important',
-                              py: '4px !important',
-                              px: '6px !important',
-                              wordBreak: 'break-word !important'
+                              fontSize: `${printFontSize} !important`,
+                              py: `${printCellPadding.split(' ')[0]} !important`,
+                              px: `${printCellPadding.split(' ')[1]} !important`,
+                              width: `${colPrintWidth} !important`,
+                              minWidth: '0 !important',
+                              maxWidth: `${colPrintWidth} !important`,
+                              border: '1px solid #cbd5e1 !important',
+                              boxSizing: 'border-box !important',
+                              overflow: 'hidden !important',
+                              whiteSpace: 'normal !important',
+                              wordBreak: 'break-word !important',
+                              overflowWrap: 'anywhere !important',
+                              lineHeight: 1.25,
+                              color: '#1e293b !important'
                             }
                           }}
                         >

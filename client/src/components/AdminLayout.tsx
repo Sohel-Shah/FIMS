@@ -29,7 +29,8 @@ import {
   Assessment as AssessmentIcon,
   Logout as LogoutIcon,
   Security as SecurityIcon,
-  AccountTree as AccountTreeIcon
+  AccountTree as AccountTreeIcon,
+  Science as ScienceIcon
 } from '@mui/icons-material';
 import { logout } from '../store/authSlice';
 import type { RootState } from '../store/store';
@@ -86,6 +87,7 @@ const AdminLayout = () => {
       section: 'Academics Oversight',
       items: [
         { text: 'Department Sub-Branches', icon: <AccountTreeIcon />, path: '/admin/programs' },
+        { text: 'Laboratories', icon: <ScienceIcon />, path: '/admin/laboratories' },
         { text: 'CO-PO Attainment', icon: <MenuBookIcon />, path: '/admin/copo-studio' },
         { text: 'Question Paper Approvals', icon: <FactCheckIcon />, path: '/admin/question-paper-approvals' },
         { text: 'Hall Tickets', icon: <ConfirmationNumberIcon />, path: '/admin/hall-tickets' },
@@ -141,6 +143,7 @@ const AdminLayout = () => {
       section: 'Academics Oversight',
       items: [
         { text: 'Department Sub-Branches', icon: <AccountTreeIcon />, path: '/admin/programs' },
+        { text: 'Laboratories', icon: <ScienceIcon />, path: '/admin/laboratories' },
         { text: 'CO-PO Attainment', icon: <MenuBookIcon />, path: '/admin/copo-studio' },
         { text: 'Question Paper Approvals', icon: <FactCheckIcon />, path: '/admin/question-paper-approvals' },
         { text: 'Hall Tickets', icon: <ConfirmationNumberIcon />, path: '/admin/hall-tickets' },

@@ -69,7 +69,7 @@ const Layout = () => {
       section: 'Academics',
       items: [
         { text: 'My Advisees', icon: <SchoolIcon />, path: '/my-advisees' },
-        { text: 'Department Laboratories', icon: <ScienceIcon />, path: '/laboratories' },
+        { text: 'Laboratories', icon: <ScienceIcon />, path: '/laboratories' },
         { text: 'Portfolios & Roles', icon: <AssignmentIndIcon />, path: '/portfolios' },
         { text: 'Stakeholder Surveys', icon: <GroupsIcon />, path: '/stakeholder-surveys' },
         { text: 'Question Paper Approvals', icon: <FactCheckIcon />, path: '/question-paper-approvals' },

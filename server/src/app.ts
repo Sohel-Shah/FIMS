@@ -35,6 +35,7 @@ import studioApiRoutes from "./routes/studioApiRoutes";
 import authorityRoutes from "./routes/authorityRoutes";
 import programRoutes from "./routes/programRoutes";
 import academicYearRoutes from "./routes/academicYearRoutes";
+import laboratoryRoutes from "./routes/laboratoryRoutes";
 
 const app = express();
 
@@ -110,6 +111,7 @@ app.use("/api/authorities", authorityRoutes);
 app.use("/api/academic-years", academicYearRoutes);
 app.use("/api/authorities/academic-years", academicYearRoutes);
 app.use("/api/programs", programRoutes);
+app.use("/api/laboratories", laboratoryRoutes);
 app.use("/api", studioApiRoutes);
 
 // API Health Check

@@ -203,6 +203,7 @@ function App() {
         <Route path="/admin/hostel" element={<HostelManagement />} />
         <Route path="/admin/authorities" element={<RolesAndAuthorities />} />
         <Route path="/admin/programs" element={<DepartmentPrograms />} />
+        <Route path="/admin/laboratories" element={<DepartmentLaboratories />} />
       </Route>
 
       {/* ============ Library Portal ============ */}

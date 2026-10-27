@@ -360,18 +360,42 @@ const renderProof = (url?: string | null) => {
   }
   const cleanUrl = url.startsWith('http') ? url : (url.startsWith('/') ? url : `/${url}`);
   return (
-    <Button
-      size="small"
-      variant="outlined"
-      color="primary"
-      href={cleanUrl}
-      target="_blank"
-      rel="noopener noreferrer"
-      startIcon={<OpenInNewIcon sx={{ fontSize: 13 }} />}
-      sx={{ textTransform: 'none', py: 0.2, px: 0.8, fontSize: '0.72rem', borderRadius: 1 }}
-    >
-      Proof
-    </Button>
+    <>
+      <Button
+        className="no-print"
+        size="small"
+        variant="outlined"
+        color="primary"
+        href={cleanUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        startIcon={<OpenInNewIcon sx={{ fontSize: 13 }} />}
+        sx={{
+          textTransform: 'none',
+          py: 0.2,
+          px: 0.8,
+          fontSize: '0.72rem',
+          borderRadius: 1,
+          '@media print': { display: 'none !important' }
+        }}
+      >
+        Proof
+      </Button>
+      <Box
+        component="span"
+        sx={{
+          display: 'none',
+          '@media print': {
+            display: 'inline !important',
+            fontSize: '7.5pt',
+            color: '#15803d !important',
+            fontWeight: 700
+          }
+        }}
+      >
+        ✓ Verified
+      </Box>
+    </>
   );
 };
 
@@ -782,18 +806,42 @@ export const FacultyReportGeneration: React.FC = () => {
       if (cellValue && cellValue !== '—') {
         const link = cellValue.startsWith('http') ? cellValue : `https://doi.org/${cellValue}`;
         return (
-          <Button
-            size="small"
-            variant="text"
-            color="primary"
-            href={link}
-            target="_blank"
-            rel="noopener noreferrer"
-            endIcon={<OpenInNewIcon sx={{ fontSize: 12 }} />}
-            sx={{ textTransform: 'none', p: 0, fontSize: '0.75rem', minWidth: 0 }}
-          >
-            {cellValue.length > 25 ? `${cellValue.substring(0, 22)}...` : cellValue}
-          </Button>
+          <>
+            <Button
+              className="no-print"
+              size="small"
+              variant="text"
+              color="primary"
+              href={link}
+              target="_blank"
+              rel="noopener noreferrer"
+              endIcon={<OpenInNewIcon sx={{ fontSize: 12 }} />}
+              sx={{
+                textTransform: 'none',
+                p: 0,
+                fontSize: '0.75rem',
+                minWidth: 0,
+                '@media print': { display: 'none !important' }
+              }}
+            >
+              {cellValue.length > 25 ? `${cellValue.substring(0, 22)}...` : cellValue}
+            </Button>
+            <Box
+              component="span"
+              sx={{
+                display: 'none',
+                '@media print': {
+                  display: 'inline !important',
+                  fontSize: '7.5pt',
+                  color: '#1e293b !important',
+                  wordBreak: 'break-all !important',
+                  lineHeight: 1.2
+                }
+              }}
+            >
+              {cellValue}
+            </Box>
+          </>
         );
       }
       return <Typography variant="caption" color="text.secondary">—</Typography>;
@@ -947,7 +995,7 @@ export const FacultyReportGeneration: React.FC = () => {
           header, nav, aside, .MuiAppBar-root, .MuiDrawer-root, .MuiTabs-root, .no-print, button, .MuiButton-root, .MuiPagination-root, .MuiTablePagination-root {
             display: none !important;
           }
-          body, main, [role="main"], .MuiContainer-root, .MuiBox-root {
+          body, main, [role="main"], .MuiContainer-root {
             width: 100% !important;
             max-width: 100% !important;
             min-width: 0 !important;
@@ -955,82 +1003,86 @@ export const FacultyReportGeneration: React.FC = () => {
             padding: 0 !important;
             background: #ffffff !important;
           }
-          .MuiTableContainer-root {
+
+          /* Page 1: Strict Cover / Summary Page */
+          .report-cover-page {
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: space-between !important;
+            min-height: 94vh !important;
+            height: 94vh !important;
+            page-break-after: always !important;
+            break-after: page !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+            box-sizing: border-box !important;
+            margin: 0 !important;
+            padding: 0 0 8mm 0 !important;
+          }
+
+          /* Page 2+: Strict Data Table Section */
+          .report-table-section {
+            display: block !important;
+            page-break-before: always !important;
+            break-before: page !important;
+            width: 100% !important;
+            margin-top: 0 !important;
+          }
+
+          /* Running Institutional Header on Page 2+ */
+          .print-running-header {
+            display: flex !important;
+            justify-content: space-between !important;
+            align-items: center !important;
+            padding-bottom: 6px !important;
+            margin-bottom: 8px !important;
+            border-bottom: 1.5px solid #1a237e !important;
+            font-size: 8pt !important;
+            color: #1e293b !important;
+            font-weight: 600 !important;
+          }
+
+          /* Table Container print resets */
+          .MuiTableContainer-root, .report-table-container {
             width: 100% !important;
             max-width: 100% !important;
             min-width: 0 !important;
             overflow: visible !important;
             max-height: none !important;
             box-shadow: none !important;
-            border: 1px solid #cbd5e1 !important;
+            border: none !important;
           }
+
+          /* Fixed Layout Table fits page horizontally */
           table, .MuiTable-root {
             width: 100% !important;
             min-width: 0 !important;
             max-width: 100% !important;
-            table-layout: auto !important;
+            table-layout: fixed !important;
+            border-collapse: collapse !important;
           }
+
+          thead, .MuiTableHead-root {
+            display: table-header-group !important;
+          }
+
+          tbody, .MuiTableBody-root {
+            display: table-row-group !important;
+          }
+
+          tr, .MuiTableRow-root {
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+          }
+
           th, td, .MuiTableCell-root {
-            font-size: 9px !important;
-            line-height: 1.3 !important;
-            padding: 4px 6px !important;
+            box-sizing: border-box !important;
             word-break: break-word !important;
+            overflow-wrap: anywhere !important;
             white-space: normal !important;
           }
         }
       `}</style>
-
-      {/* =========================================================================
-          PRINT-ONLY OFFICIAL LETTERHEAD & BANNER (Visible ONLY during print/PDF)
-         ========================================================================= */}
-      <Box
-        className="print-only-header"
-        sx={{
-          display: 'none',
-          '@media print': {
-            display: 'block !important',
-            mb: '20px !important',
-            pb: 2,
-            borderBottom: '2px solid #1a237e'
-          }
-        }}
-      >
-        <Typography variant="h5" align="center" sx={{ fontWeight: 800, color: '#1a237e' }}>
-          COEP TECHNOLOGICAL UNIVERSITY
-        </Typography>
-        <Typography variant="subtitle2" align="center" color="text.secondary">
-          (A Unitary Public University of Government of Maharashtra) • Pune – 411005
-        </Typography>
-        <Typography variant="h6" align="center" sx={{ fontWeight: 700, mt: 1.5, color: '#283593', letterSpacing: '0.5px' }}>
-          {dynamicReportTitle}
-        </Typography>
-
-        {faculty && (
-          <Box
-            sx={{
-              mt: 2,
-              p: 1.5,
-              bgcolor: '#f5f7fa',
-              border: '1px solid #dcdfe6',
-              borderRadius: 1,
-              '@media print': { mb: '16px !important' }
-            }}
-          >
-            <Grid container spacing={1}>
-              <Grid size={{ xs: 6 }}>
-                <Typography variant="body2"><strong>Faculty Name:</strong> {faculty.firstName} {faculty.middleName ? faculty.middleName + ' ' : ''}{faculty.lastName}</Typography>
-                <Typography variant="body2"><strong>Designation:</strong> {faculty.designation}</Typography>
-                <Typography variant="body2"><strong>Department:</strong> {faculty.department}</Typography>
-              </Grid>
-              <Grid size={{ xs: 6 }}>
-                <Typography variant="body2"><strong>MIS / Employee ID:</strong> {faculty.empId || '—'}</Typography>
-                <Typography variant="body2"><strong>University Email:</strong> {faculty.universityEmail || '—'}</Typography>
-                <Typography variant="body2"><strong>Academic Scope:</strong> {academicYear} {startDate ? `(${startDate} to ${endDate || 'Present'})` : ''}</Typography>
-              </Grid>
-            </Grid>
-          </Box>
-        )}
-      </Box>
 
       {/* =========================================================================
           HEADER HERO BANNER (Screen View)
@@ -1349,137 +1401,287 @@ export const FacultyReportGeneration: React.FC = () => {
       </Paper>
 
       {/* =========================================================================
-          DYNAMIC SUMMARY METRICS BAR (Adaptive per active Report Type)
+          PAGE 1: OFFICIAL COVER & SUMMARY PAGE (Letterhead, Metadata, KPIs & Signatures)
          ========================================================================= */}
-      <ReportSummaryMetrics
-        reportType={reportType}
-        filteredRows={currentFilteredRows}
-        academicYear={academicYear}
-      />
-
-      {/* =========================================================================
-          LIVE PREVIEW & REUSABLE DATA TABLE ENGINE
-         ========================================================================= */}
-      <Paper
-        elevation={0}
-        sx={{
-          borderRadius: 3,
-          border: '1px solid #e2e8f0',
-          bgcolor: '#ffffff',
-          overflow: 'hidden',
-          boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)',
-          '@media print': {
-            boxShadow: 'none',
-            border: 'none',
-            borderRadius: 0
-          }
-        }}
-      >
-        {error && !loading && (
-          <Box sx={{ p: 3 }}>
-            <Alert severity="error">{error}</Alert>
-          </Box>
-        )}
-
-        <DataTableEngine
-          columns={tableEngineColumns}
-          rows={normalizedRows}
-          visibleColumns={engineVisibleColumnsMap}
-          columnFilters={columnFilters}
-          onColumnFiltersChange={setColumnFilters}
-          onResetAllFilters={() => {
-            setColumnFilters({});
-            setSearchQuery('');
+      <Box className="report-cover-page" sx={{ mb: 3 }}>
+        {/* Top: Institutional Letterhead & Faculty Metadata (Visible during print) */}
+        <Box
+          className="print-only-header"
+          sx={{
+            display: 'none',
+            '@media print': {
+              display: 'block !important',
+              mb: '16px !important',
+              pb: 2,
+              borderBottom: '2px solid #1a237e'
+            }
           }}
-          loading={loading}
-          emptyMessage="No records found matching the active filters. Try adjusting the query or resetting filters."
-          renderCustomCell={renderCustomCell}
-          onFilteredRowsChange={setCurrentFilteredRows}
-          headerSlot={
+        >
+          <Typography variant="h5" align="center" sx={{ fontWeight: 800, color: '#1a237e', letterSpacing: '0.5px' }}>
+            COEP TECHNOLOGICAL UNIVERSITY
+          </Typography>
+          <Typography variant="subtitle2" align="center" sx={{ color: '#475569', fontSize: '8pt', mt: 0.3 }}>
+            (A Unitary Public University of Government of Maharashtra) • Shivajinagar, Pune – 411005
+          </Typography>
+          <Typography variant="h6" align="center" sx={{ fontWeight: 800, mt: 1.5, color: '#283593', letterSpacing: '0.8px', textTransform: 'uppercase' }}>
+            {dynamicReportTitle}
+          </Typography>
+
+          {faculty && (
             <Box
               sx={{
-                p: 2,
+                mt: 2,
+                p: 1.5,
                 bgcolor: '#f8fafc',
-                borderBottom: '1px solid #e2e8f0',
-                display: 'flex',
-                flexDirection: { xs: 'column', sm: 'row' },
-                justifyContent: 'space-between',
-                alignItems: { xs: 'flex-start', sm: 'center' },
-                gap: 2,
-                '@media print': { display: 'none !important' }
+                border: '1px solid #cbd5e1',
+                borderRadius: 1.5,
+                '@media print': { mb: '14px !important' }
               }}
             >
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-                <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#0f172a' }}>
-                  Live Data Preview
-                </Typography>
-                <Chip
-                  label={`${currentFilteredRows.length} Record${currentFilteredRows.length === 1 ? '' : 's'}`}
-                  size="small"
-                  color={currentFilteredRows.length > 0 ? 'primary' : 'default'}
-                  sx={{ fontWeight: 700 }}
-                />
-                {academicYear !== 'All Years' && (
-                  <Chip label={`Year: ${academicYear}`} size="small" variant="outlined" />
-                )}
-                {searchQuery && (
-                  <Chip label={`Query: "${searchQuery}"`} size="small" variant="outlined" color="info" />
-                )}
-              </Box>
-
-              <Stack direction="row" spacing={1.5} flexWrap="wrap">
-                <Button
-                  variant="contained"
-                  color="success"
-                  startIcon={<FileDownloadIcon />}
-                  onClick={handleExportExcel}
-                  disabled={currentFilteredRows.length === 0}
-                  sx={{
-                    textTransform: 'none',
-                    fontWeight: 600,
-                    borderRadius: 2,
-                    px: 2,
-                    bgcolor: '#16a34a',
-                    '&:hover': { bgcolor: '#15803d' }
-                  }}
-                >
-                  Export Excel (.xlsx)
-                </Button>
-
-                <Button
-                  variant="outlined"
-                  color="primary"
-                  startIcon={<FileDownloadIcon />}
-                  onClick={handleExportCsv}
-                  disabled={currentFilteredRows.length === 0}
-                  sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 2, px: 2 }}
-                >
-                  Export CSV (.csv)
-                </Button>
-
-                <Button
-                  variant="contained"
-                  color="inherit"
-                  startIcon={<PrintIcon />}
-                  onClick={handlePrint}
-                  disabled={currentFilteredRows.length === 0}
-                  sx={{
-                    textTransform: 'none',
-                    fontWeight: 600,
-                    borderRadius: 2,
-                    px: 2,
-                    bgcolor: '#334155',
-                    color: '#ffffff',
-                    '&:hover': { bgcolor: '#1e293b' }
-                  }}
-                >
-                  Print / Download PDF
-                </Button>
-              </Stack>
+              <Grid container spacing={1}>
+                <Grid size={{ xs: 6 }}>
+                  <Typography variant="body2" sx={{ fontSize: '8.5pt' }}>
+                    <strong>Faculty Name:</strong> {faculty.firstName} {faculty.middleName ? faculty.middleName + ' ' : ''}{faculty.lastName}
+                  </Typography>
+                  <Typography variant="body2" sx={{ fontSize: '8.5pt' }}>
+                    <strong>Designation:</strong> {faculty.designation}
+                  </Typography>
+                  <Typography variant="body2" sx={{ fontSize: '8.5pt' }}>
+                    <strong>Department:</strong> {faculty.department}
+                  </Typography>
+                </Grid>
+                <Grid size={{ xs: 6 }}>
+                  <Typography variant="body2" sx={{ fontSize: '8.5pt' }}>
+                    <strong>MIS / Employee ID:</strong> {faculty.empId || '—'}
+                  </Typography>
+                  <Typography variant="body2" sx={{ fontSize: '8.5pt' }}>
+                    <strong>University Email:</strong> {faculty.universityEmail || '—'}
+                  </Typography>
+                  <Typography variant="body2" sx={{ fontSize: '8.5pt' }}>
+                    <strong>Academic Scope:</strong> {academicYear} {startDate ? `(${startDate} to ${endDate || 'Present'})` : ''}
+                  </Typography>
+                </Grid>
+              </Grid>
             </Box>
-          }
-        />
-      </Paper>
+          )}
+        </Box>
+
+        {/* Center: Dynamic KPI Summary Metrics Bar */}
+        <Box sx={{ my: { xs: 0, sm: 1 } }}>
+          <ReportSummaryMetrics
+            reportType={reportType}
+            filteredRows={currentFilteredRows}
+            academicYear={academicYear}
+          />
+        </Box>
+
+        {/* Bottom: Institutional Accreditation & Three-Tier Sign-Off Block */}
+        <Box
+          className="print-only-signatures"
+          sx={{
+            display: 'none',
+            '@media print': {
+              display: 'block !important',
+              mt: 'auto !important',
+              pt: 2.5,
+              borderTop: '1px dashed #cbd5e1'
+            }
+          }}
+        >
+          <Box sx={{ mb: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Typography variant="caption" sx={{ color: '#64748b', fontStyle: 'italic', fontSize: '7.5pt' }}>
+              * Official Institutional Faculty Performance Dossier • Generated via Faculty & Institute Management System (FIMS)
+            </Typography>
+            <Typography variant="caption" sx={{ color: '#64748b', fontSize: '7.5pt', fontWeight: 600 }}>
+              Generated on: {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })} at {new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+            </Typography>
+          </Box>
+
+          <Grid container spacing={3} sx={{ mt: 1 }}>
+            <Grid size={{ xs: 4 }}>
+              <Box sx={{ borderTop: '1.5px solid #1e293b', pt: 1, textAlign: 'center' }}>
+                <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '8.5pt', color: '#0f172a' }}>
+                  {faculty ? `${faculty.firstName} ${faculty.lastName}` : 'Faculty Member'}
+                </Typography>
+                <Typography variant="caption" sx={{ color: '#475569', fontSize: '7.5pt', display: 'block' }}>
+                  Signature of Faculty
+                </Typography>
+              </Box>
+            </Grid>
+
+            <Grid size={{ xs: 4 }}>
+              <Box sx={{ borderTop: '1.5px solid #1e293b', pt: 1, textAlign: 'center' }}>
+                <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '8.5pt', color: '#0f172a' }}>
+                  Head of Department (HOD)
+                </Typography>
+                <Typography variant="caption" sx={{ color: '#475569', fontSize: '7.5pt', display: 'block' }}>
+                  Department of {faculty?.department || 'Engineering'}
+                </Typography>
+              </Box>
+            </Grid>
+
+            <Grid size={{ xs: 4 }}>
+              <Box sx={{ borderTop: '1.5px solid #1e293b', pt: 1, textAlign: 'center' }}>
+                <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '8.5pt', color: '#0f172a' }}>
+                  Dean / Director
+                </Typography>
+                <Typography variant="caption" sx={{ color: '#475569', fontSize: '7.5pt', display: 'block' }}>
+                  COEP Technological University
+                </Typography>
+              </Box>
+            </Grid>
+          </Grid>
+        </Box>
+      </Box>
+
+      {/* =========================================================================
+          PAGE 2+: MAIN DATA TABLE SECTION (Starts Cleanly on Page 2)
+         ========================================================================= */}
+      <Box className="report-table-section">
+        {/* Running Header on Print Page 2+ */}
+        <Box
+          className="print-running-header"
+          sx={{
+            display: 'none',
+            '@media print': {
+              display: 'flex !important',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              pb: 0.8,
+              mb: 1.2,
+              borderBottom: '1.5px solid #1a237e'
+            }
+          }}
+        >
+          <Typography variant="caption" sx={{ fontWeight: 700, color: '#1a237e', fontSize: '8pt' }}>
+            COEP TECHNOLOGICAL UNIVERSITY • {dynamicReportTitle}
+          </Typography>
+          <Typography variant="caption" sx={{ color: '#475569', fontSize: '7.5pt' }}>
+            {faculty ? `${faculty.firstName} ${faculty.lastName} (${faculty.empId || 'Faculty'})` : 'Faculty Dossier'} • {academicYear}
+          </Typography>
+        </Box>
+
+        <Paper
+          elevation={0}
+          sx={{
+            borderRadius: 3,
+            border: '1px solid #e2e8f0',
+            bgcolor: '#ffffff',
+            overflow: 'hidden',
+            boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)',
+            '@media print': {
+              boxShadow: 'none',
+              border: 'none',
+              borderRadius: 0
+            }
+          }}
+        >
+          {error && !loading && (
+            <Box sx={{ p: 3 }}>
+              <Alert severity="error">{error}</Alert>
+            </Box>
+          )}
+
+          <DataTableEngine
+            columns={tableEngineColumns}
+            rows={normalizedRows}
+            visibleColumns={engineVisibleColumnsMap}
+            columnFilters={columnFilters}
+            onColumnFiltersChange={setColumnFilters}
+            onResetAllFilters={() => {
+              setColumnFilters({});
+              setSearchQuery('');
+            }}
+            loading={loading}
+            emptyMessage="No records found matching the active filters. Try adjusting the query or resetting filters."
+            renderCustomCell={renderCustomCell}
+            onFilteredRowsChange={setCurrentFilteredRows}
+            headerSlot={
+              <Box
+                sx={{
+                  p: 2,
+                  bgcolor: '#f8fafc',
+                  borderBottom: '1px solid #e2e8f0',
+                  display: 'flex',
+                  flexDirection: { xs: 'column', sm: 'row' },
+                  justifyContent: 'space-between',
+                  alignItems: { xs: 'flex-start', sm: 'center' },
+                  gap: 2,
+                  '@media print': { display: 'none !important' }
+                }}
+              >
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#0f172a' }}>
+                    Live Data Preview
+                  </Typography>
+                  <Chip
+                    label={`${currentFilteredRows.length} Record${currentFilteredRows.length === 1 ? '' : 's'}`}
+                    size="small"
+                    color={currentFilteredRows.length > 0 ? 'primary' : 'default'}
+                    sx={{ fontWeight: 700 }}
+                  />
+                  {academicYear !== 'All Years' && (
+                    <Chip label={`Year: ${academicYear}`} size="small" variant="outlined" />
+                  )}
+                  {searchQuery && (
+                    <Chip label={`Query: "${searchQuery}"`} size="small" variant="outlined" color="info" />
+                  )}
+                </Box>
+
+                <Stack direction="row" spacing={1.5} flexWrap="wrap">
+                  <Button
+                    variant="contained"
+                    color="success"
+                    startIcon={<FileDownloadIcon />}
+                    onClick={handleExportExcel}
+                    disabled={currentFilteredRows.length === 0}
+                    sx={{
+                      textTransform: 'none',
+                      fontWeight: 600,
+                      borderRadius: 2,
+                      px: 2,
+                      bgcolor: '#16a34a',
+                      '&:hover': { bgcolor: '#15803d' }
+                    }}
+                  >
+                    Export Excel (.xlsx)
+                  </Button>
+
+                  <Button
+                    variant="outlined"
+                    color="primary"
+                    startIcon={<FileDownloadIcon />}
+                    onClick={handleExportCsv}
+                    disabled={currentFilteredRows.length === 0}
+                    sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 2, px: 2 }}
+                  >
+                    Export CSV (.csv)
+                  </Button>
+
+                  <Button
+                    variant="contained"
+                    color="inherit"
+                    startIcon={<PrintIcon />}
+                    onClick={handlePrint}
+                    disabled={currentFilteredRows.length === 0}
+                    sx={{
+                      textTransform: 'none',
+                      fontWeight: 600,
+                      borderRadius: 2,
+                      px: 2,
+                      bgcolor: '#334155',
+                      color: '#ffffff',
+                      '&:hover': { bgcolor: '#1e293b' }
+                    }}
+                  >
+                    Print / Download PDF
+                  </Button>
+                </Stack>
+              </Box>
+            }
+          />
+        </Paper>
+      </Box>
     </Box>
   );
 };

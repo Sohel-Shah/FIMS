@@ -47,4 +47,6 @@ Thumbs.db
 # Server specific
 /server/dist/
 /server/src/generated/prisma
+/server/uploads/*
+!/server/uploads/.gitkeep
 CONFIDENTIAL_*

@@ -849,10 +849,22 @@ model PortfolioAssignment {
 
 // Department laboratories, with an incharge and supporting faculty/staff
 model Laboratory {
-  id         String  @id @default(uuid())
-  name       String
-  department String  @default("Mechanical Engineering")
-  link       String?
+  id                 String   @id @default(uuid())
+  code               String?
+  name               String
+  department         String   @default("Mechanical Engineering")
+  academicYear       String?
+  level              String?  @default("UG & PG") // "UG", "PG", "UG & PG"
+  subBranches        String[] @default([]) // Array of sub-branch codes/names or IDs
+  location           String?
+  incharge           String?
+  inchargeFacultyId  String?
+  assistant          String?
+  assistantFacultyId String?
+  floorArea          Float?   @default(0)
+  capacity           Int?     @default(0)
+  description        String?
+  link               String?
 
   assignments LabAssignment[]
   equipment   LabEquipment[]
@@ -861,6 +873,8 @@ model Laboratory {
   updatedAt DateTime @updatedAt
 
   @@index([department])
+  @@index([academicYear])
+  @@index([code])
 }
 
 model LabAssignment {
@@ -886,23 +900,53 @@ model LabAssignment {
 // --------------------------------------
 
 model LabEquipment {
-  id           String    @id @default(uuid())
-  labId        String
-  lab          Laboratory @relation(fields: [labId], references: [id], onDelete: Cascade)
-  name         String
-  category     String?
-  quantity     Int       @default(1)
-  status       String    @default("Working") // Working | Under Repair | Decommissioned
-  purchaseDate DateTime?
-  remarks      String?
+  id            String    @id @default(uuid())
+  equipmentCode String?
+  deadstockNo   String?
+  name          String
+  labId         String
+  lab           Laboratory @relation(fields: [labId], references: [id], onDelete: Cascade)
+  category      String?
+  manufacturer  String?
+  model         String?
+  purchaseDate  DateTime?
+  purchaseOrder String?
+  cost          Float?    @default(0)
+  supplier      String?
+  quantity      Int       @default(1)
+  status        String    @default("working") // working | maintenance | faulty
+  location      String?
+  description   String?
+  remarks       String?
+  attachments   String?   // JSON string with uploaded file info { poFile, image, invoice, manual }
 
   maintenanceRequests MaintenanceRequest[]
+  maintenanceRecords  LabMaintenanceRecord[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([labId])
   @@index([status])
+  @@index([category])
+}
+
+model LabMaintenanceRecord {
+  id          String       @id @default(uuid())
+  equipmentId String
+  equipment   LabEquipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  type        String       // Routine Maintenance, Repair, Calibration, Upgrade, Emergency Repair
+  date        DateTime
+  performedBy String?
+  nextDate    DateTime?
+  cost        Float        @default(0)
+  notes       String?
+
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([equipmentId])
+  @@index([date])
 }
 
 model MaintenanceRequest {

@@ -128,6 +128,7 @@ const ProfilePageContent = () => {
       {/* Header with Details & Action Buttons */}
       <Paper
         elevation={0}
+        className="no-print"
         sx={{
           p: { xs: 2.5, sm: 3 },
           mb: 3,
@@ -135,7 +136,8 @@ const ProfilePageContent = () => {
           border: '1px solid #e0e0e0',
           background: isSuperAdminView
             ? 'linear-gradient(135deg, #f8faff 0%, #edf2ff 100%)'
-            : 'linear-gradient(135deg, #fafbff 0%, #f0f4ff 100%)'
+            : 'linear-gradient(135deg, #fafbff 0%, #f0f4ff 100%)',
+          '@media print': { display: 'none !important' }
         }}
       >
         <Box
@@ -264,8 +266,24 @@ const ProfilePageContent = () => {
       </Paper>
 
       {/* TABS HEADER */}
-      <Paper square elevation={2} sx={{ borderRadius: 2, overflow: 'hidden' }}>
+      <Paper
+        square
+        elevation={2}
+        sx={{
+          borderRadius: 2,
+          overflow: 'hidden',
+          '@media print': {
+            boxShadow: 'none !important',
+            border: 'none !important',
+            p: '0 !important',
+            m: '0 !important',
+            bgcolor: 'transparent !important',
+            borderRadius: '0 !important'
+          }
+        }}
+      >
         <Tabs
+          className="no-print"
           value={value}
           onChange={handleChange}
           variant="scrollable"
@@ -275,6 +293,7 @@ const ProfilePageContent = () => {
           sx={{
             bgcolor: 'white',
             borderBottom: '1px solid #e0e0e0',
+            '@media print': { display: 'none !important' },
             '& .MuiTab-root': {
               textTransform: 'none',
               fontWeight: 600,

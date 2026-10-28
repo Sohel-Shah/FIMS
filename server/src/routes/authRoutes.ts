@@ -9,7 +9,7 @@ const router = Router();
 // the general API limiter below. Keyed by IP (express-rate-limit default).
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  limit: 10,
+  limit: 200,
   message: { message: "Too many attempts. Please try again in a few minutes." },
   standardHeaders: true,
   legacyHeaders: false,

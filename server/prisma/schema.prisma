@@ -212,6 +212,32 @@ model StudentProfile {
   // --- NBA Criterion 4 admission classification ---
   admissionType String @default("Regular") // Regular | Lateral Entry | Supernumerary | Multiple Entry
 
+  // --- Extended Profile (COEP Tech Admission Form) ---
+  nameDevnagari       String?
+  motherName          String?
+  bloodGroup          String?
+  abcId               String?   // Academic Bank of Credits ID
+  antiRaggingRefNo    String?
+  category            String?
+  caste               String?
+  religion            String?
+  seatType            String?
+  quota               String?
+  annualIncome        Float?
+  nationality         String?   @default("Indian")
+  region              String?   // Urban / Rural
+  maritalStatus       String?
+  addressTaluka       String?
+  addressDistrict     String?
+  addressState        String?
+  addressPin          String?
+  entranceExamName    String?
+  entranceExamScore   Float?
+  entranceRank        Int?
+  academicRecords     Json?
+  pendingDocuments    String?
+  undertakingDate     DateTime?
+
   // --- Status ---
   status          String    @default("Active") // Active | Graduated | Dropped | Migrated
   dateOfAdmission DateTime?
@@ -1344,6 +1370,56 @@ model AdmissionApplication {
   previousPercentage Float?
   entranceExamName   String?
   entranceExamScore  Float?
+
+  // --- Extended COEP Admission Intake Fields ---
+  candidateAppId      String?   // CET/JEE/GATE/CEED application ID
+  nameDevnagari       String?
+  motherName          String?
+  birthPlaceCity      String?
+  birthPlaceState     String?
+  birthPlaceCountry   String?   @default("India")
+  bloodGroup          String?
+  photoUrl            String?
+
+  parentName          String?
+  parentMobile        String?
+  parentAltMobile     String?
+  parentEmail         String?
+  addressTaluka       String?
+  addressDistrict     String?
+  addressState        String?
+  addressPin          String?
+  localGuardianName   String?
+  localGuardianAddress String?
+  localGuardianContact String?
+  annualIncome        Float?
+  nationality         String?   @default("Indian")
+  region              String?   // Urban / Rural
+  maritalStatus       String?   // Unmarried / Married
+
+  isBackwardClass     Boolean?  @default(false)
+  religion            String?
+  caste               String?
+  seatType            String?   // GOPEN, LOPEN, TFWS, DEF-1, etc.
+  isLinguisticMinority Boolean? @default(false)
+  motherTongue        String?
+  isReligiousMinority Boolean?  @default(false)
+  religiousMinorityType String?
+  isDisability        Boolean?  @default(false)
+  disabilityDetails   String?
+
+  abcId               String?   // Academic Bank of Credits ID
+  antiRaggingRefNo    String?
+  entranceExamType    String?   // CET / JEE / GATE / CEED / UCET
+  entranceRollNo      String?
+  entrancePercentile  Float?
+
+  academicRecords     Json?     // Array of { exam, board, year, institute, marks, maxMarks, percentage }
+  checklist           Json?     // Document checklist state
+  pendingDocuments    String?   // Pending documents list under undertaking
+  undertakingDate     DateTime?
+  undertakingAgreed   Boolean?  @default(false)
+  rejectionReason     String?
 
   status String @default("Submitted")
   // Submitted -> UnderVerification -> Verified -> MeritListed -> SeatAllocated -> Confirmed

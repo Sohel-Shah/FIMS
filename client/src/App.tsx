@@ -145,11 +145,16 @@ const InstituteProtectedRoute = ({ children }: { children: React.ReactNode }) =>
   return <>{children}</>;
 };
 
+import PublicAdmissionApply from './pages/public/PublicAdmissionApply';
+
 function App() {
   return (
     <Routes>
-      {/* ============ Landing ============ */}
+      {/* ============ Landing & Public Admissions ============ */}
       <Route path="/" element={<LandingPage />} />
+      <Route path="/admissions/apply" element={<PublicAdmissionApply />} />
+      <Route path="/apply" element={<PublicAdmissionApply />} />
+      <Route path="/signup" element={<PublicAdmissionApply />} />
 
       {/* ============ FIMS: Faculty ============ */}
       <Route path="/login" element={<Login />} />
@@ -190,6 +195,7 @@ function App() {
         <Route path="/admin/faculty/:facultyId" element={<ProfilePage />} />
         <Route path="/admin/students" element={<StudentDirectory />} />
         <Route path="/admin/admissions" element={<AdmissionApplications />} />
+        <Route path="/admin/admissions/new" element={<PublicAdmissionApply />} />
         <Route path="/admin/admissions/:id" element={<AdmissionApplicationDetail />} />
         <Route path="/admin/seat-matrix" element={<SeatMatrix />} />
         <Route path="/admin/fee-structure" element={<FeeStructure />} />

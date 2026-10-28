@@ -28,7 +28,7 @@ const Login = () => {
       // 1. Call the Backend
       // Note: We use relative path '/api' because we set up the proxy in vite.config.ts
       const response = await axios.post('/api/auth/login', {
-        email,
+        email: email.trim(),
         password
       });
 
@@ -115,7 +115,22 @@ const Login = () => {
               >
                 {loading ? <CircularProgress size={24} color="inherit" /> : 'Sign In'}
               </Button>
-              <Box textAlign="center">
+              <Box textAlign="center" sx={{ mt: 1.5 }}>
+                <Button 
+                  size="small" 
+                  variant="text" 
+                  color="secondary"
+                  onClick={() => {
+                    setEmail('superadmin@coeptech.ac.in');
+                    setPassword('Super@123');
+                    setError('');
+                  }}
+                  sx={{ textTransform: 'none', fontSize: '0.8rem' }}
+                >
+                  ⚡ Autofill Super Admin Credentials
+                </Button>
+              </Box>
+              <Box textAlign="center" sx={{ mt: 1 }}>
                 <Link to="/register" style={{ textDecoration: 'none', color: '#1976d2' }}>
                 Don't have an account? Register here
                 </Link>

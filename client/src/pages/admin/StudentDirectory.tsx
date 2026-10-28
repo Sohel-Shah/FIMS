@@ -19,11 +19,14 @@ import PersonIcon from '@mui/icons-material/Person';
 import AssessmentIcon from '@mui/icons-material/Assessment';
 import ClearIcon from '@mui/icons-material/Clear';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
+import VisibilityIcon from '@mui/icons-material/Visibility';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import type { RootState } from '../../store/store';
 import StudentAcademicsDialog from './StudentAcademicsDialog';
+import StudentDetailDrawer from '../../components/StudentDetailDrawer';
+import StudentAdmissionOptionsModal from '../../components/StudentAdmissionOptionsModal';
 import ChangePasswordDialog from '../../components/ChangePasswordDialog';
 import {
   getBranchLabel,
@@ -89,6 +92,12 @@ const StudentDirectory = () => {
   // Password reset modal state
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const [passwordTargetStudent, setPasswordTargetStudent] = useState<any>(null);
+
+  // Admission Options modal state
+  const [admissionOptionsOpen, setAdmissionOptionsOpen] = useState(false);
+
+  // Full Profile Drawer state
+  const [selectedProfileStudentId, setSelectedProfileStudentId] = useState<string | null>(null);
 
   const token = useSelector((state: RootState) => state.auth.token);
   const navigate = useNavigate();
@@ -471,10 +480,17 @@ const StudentDirectory = () => {
             variant="contained"
             color="primary"
             startIcon={<AddIcon />}
-            onClick={() => { resetForm(); setOpen(true); }}
-            sx={{ height: 40, textTransform: 'none', fontWeight: 600, borderRadius: 1.5 }}
+            onClick={() => setAdmissionOptionsOpen(true)}
+            sx={{
+              height: 40,
+              textTransform: 'none',
+              fontWeight: 700,
+              borderRadius: 1.5,
+              bgcolor: '#0a4d68',
+              '&:hover': { bgcolor: '#088395' }
+            }}
           >
-            Add Student
+            + Add Student
           </Button>
         </Box>
       </Box>
@@ -866,6 +882,17 @@ const StudentDirectory = () => {
 
                     <TableCell align="center">
                       <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.5 }}>
+                        <Tooltip title="View Details (Admissions, Academics, Documents, Fees)">
+                          <IconButton
+                            color="info"
+                            size="small"
+                            onClick={() => setSelectedProfileStudentId(row.id)}
+                            sx={{ color: '#088395' }}
+                          >
+                            <VisibilityIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+
                         <Tooltip title="Manage Academics (Courses, CGPA, Attendance, Fees)">
                           <IconButton
                             color="secondary"
@@ -1253,6 +1280,23 @@ const StudentDirectory = () => {
         onSuccess={() => {
           fetchStudents();
         }}
+      />
+
+      {/* ADMISSION INTAKE & ADD STUDENT OPTIONS MODAL */}
+      <StudentAdmissionOptionsModal
+        open={admissionOptionsOpen}
+        onClose={() => setAdmissionOptionsOpen(false)}
+        onQuickAdd={() => {
+          resetForm();
+          setOpen(true);
+        }}
+      />
+
+      {/* STUDENT FULL PROFILE DRAWER */}
+      <StudentDetailDrawer
+        open={Boolean(selectedProfileStudentId)}
+        studentId={selectedProfileStudentId}
+        onClose={() => setSelectedProfileStudentId(null)}
       />
     </Container>
   );

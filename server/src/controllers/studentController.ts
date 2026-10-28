@@ -511,3 +511,41 @@ export const submitFeedback = async (req: AuthRequest, res: Response) => {
     res.status(500).json({ message: "Error submitting feedback" });
   }
 };
+
+// --- Detailed Student Profile Viewer (Admissions, Academics, Documents, Fees) ---
+export const getStudentFullProfile = async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const student = await prisma.studentProfile.findUnique({
+      where: { id },
+      include: {
+        user: { select: { id: true, email: true } },
+        facultyAdvisor: {
+          select: { id: true, firstName: true, lastName: true, designation: true, department: true }
+        },
+        admissionApplication: {
+          include: {
+            documents: true,
+            verifiedBy: { select: { firstName: true, lastName: true, designation: true } }
+          }
+        },
+        feePayments: { orderBy: { paymentDate: "desc" } }
+      }
+    });
+
+    if (!student) {
+      return res.status(404).json({ message: "Student profile not found" });
+    }
+
+    const targetAcademicYear = req.query.academicYear ? String(req.query.academicYear) : getCurrentAcademicYear();
+    const formatted = {
+      ...student,
+      currentYear: computeYearLabel(student.admissionYear, student.admissionType, targetAcademicYear)
+    };
+
+    res.json(formatted);
+  } catch (error) {
+    console.error("Get Student Full Profile Error:", error);
+    res.status(500).json({ message: "Error fetching student full profile" });
+  }
+};

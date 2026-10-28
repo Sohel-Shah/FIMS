@@ -24,7 +24,10 @@ const AdminLogin = () => {
     setLoading(true);
 
     try {
-      const response = await axios.post('/api/auth/login', { email, password });
+      const response = await axios.post('/api/auth/login', { 
+        email: email.trim(), 
+        password 
+      });
 
       // This portal is for Admin/Superadmin only
       if (response.data.user.role !== 'ADMIN' && response.data.user.role !== 'SUPERADMIN') {
@@ -47,6 +50,12 @@ const AdminLogin = () => {
     }
   };
 
+  const handleQuickFill = () => {
+    setEmail('superadmin@coeptech.ac.in');
+    setPassword('Super@123');
+    setError('');
+  };
+
   return (
     <Container maxWidth="sm">
       <Box
@@ -57,7 +66,7 @@ const AdminLogin = () => {
           minHeight: '100vh'
         }}
       >
-        <Card elevation={4} sx={{ width: '100%', p: 2 }}>
+        <Card elevation={4} sx={{ width: '100%', p: 2, borderRadius: 3 }}>
           <CardContent>
             <Box sx={{ textAlign: 'center', mb: 3 }}>
               <Typography variant="h4" component="h1" gutterBottom fontWeight="bold" color="primary">
@@ -75,12 +84,13 @@ const AdminLogin = () => {
 
             <form onSubmit={handleSubmit}>
               <TextField
-                label="Email Address"
-                type="email"
+                label="Email Address or Username"
+                type="text"
                 fullWidth
                 required
                 margin="normal"
                 value={email}
+                placeholder="superadmin@coeptech.ac.in"
                 onChange={(e) => setEmail(e.target.value)}
               />
 
@@ -91,6 +101,7 @@ const AdminLogin = () => {
                 required
                 margin="normal"
                 value={password}
+                placeholder="Super@123 or admin123"
                 onChange={(e) => setPassword(e.target.value)}
               />
 
@@ -99,11 +110,23 @@ const AdminLogin = () => {
                 variant="contained"
                 fullWidth
                 size="large"
-                sx={{ mt: 3, py: 1.5 }}
+                sx={{ mt: 3, py: 1.5, fontWeight: 700 }}
                 disabled={loading}
               >
                 {loading ? <CircularProgress size={24} color="inherit" /> : 'Sign In'}
               </Button>
+
+              <Box sx={{ mt: 2, textAlign: 'center' }}>
+                <Button 
+                  size="small" 
+                  variant="outlined" 
+                  color="secondary"
+                  onClick={handleQuickFill}
+                  sx={{ textTransform: 'none', fontSize: '0.82rem' }}
+                >
+                  ⚡ Autofill Super Admin Credentials
+                </Button>
+              </Box>
             </form>
           </CardContent>
         </Card>

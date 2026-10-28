@@ -13,7 +13,8 @@ import {
   getMyStudentProfile,
   getStudentSummary,
   getFeedbackCourses,
-  submitFeedback
+  submitFeedback,
+  getStudentFullProfile
 } from "../controllers/studentController";
 
 const router = Router();
@@ -26,6 +27,7 @@ router.get("/me", protect, authorize("STUDENT"), getMyStudentProfile);
 router.get("/me/feedback-courses", protect, authorize("STUDENT"), getFeedbackCourses);
 router.post("/me/feedback", protect, authorize("STUDENT"), submitFeedback);
 router.get("/summary", protect, authorize("ADMIN", "SUPERADMIN", "FACULTY"), getStudentSummary);
+router.get("/:id/full-profile", protect, authorize("ADMIN", "SUPERADMIN", "FACULTY"), getStudentFullProfile);
 
 router.post("/", protect, authorize("ADMIN", "SUPERADMIN"), createStudent);
 router.get("/", protect, authorize("ADMIN", "SUPERADMIN", "FACULTY"), getAllStudents);

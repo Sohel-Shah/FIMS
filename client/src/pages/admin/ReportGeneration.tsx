@@ -24,7 +24,8 @@ import {
   Sort as SortIcon,
   RestartAlt as RestartAltIcon,
   PlayArrow as PlayArrowIcon,
-  FileDownload as FileDownloadIcon
+  FileDownload as FileDownloadIcon,
+  Visibility as VisibilityIcon
 } from '@mui/icons-material';
 import * as XLSX from 'xlsx';
 import axios from 'axios';
@@ -32,6 +33,7 @@ import { useSelector } from 'react-redux';
 import { useNavigate, useLocation } from 'react-router-dom';
 import type { RootState } from '../../store/store';
 import StudentAcademicsDialog from './StudentAcademicsDialog';
+import StudentDetailDrawer from '../../components/StudentDetailDrawer';
 import FacultySectionReports, { type SectionReportType } from './FacultySectionReports';
 import CustomReportBuilder from './CustomReportBuilder';
 import {
@@ -220,6 +222,7 @@ export const ReportGeneration = () => {
   const [studentGroupBy, setStudentGroupBy] = useState<'branch_year' | 'department' | 'currentYear' | 'none'>('branch_year');
   const [studentSortBy, setStudentSortBy] = useState<'name_asc' | 'name_desc' | 'prn_asc' | 'year_asc' | 'branch_asc' | 'div_asc'>('name_asc');
   const [academicsStudent, setAcademicsStudent] = useState<any | null>(null);
+  const [selectedDetailStudentId, setSelectedDetailStudentId] = useState<string | null>(null);
 
   // --- Dynamic Department Options ---
   const availableDepartments = useMemo(() => {
@@ -2361,16 +2364,36 @@ export const ReportGeneration = () => {
                             </Box>
 
                             {/* Action Buttons */}
-                            <Button
-                              size="small"
-                              variant="outlined"
-                              color="primary"
-                              startIcon={<AssessmentIcon />}
-                              onClick={() => setAcademicsStudent(stud)}
-                              sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.75rem', width: '100%' }}
-                            >
-                              Academic Record & Transcripts
-                            </Button>
+                            <Box sx={{ display: 'flex', gap: 1, mt: 0.5 }}>
+                              <Button
+                                size="small"
+                                variant="contained"
+                                startIcon={<VisibilityIcon sx={{ fontSize: 15 }} />}
+                                onClick={() => setSelectedDetailStudentId(stud.id)}
+                                sx={{
+                                  textTransform: 'none',
+                                  fontWeight: 700,
+                                  fontSize: '0.75rem',
+                                  flex: 1,
+                                  bgcolor: '#088395',
+                                  color: '#ffffff',
+                                  borderRadius: 1,
+                                  '&:hover': { bgcolor: '#0a4d68' }
+                                }}
+                              >
+                                View Details
+                              </Button>
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                color="primary"
+                                startIcon={<AssessmentIcon sx={{ fontSize: 15 }} />}
+                                onClick={() => setAcademicsStudent(stud)}
+                                sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.75rem', flex: 1, borderRadius: 1 }}
+                              >
+                                Academics
+                              </Button>
+                            </Box>
                           </Paper>
                         </Grid>
                       ))}
@@ -2447,14 +2470,35 @@ export const ReportGeneration = () => {
                           : 'Unassigned'}
                       </TableCell>
                       <TableCell align="center" className="no-print">
-                        <Button
-                          size="small"
-                          variant="outlined"
-                          onClick={() => setAcademicsStudent(stud)}
-                          sx={{ textTransform: 'none', fontSize: '0.72rem', py: 0.25 }}
-                        >
-                          Academics
-                        </Button>
+                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1 }}>
+                          <Button
+                            size="small"
+                            variant="contained"
+                            startIcon={<VisibilityIcon sx={{ fontSize: 15 }} />}
+                            onClick={() => setSelectedDetailStudentId(stud.id)}
+                            sx={{
+                              textTransform: 'none',
+                              fontSize: '0.72rem',
+                              py: 0.35,
+                              px: 1.2,
+                              fontWeight: 700,
+                              bgcolor: '#088395',
+                              color: '#ffffff',
+                              borderRadius: 1,
+                              '&:hover': { bgcolor: '#0a4d68' }
+                            }}
+                          >
+                            View Details
+                          </Button>
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            onClick={() => setAcademicsStudent(stud)}
+                            sx={{ textTransform: 'none', fontSize: '0.72rem', py: 0.35, px: 1, fontWeight: 600, borderRadius: 1 }}
+                          >
+                            Academics
+                          </Button>
+                        </Box>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -2473,6 +2517,13 @@ export const ReportGeneration = () => {
           student={academicsStudent}
         />
       )}
+
+      {/* Student Full Profile Detail Drawer */}
+      <StudentDetailDrawer
+        open={Boolean(selectedDetailStudentId)}
+        studentId={selectedDetailStudentId}
+        onClose={() => setSelectedDetailStudentId(null)}
+      />
     </Container>
   );
 };

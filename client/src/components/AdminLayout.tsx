@@ -30,7 +30,8 @@ import {
   Logout as LogoutIcon,
   Security as SecurityIcon,
   AccountTree as AccountTreeIcon,
-  Science as ScienceIcon
+  Science as ScienceIcon,
+  Badge as BadgeIcon
 } from '@mui/icons-material';
 import { logout } from '../store/authSlice';
 import type { RootState } from '../store/store';
@@ -91,6 +92,7 @@ const AdminLayout = () => {
         { text: 'CO-PO Attainment', icon: <MenuBookIcon />, path: '/admin/copo-studio' },
         { text: 'Question Paper Approvals', icon: <FactCheckIcon />, path: '/admin/question-paper-approvals' },
         { text: 'Hall Tickets', icon: <ConfirmationNumberIcon />, path: '/admin/hall-tickets' },
+        { text: 'ID Cards', icon: <BadgeIcon />, path: '/admin/id-cards' },
         { text: 'Curriculum Oversight', icon: <AutoStoriesIcon />, path: '/admin/curriculum-oversight' },
       ]
     },
@@ -147,6 +149,7 @@ const AdminLayout = () => {
         { text: 'CO-PO Attainment', icon: <MenuBookIcon />, path: '/admin/copo-studio' },
         { text: 'Question Paper Approvals', icon: <FactCheckIcon />, path: '/admin/question-paper-approvals' },
         { text: 'Hall Tickets', icon: <ConfirmationNumberIcon />, path: '/admin/hall-tickets' },
+        { text: 'ID Cards', icon: <BadgeIcon />, path: '/admin/id-cards' },
         { text: 'Curriculum Oversight', icon: <AutoStoriesIcon />, path: '/admin/curriculum-oversight' },
       ]
     },

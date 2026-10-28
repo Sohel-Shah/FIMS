@@ -83,13 +83,14 @@ export const IDCardFront: React.FC<IDCardFrontProps> = ({ person, scale = 1 }) =
         >
           <Box
             component="img"
-            src="/coep-logo.png"
+            src="/coep-logo-official.png"
             alt="COEP Crest"
             sx={{
               maxWidth: '100%',
               maxHeight: '100%',
               objectFit: 'contain',
-              display: 'block'
+              display: 'block',
+              imageRendering: 'high-quality'
             }}
           />
         </Box>

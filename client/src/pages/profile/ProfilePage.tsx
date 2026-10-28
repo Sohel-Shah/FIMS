@@ -8,14 +8,12 @@ import EmailIcon from '@mui/icons-material/Email';
 import DescriptionIcon from '@mui/icons-material/Description';
 import BoltIcon from '@mui/icons-material/Bolt';
 import SummarizeIcon from '@mui/icons-material/Summarize';
-import BadgeIcon from '@mui/icons-material/Badge';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import type { RootState } from '../../store/store';
 import { ProfileProvider, useProfile } from './ProfileContext';
 import ChangePasswordDialog from '../../components/ChangePasswordDialog';
-import IDCardModal from '../../components/idcard/IDCardModal';
 
 // Section Imports
 import PersonalInfoForm from './sections/PersonalInfoForm';
@@ -52,7 +50,6 @@ function TabPanel(props: TabPanelProps) {
 const ProfilePageContent = () => {
   const [value, setValue] = useState(0);
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
-  const [idCardOpen, setIdCardOpen] = useState(false);
   const navigate = useNavigate();
 
   const token = useSelector((state: RootState) => state.auth.token);
@@ -248,23 +245,7 @@ const ProfilePageContent = () => {
               </span>
             </Tooltip>
 
-            <Tooltip title="Generate & Print Official COEP Tech University ID Card">
-              <Button
-                variant="contained"
-                startIcon={<BadgeIcon />}
-                onClick={() => setIdCardOpen(true)}
-                sx={{
-                  bgcolor: '#14295e',
-                  color: '#ffffff',
-                  fontWeight: 700,
-                  textTransform: 'none',
-                  flexGrow: { xs: 1, md: 0 },
-                  '&:hover': { bgcolor: '#0a4d68' }
-                }}
-              >
-                Print ID Card
-              </Button>
-            </Tooltip>
+
 
             <Tooltip title="Generate section-wise custom reports, NAAC/NBA dossiers, Excel & CSV exports">
               <Button
@@ -412,15 +393,6 @@ const ProfilePageContent = () => {
         }}
       />
 
-      {/* ID Card Generation & Print Modal */}
-      {idCardOpen && profile && (
-        <IDCardModal
-          open={idCardOpen}
-          onClose={() => setIdCardOpen(false)}
-          person={profile}
-          role="faculty"
-        />
-      )}
     </Box>
   );
 };

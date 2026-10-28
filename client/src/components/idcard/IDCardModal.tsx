@@ -28,6 +28,7 @@ export interface IDCardModalProps {
   person?: any;
   persons?: any[]; // for batch printing
   role?: IDCardRole;
+  initialPrintMode?: PrintLayoutMode;
 }
 
 export const IDCardModal: React.FC<IDCardModalProps> = ({
@@ -35,9 +36,15 @@ export const IDCardModal: React.FC<IDCardModalProps> = ({
   onClose,
   person,
   persons,
-  role = 'student'
+  role = 'student',
+  initialPrintMode = 'dual'
 }) => {
-  const [printMode, setPrintMode] = useState<PrintLayoutMode>('dual');
+  const [printMode, setPrintMode] = useState<PrintLayoutMode>(initialPrintMode);
+
+  React.useEffect(() => {
+    if (initialPrintMode) setPrintMode(initialPrintMode);
+  }, [initialPrintMode]);
+
   const [previewSide, setPreviewSide] = useState<'both' | 'front' | 'back'>('both');
   const [zoom, setZoom] = useState<number>(1.25);
   const [currentIndex, setCurrentIndex] = useState<number>(0);

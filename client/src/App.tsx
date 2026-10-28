@@ -35,6 +35,7 @@ import StudentDirectory from './pages/admin/StudentDirectory';
 import InnovationReview from './pages/admin/InnovationReview';
 import AccreditationDashboard from './pages/admin/AccreditationDashboard';
 import HallTickets from './pages/admin/HallTickets';
+import IDCardManagement from './pages/admin/IDCardManagement';
 import AdmissionApplications from './pages/admin/AdmissionApplications';
 import AdmissionApplicationDetail from './pages/admin/AdmissionApplicationDetail';
 import SeatMatrix from './pages/admin/SeatMatrix';
@@ -188,6 +189,7 @@ function App() {
         <Route path="/admin/question-paper-approvals" element={<QuestionPaperApprovals />} />
         <Route path="/admin/copo-studio/*" element={<CopoStudioWrapper />} />
         <Route path="/admin/hall-tickets" element={<HallTickets />} />
+        <Route path="/admin/id-cards" element={<IDCardManagement />} />
         <Route path="/admin/curriculum-oversight" element={<CurriculumOversight />} />
         <Route path="/admin/fpms/review" element={<FpmsReview />} />
         <Route path="/admin/faculty-directory" element={<FacultySearch />} />

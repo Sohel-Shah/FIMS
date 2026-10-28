@@ -24,7 +24,6 @@ import {
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../store/store';
-import IDCardModal from './idcard/IDCardModal';
 
 export interface StudentDetailDrawerProps {
   studentId: string | null;
@@ -42,7 +41,6 @@ export const StudentDetailDrawer: React.FC<StudentDetailDrawerProps> = ({
   const [loading, setLoading] = useState(false);
   const [student, setStudent] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
-  const [idCardOpen, setIdCardOpen] = useState(false);
 
   const isDrawerOpen = open !== undefined ? open : Boolean(studentId);
 
@@ -181,24 +179,7 @@ export const StudentDetailDrawer: React.FC<StudentDetailDrawerProps> = ({
         </Box>
 
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
-          <Button
-            size="small"
-            variant="contained"
-            startIcon={<BadgeIcon fontSize="small" />}
-            onClick={() => setIdCardOpen(true)}
-            sx={{
-              bgcolor: '#fef08a',
-              color: '#0a4d68',
-              fontWeight: 800,
-              fontSize: '0.75rem',
-              textTransform: 'none',
-              borderRadius: 1.5,
-              px: 1.5,
-              '&:hover': { bgcolor: '#ffffff' }
-            }}
-          >
-            Print ID Card
-          </Button>
+
 
           <Tooltip title="Print Student Dossier">
             <IconButton
@@ -837,19 +818,7 @@ export const StudentDetailDrawer: React.FC<StudentDetailDrawerProps> = ({
           Close
         </Button>
         <Box sx={{ display: 'flex', gap: 1.5 }}>
-          <Button
-            onClick={() => setIdCardOpen(true)}
-            variant="contained"
-            startIcon={<BadgeIcon />}
-            sx={{
-              bgcolor: '#14295e',
-              fontWeight: 700,
-              textTransform: 'none',
-              '&:hover': { bgcolor: '#0a4d68' }
-            }}
-          >
-            Generate & Print ID Card
-          </Button>
+
           <Button
             onClick={() => window.print()}
             variant="outlined"
@@ -861,15 +830,6 @@ export const StudentDetailDrawer: React.FC<StudentDetailDrawerProps> = ({
         </Box>
       </Box>
 
-      {/* ID Card Printing Engine Modal */}
-      {idCardOpen && student && (
-        <IDCardModal
-          open={idCardOpen}
-          onClose={() => setIdCardOpen(false)}
-          person={student}
-          role="student"
-        />
-      )}
     </Drawer>
   );
 };

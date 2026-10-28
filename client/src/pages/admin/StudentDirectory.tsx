@@ -4,7 +4,7 @@ import {
   Box, TextField, Typography, Container, MenuItem, Button,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper,
   IconButton, Dialog, DialogTitle, DialogContent, DialogActions, Chip, Tooltip,
-  InputAdornment, Alert, Card, CircularProgress, Checkbox
+  InputAdornment, Alert, Card, CircularProgress
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import SearchIcon from '@mui/icons-material/Search';
@@ -20,7 +20,6 @@ import AssessmentIcon from '@mui/icons-material/Assessment';
 import ClearIcon from '@mui/icons-material/Clear';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import VisibilityIcon from '@mui/icons-material/Visibility';
-import BadgeIcon from '@mui/icons-material/Badge';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
@@ -28,7 +27,6 @@ import type { RootState } from '../../store/store';
 import StudentAcademicsDialog from './StudentAcademicsDialog';
 import StudentDetailDrawer from '../../components/StudentDetailDrawer';
 import StudentAdmissionOptionsModal from '../../components/StudentAdmissionOptionsModal';
-import IDCardModal from '../../components/idcard/IDCardModal';
 import ChangePasswordDialog from '../../components/ChangePasswordDialog';
 import {
   getBranchLabel,
@@ -101,29 +99,8 @@ const StudentDirectory = () => {
   // Full Profile Drawer state
   const [selectedProfileStudentId, setSelectedProfileStudentId] = useState<string | null>(null);
 
-  // ID Card Generation & Bulk Selection state
-  const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(new Set());
-  const [idCardTarget, setIdCardTarget] = useState<{ person?: any; persons?: any[] } | null>(null);
-
   const token = useSelector((state: RootState) => state.auth.token);
   const navigate = useNavigate();
-
-  const handleToggleSelectStudent = (id: string) => {
-    setSelectedStudentIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const handleSelectAllVisible = () => {
-    if (filteredStudents.length > 0 && selectedStudentIds.size >= filteredStudents.length) {
-      setSelectedStudentIds(new Set());
-    } else {
-      setSelectedStudentIds(new Set(filteredStudents.map((s: any) => s.id)));
-    }
-  };
 
   const handleNavigateToReports = () => {
     const params = new URLSearchParams();
@@ -483,37 +460,7 @@ const StudentDirectory = () => {
             variant="outlined"
             sx={{ fontWeight: 'bold', height: 36, px: 1 }}
           />
-          {filteredStudents.length > 0 && (
-            <Button
-              variant={selectedStudentIds.size > 0 ? "contained" : "outlined"}
-              startIcon={<BadgeIcon />}
-              onClick={() => {
-                if (selectedStudentIds.size > 0) {
-                  const selectedList = filteredStudents.filter((s: any) => selectedStudentIds.has(s.id));
-                  setIdCardTarget({ persons: selectedList });
-                } else {
-                  setIdCardTarget({ persons: filteredStudents });
-                }
-              }}
-              sx={{
-                height: 40,
-                textTransform: 'none',
-                fontWeight: 700,
-                borderRadius: 1.5,
-                bgcolor: selectedStudentIds.size > 0 ? '#14295e' : 'transparent',
-                borderColor: '#14295e',
-                color: selectedStudentIds.size > 0 ? '#ffffff' : '#14295e',
-                '&:hover': {
-                  bgcolor: selectedStudentIds.size > 0 ? '#0a4d68' : 'rgba(20,41,94,0.06)',
-                  borderColor: '#0a4d68'
-                }
-              }}
-            >
-              {selectedStudentIds.size > 0
-                ? `Print Selected ID Cards (${selectedStudentIds.size})`
-                : 'Print ID Cards'}
-            </Button>
-          )}
+
 
           <Button
             variant="outlined"
@@ -807,14 +754,6 @@ const StudentDirectory = () => {
         <Table size="small">
           <TableHead sx={{ bgcolor: '#f1f5f9' }}>
             <TableRow>
-              <TableCell padding="checkbox">
-                <Checkbox
-                  checked={filteredStudents.length > 0 && selectedStudentIds.size === filteredStudents.length}
-                  indeterminate={selectedStudentIds.size > 0 && selectedStudentIds.size < filteredStudents.length}
-                  onChange={handleSelectAllVisible}
-                  size="small"
-                />
-              </TableCell>
               <TableCell><strong>PRN / Roll</strong></TableCell>
               <TableCell><strong>Name</strong></TableCell>
               <TableCell><strong>Department / Program</strong></TableCell>
@@ -832,7 +771,7 @@ const StudentDirectory = () => {
             {groups.map((group) => (
               <React.Fragment key={`${group.branch}::${group.year}`}>
                 <TableRow>
-                  <TableCell colSpan={11} sx={{ bgcolor: 'primary.light', py: 0.75 }}>
+                  <TableCell colSpan={10} sx={{ bgcolor: 'primary.light', py: 0.75 }}>
                     <Typography variant="subtitle2" sx={{ color: 'primary.contrastText', fontWeight: 'bold' }}>
                       {group.branch} — {group.year} ({group.students.length} students)
                     </Typography>
@@ -840,14 +779,7 @@ const StudentDirectory = () => {
                 </TableRow>
 
                 {group.students.map((row: any) => (
-                  <TableRow key={row.id} hover selected={selectedStudentIds.has(row.id)}>
-                    <TableCell padding="checkbox">
-                      <Checkbox
-                        checked={selectedStudentIds.has(row.id)}
-                        onChange={() => handleToggleSelectStudent(row.id)}
-                        size="small"
-                      />
-                    </TableCell>
+                  <TableRow key={row.id} hover>
                     <TableCell sx={{ fontWeight: 600 }}>{row.prn}</TableCell>
                     <TableCell>
                       <Typography variant="body2" fontWeight="600">
@@ -952,15 +884,7 @@ const StudentDirectory = () => {
 
                     <TableCell align="center">
                       <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.5 }}>
-                        <Tooltip title="Generate & Print Official ID Card">
-                          <IconButton
-                            size="small"
-                            onClick={() => setIdCardTarget({ person: row })}
-                            sx={{ color: '#14295e' }}
-                          >
-                            <BadgeIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
+
 
                         <Tooltip title="View Details (Admissions, Academics, Documents, Fees)">
                           <IconButton
@@ -1379,16 +1303,7 @@ const StudentDirectory = () => {
         onClose={() => setSelectedProfileStudentId(null)}
       />
 
-      {/* ID CARD GENERATION & BATCH PRINT MODAL */}
-      {idCardTarget && (
-        <IDCardModal
-          open={Boolean(idCardTarget)}
-          onClose={() => setIdCardTarget(null)}
-          person={idCardTarget.person}
-          persons={idCardTarget.persons}
-          role="student"
-        />
-      )}
+
     </Container>
   );
 };

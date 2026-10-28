@@ -25,7 +25,8 @@ import {
   RestartAlt as RestartAltIcon,
   PlayArrow as PlayArrowIcon,
   FileDownload as FileDownloadIcon,
-  Visibility as VisibilityIcon
+  Visibility as VisibilityIcon,
+  Badge as BadgeIcon
 } from '@mui/icons-material';
 import * as XLSX from 'xlsx';
 import axios from 'axios';
@@ -34,6 +35,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import type { RootState } from '../../store/store';
 import StudentAcademicsDialog from './StudentAcademicsDialog';
 import StudentDetailDrawer from '../../components/StudentDetailDrawer';
+import IDCardModal from '../../components/idcard/IDCardModal';
 import FacultySectionReports, { type SectionReportType } from './FacultySectionReports';
 import CustomReportBuilder from './CustomReportBuilder';
 import {
@@ -223,6 +225,7 @@ export const ReportGeneration = () => {
   const [studentSortBy, setStudentSortBy] = useState<'name_asc' | 'name_desc' | 'prn_asc' | 'year_asc' | 'branch_asc' | 'div_asc'>('name_asc');
   const [academicsStudent, setAcademicsStudent] = useState<any | null>(null);
   const [selectedDetailStudentId, setSelectedDetailStudentId] = useState<string | null>(null);
+  const [selectedIdCardStudent, setSelectedIdCardStudent] = useState<any | null>(null);
 
   // --- Dynamic Department Options ---
   const availableDepartments = useMemo(() => {
@@ -2364,7 +2367,7 @@ export const ReportGeneration = () => {
                             </Box>
 
                             {/* Action Buttons */}
-                            <Box sx={{ display: 'flex', gap: 1, mt: 0.5 }}>
+                            <Box sx={{ display: 'flex', gap: 1, mt: 0.5, alignItems: 'center' }}>
                               <Button
                                 size="small"
                                 variant="contained"
@@ -2393,6 +2396,20 @@ export const ReportGeneration = () => {
                               >
                                 Academics
                               </Button>
+                              <Tooltip title="Generate & Print Official ID Card">
+                                <IconButton
+                                  size="small"
+                                  onClick={() => setSelectedIdCardStudent(stud)}
+                                  sx={{
+                                    color: '#14295e',
+                                    border: '1px solid #cbd5e1',
+                                    borderRadius: 1,
+                                    p: 0.5
+                                  }}
+                                >
+                                  <BadgeIcon sx={{ fontSize: 18 }} />
+                                </IconButton>
+                              </Tooltip>
                             </Box>
                           </Paper>
                         </Grid>
@@ -2470,7 +2487,7 @@ export const ReportGeneration = () => {
                           : 'Unassigned'}
                       </TableCell>
                       <TableCell align="center" className="no-print">
-                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.75 }}>
                           <Button
                             size="small"
                             variant="contained"
@@ -2498,6 +2515,20 @@ export const ReportGeneration = () => {
                           >
                             Academics
                           </Button>
+                          <Tooltip title="Generate & Print Official ID Card">
+                            <IconButton
+                              size="small"
+                              onClick={() => setSelectedIdCardStudent(stud)}
+                              sx={{
+                                color: '#14295e',
+                                bgcolor: '#f1f5f9',
+                                '&:hover': { bgcolor: '#e2e8f0' },
+                                p: 0.5
+                              }}
+                            >
+                              <BadgeIcon sx={{ fontSize: 16 }} />
+                            </IconButton>
+                          </Tooltip>
                         </Box>
                       </TableCell>
                     </TableRow>
@@ -2524,6 +2555,16 @@ export const ReportGeneration = () => {
         studentId={selectedDetailStudentId}
         onClose={() => setSelectedDetailStudentId(null)}
       />
+
+      {/* Student ID Card Modal */}
+      {selectedIdCardStudent && (
+        <IDCardModal
+          open={Boolean(selectedIdCardStudent)}
+          onClose={() => setSelectedIdCardStudent(null)}
+          person={selectedIdCardStudent}
+          role="student"
+        />
+      )}
     </Container>
   );
 };

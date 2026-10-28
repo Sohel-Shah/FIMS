@@ -16,12 +16,14 @@ import AssessmentIcon from '@mui/icons-material/Assessment';
 import BoltIcon from '@mui/icons-material/Bolt';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import PeopleIcon from '@mui/icons-material/People';
+import BadgeIcon from '@mui/icons-material/Badge';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import type { RootState } from '../../store/store';
 import { getCurrentAcademicYear, getAcademicYears, formatAcademicYearRelative } from '../../utils/academicYear';
 import ChangePasswordDialog from '../../components/ChangePasswordDialog';
+import IDCardModal from '../../components/idcard/IDCardModal';
 
 // --- CONSTANTS & HELPERS ---
 const DEPARTMENTS = [
@@ -58,6 +60,9 @@ const FacultySearch = () => {
   // Password Dialog State
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const [selectedFacultyForPassword, setSelectedFacultyForPassword] = useState<any | null>(null);
+
+  // ID Card State
+  const [idCardTarget, setIdCardTarget] = useState<{ person?: any; persons?: any[] } | null>(null);
 
   const token = useSelector((state: RootState) => state.auth.token);
 
@@ -279,6 +284,24 @@ const FacultySearch = () => {
         >
           Table 5A
         </Button>
+
+        {filteredProfiles.length > 0 && (
+          <Button
+            variant="contained"
+            startIcon={<BadgeIcon />}
+            onClick={() => setIdCardTarget({ persons: filteredProfiles })}
+            sx={{
+              height: 40,
+              bgcolor: '#14295e',
+              '&:hover': { bgcolor: '#0a4d68' },
+              fontWeight: 700,
+              textTransform: 'none',
+              borderRadius: 1.5
+            }}
+          >
+            Print ID Cards ({filteredProfiles.length})
+          </Button>
+        )}
       </Box>
 
       {/* RESULTS AREA */}
@@ -429,14 +452,37 @@ const FacultySearch = () => {
               <Divider sx={{ my: 0.5 }} />
 
               {/* Card Actions for Superadmin / Admin */}
-              <CardActions sx={{ px: 2, pb: 2, pt: 1, display: 'flex', justifyContent: 'space-between', gap: 0.75 }}>
+              <CardActions sx={{ px: 2, pb: 2, pt: 1, display: 'flex', justifyContent: 'space-between', gap: 0.75, flexWrap: 'wrap' }}>
+                <Tooltip title="Generate & Print Official Faculty ID Card">
+                  <Button
+                    size="small"
+                    variant="contained"
+                    startIcon={<BadgeIcon fontSize="small" />}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIdCardTarget({ person: prof });
+                    }}
+                    sx={{
+                      textTransform: 'none',
+                      fontWeight: 700,
+                      fontSize: '0.78rem',
+                      px: 1.2,
+                      bgcolor: '#14295e',
+                      color: '#ffffff',
+                      '&:hover': { bgcolor: '#0a4d68' }
+                    }}
+                  >
+                    ID Card
+                  </Button>
+                </Tooltip>
+
                 <Button
                   size="small"
                   variant="outlined"
                   color="primary"
                   startIcon={<EditIcon fontSize="small" />}
                   onClick={(e) => handleOpenEdit(e, prof.id)}
-                  sx={{ flex: 1, textTransform: 'none', fontWeight: 600, fontSize: '0.78rem' }}
+                  sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.78rem' }}
                 >
                   Edit
                 </Button>
@@ -498,6 +544,17 @@ const FacultySearch = () => {
           handleGenerateList();
         }}
       />
+
+      {/* ID Card Generation & Print Modal */}
+      {idCardTarget && (
+        <IDCardModal
+          open={Boolean(idCardTarget)}
+          onClose={() => setIdCardTarget(null)}
+          person={idCardTarget.person}
+          persons={idCardTarget.persons}
+          role="faculty"
+        />
+      )}
     </Container>
   );
 };

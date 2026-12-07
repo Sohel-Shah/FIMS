@@ -1,6 +1,8 @@
 // server/src/controllers/academicController.ts
 // Course catalog, course enrollment, semester CGPA, and attendance tracking
 import { Response } from "express";
+import fs from "fs";
+import path from "path";
 import { AuthRequest } from "../middlewares/authMiddleware";
 
 import prisma from "../lib/prisma";
@@ -241,14 +243,179 @@ const getOwnStudentId = async (userId: string) => {
 
 export const getMyCourses = async (req: AuthRequest, res: Response) => {
   try {
-    const studentId = await getOwnStudentId(req.user!.userId);
-    if (!studentId) return res.status(404).json({ message: "Student profile not found" });
-    const enrollments = await prisma.courseEnrollment.findMany({
-      where: { studentId },
-      include: { course: true },
+    const profile = await prisma.studentProfile.findUnique({
+      where: { userId: req.user!.userId },
+      include: { user: { select: { email: true } } }
+    });
+    if (!profile) return res.status(404).json({ message: "Student profile not found" });
+
+    const norm = (v: any) => String(v || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const parseSem = (v: any): number => {
+      if (typeof v === "number") return v;
+      const s = String(v || "").trim().toUpperCase();
+      const m = s.match(/(\d+)/);
+      if (m) return parseInt(m[1], 10);
+      if (s === "VIII") return 8;
+      if (s === "VII") return 7;
+      if (s === "VI") return 6;
+      if (s === "IV") return 4;
+      if (s === "V") return 5;
+      if (s === "III") return 3;
+      if (s === "II") return 2;
+      if (s === "I") return 1;
+      return 1;
+    };
+
+    // Build planner lookup map for assigned faculty, credits, and programme metadata
+    const plannerLookup = new Map<string, any>();
+    try {
+      const plannerPath = path.join(process.cwd(), "uploads", "academic_planner_data.json");
+      if (fs.existsSync(plannerPath)) {
+        const allData = JSON.parse(fs.readFileSync(plannerPath, "utf-8"));
+        const depts = allData.departments ? Object.values(allData.departments) : [allData];
+        const globalActiveYear = allData.academicYears?.find((y: any) => y.isActive)?.label || "2026-27";
+        for (const dept of depts as any[]) {
+          if (!dept || typeof dept !== "object") continue;
+          const deptActiveYear =
+            dept.academicYears?.find((y: any) => y.isActive)?.label || globalActiveYear;
+          for (const prog of dept.programs || []) {
+            for (const sem of prog.semesters || []) {
+              for (const c of sem.courses || []) {
+                const facNames = Array.isArray(c.assignments)
+                  ? c.assignments.map((a: any) => a?.facultyName || a?.name).filter(Boolean)
+                  : [];
+                const info = {
+                  id: c.id || c.code,
+                  courseCode: String(c.code || c.id || "").trim(),
+                  courseName: String(c.title || c.name || c.code || "").trim(),
+                  credits: Number(c.credits) || 3,
+                  semester: Number(sem.sem) || 1,
+                  academicYear: c.academicYear || deptActiveYear,
+                  department: dept.department || profile.department,
+                  programName: prog.name || "",
+                  facultyName: facNames.length > 0 ? facNames.join(", ") : "Unassigned"
+                };
+                if (c.id) plannerLookup.set(norm(c.id), info);
+                if (c.code) plannerLookup.set(norm(c.code), info);
+              }
+            }
+          }
+        }
+      }
+    } catch { }
+
+    const dbEnrollments = await prisma.courseEnrollment.findMany({
+      where: { studentId: profile.id },
+      include: {
+        course: {
+          include: {
+            faculty: { select: { firstName: true, lastName: true, universityEmail: true } }
+          }
+        }
+      },
       orderBy: [{ academicYear: "desc" }, { semester: "asc" }]
     });
-    res.json(enrollments);
+
+    const resultMap = new Map<string, any>();
+
+    for (const e of dbEnrollments) {
+      const codeNorm = norm(e.course?.courseCode || e.courseId);
+      const plannerInfo = plannerLookup.get(codeNorm);
+      const dbFac = e.course?.faculty
+        ? `${e.course.faculty.firstName || ""} ${e.course.faculty.lastName || ""}`.trim()
+        : "";
+      const facultyName = plannerInfo?.facultyName && plannerInfo.facultyName !== "Unassigned"
+        ? plannerInfo.facultyName
+        : (dbFac || "Unassigned");
+      const key = `${codeNorm}_${norm(e.academicYear)}`;
+      resultMap.set(key, {
+        ...e,
+        facultyName,
+        department: e.course?.department || plannerInfo?.department || profile.department,
+        programName: plannerInfo?.programName || profile.program || "",
+        course: {
+          ...e.course,
+          facultyName,
+          programName: plannerInfo?.programName || profile.program || ""
+        }
+      });
+    }
+
+    // Also inspect CO-PO Studio course states so roster allocations reflect immediately in Student Portal
+    try {
+      const statesDir = path.join(process.cwd(), "uploads", "studio_course_states");
+      if (fs.existsSync(statesDir)) {
+        const studentPrnNorm = norm(profile.prn);
+        const studentEmail = String(profile.user?.email || "").trim().toLowerCase();
+        const files = fs.readdirSync(statesDir).filter((f) => f.endsWith(".json"));
+
+        for (const f of files) {
+          try {
+            const raw = fs.readFileSync(path.join(statesDir, f), "utf-8");
+            const state = JSON.parse(raw);
+            const roster = Array.isArray(state?.students) ? state.students : [];
+            const isEnrolled = roster.some((s: any) => {
+              if (!s) return false;
+              if (s.studentProfileId && s.studentProfileId === profile.id) return true;
+              if (s.id && s.id === profile.id) return true;
+              const sPrn = norm(s.prn || s.misNo || s.mis || s.rollNo || s.roll);
+              if (studentPrnNorm && sPrn && sPrn === studentPrnNorm) return true;
+              const sEmail = String(s.email || "").trim().toLowerCase();
+              if (studentEmail && sEmail && sEmail === studentEmail) return true;
+              return false;
+            });
+            if (!isEnrolled) continue;
+
+            const cObj = state.course || {};
+            const codeStr = String(cObj.code || cObj.courseId || cObj.id || f.replace(/\.json$/, "")).trim();
+            const codeNorm = norm(codeStr);
+            const plannerInfo = plannerLookup.get(norm(cObj.id)) || plannerLookup.get(codeNorm);
+            const acadYear = String(cObj.academicYear || state.academicYear || plannerInfo?.academicYear || "2026-27").trim();
+            const key = `${codeNorm}_${norm(acadYear)}`;
+            if (resultMap.has(key)) continue;
+
+            const semNum = parseSem(cObj.semester || state.selectedSemester || plannerInfo?.semester || 1);
+            const facName =
+              (plannerInfo?.facultyName && plannerInfo.facultyName !== "Unassigned" ? plannerInfo.facultyName : "") ||
+              (cObj.faculty && cObj.faculty !== "Unassigned" ? cObj.faculty : "") ||
+              (state.facultyName && state.facultyName !== "Unassigned" ? state.facultyName : "") ||
+              "Unassigned";
+
+            resultMap.set(key, {
+              id: `roster_${codeNorm}_${norm(acadYear)}`,
+              studentId: profile.id,
+              courseId: cObj.courseId || cObj.id || codeStr,
+              academicYear: acadYear,
+              semester: semNum,
+              status: "Ongoing",
+              grade: null,
+              facultyName: facName,
+              department: cObj.department || state.department || plannerInfo?.department || profile.department,
+              programName: cObj.programName || state.programName || plannerInfo?.programName || profile.program || "",
+              course: {
+                id: cObj.id || codeStr,
+                courseCode: codeStr,
+                courseName: cObj.name || state.coursePlan?.course || plannerInfo?.courseName || codeStr,
+                credits: Number(cObj.credits || state.coursePlan?.credits || plannerInfo?.credits) || 3,
+                semester: semNum,
+                department: cObj.department || state.department || plannerInfo?.department || profile.department,
+                programName: cObj.programName || state.programName || plannerInfo?.programName || profile.program || "",
+                academicYear: acadYear,
+                facultyName: facName
+              }
+            });
+          } catch { }
+        }
+      }
+    } catch { }
+
+    const combined = Array.from(resultMap.values()).sort((a, b) => {
+      const ya = String(b.academicYear || "").localeCompare(String(a.academicYear || ""));
+      if (ya !== 0) return ya;
+      return (Number(a.semester || a.course?.semester) || 0) - (Number(b.semester || b.course?.semester) || 0);
+    });
+
+    res.json(combined);
   } catch (error) {
     res.status(500).json({ message: "Error fetching your courses" });
   }

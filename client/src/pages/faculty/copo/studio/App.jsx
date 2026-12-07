@@ -7,26 +7,50 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import Loader from "./components/Loader";
 import CoursesList from "./components/CoursesList";
 
-const Dashboard = React.lazy(() => import("./components/Dashboard"));
-const Plans = React.lazy(() => import("./components/Plans"));
-const Attendance = React.lazy(() => import("./components/Attendance"));
-const Examinations = React.lazy(() => import("./components/Examinations"));
-const Papers = React.lazy(() => import("./components/Papers"));
-const MarkEntry = React.lazy(() => import("./components/MarkEntry"));
-const Feedback = React.lazy(() => import("./components/Feedback"));
-const Results = React.lazy(() => import("./components/Results"));
-const COPOAttainment = React.lazy(() => import("./components/COPOAttainment"));
-const Login = React.lazy(() => import("./components/Login"));
-const Admin = React.lazy(() => import("./components/Admin"));
-const StudentRegistry = React.lazy(() => import("./components/StudentRegistry"));
-const Syllabus = React.lazy(() => import("./components/Syllabus"));
-const Pedagogy = React.lazy(() => import("./components/Pedagogy"));
-const References = React.lazy(() => import("./components/References"));
-const POSurvey = React.lazy(() => import("./components/POSurvey"));
-const AttainmentTrend = React.lazy(() => import("./components/AttainmentTrend"));
-const SheetsSync = React.lazy(() => import("./components/SheetsSync"));
-const IQACReport = React.lazy(() => import("./components/IQACReport"));
-const AcademicPlanner = React.lazy(() => import("./components/AcademicPlanner"));
+const lazyWithRetry = (importer) => React.lazy(async () => {
+  const storageKey = `copo_chunk_reload_${typeof window !== 'undefined' ? window.location.pathname : 'default'}`;
+  try {
+    const mod = await importer();
+    try { sessionStorage.removeItem(storageKey); } catch { }
+    return mod;
+  } catch (err) {
+    const msg = String(err?.message || err || '');
+    const isChunkError =
+      msg.includes('Failed to fetch dynamically imported module') ||
+      msg.includes('Importing a module script failed') ||
+      msg.includes('ChunkLoadError') ||
+      msg.includes('Loading chunk');
+    if (isChunkError && typeof window !== 'undefined') {
+      try {
+        if (!sessionStorage.getItem(storageKey)) {
+          sessionStorage.setItem(storageKey, '1');
+          window.location.reload();
+          return new Promise(() => { });
+        }
+      } catch { }
+    }
+    throw err;
+  }
+});
+
+const Dashboard = lazyWithRetry(() => import("./components/Dashboard"));
+const Plans = lazyWithRetry(() => import("./components/Plans"));
+const Attendance = lazyWithRetry(() => import("./components/Attendance"));
+const Examinations = lazyWithRetry(() => import("./components/Examinations"));
+const Papers = lazyWithRetry(() => import("./components/Papers"));
+const MarkEntry = lazyWithRetry(() => import("./components/MarkEntry"));
+const Feedback = lazyWithRetry(() => import("./components/Feedback"));
+const Results = lazyWithRetry(() => import("./components/Results"));
+const COPOAttainment = lazyWithRetry(() => import("./components/COPOAttainment"));
+const Login = lazyWithRetry(() => import("./components/Login"));
+const StudentRegistry = lazyWithRetry(() => import("./components/StudentRegistry"));
+const Syllabus = lazyWithRetry(() => import("./components/Syllabus"));
+const Pedagogy = lazyWithRetry(() => import("./components/Pedagogy"));
+const References = lazyWithRetry(() => import("./components/References"));
+const POSurvey = lazyWithRetry(() => import("./components/POSurvey"));
+const AttainmentTrend = lazyWithRetry(() => import("./components/AttainmentTrend"));
+const IQACReport = lazyWithRetry(() => import("./components/IQACReport"));
+const AcademicPlanner = lazyWithRetry(() => import("./components/AcademicPlanner"));
 
 function reducer(state, action) {
   switch (action.type) {
@@ -129,9 +153,13 @@ function reducer(state, action) {
 
       const finalCoursePlan = teachingPlan || state.coursePlan;
 
+      const resolvedSyllabusFile = rest.syllabusFile ?? rest.course?.syllabusFile ?? finalCoursePlan?.syllabusFile ?? state.syllabusFile ?? null;
+      const resolvedCategory = rest.course?.category || rest.course?.courseType || finalCoursePlan?.category || '';
+
       return {
         ...state,
         ...rest,
+        syllabusFile: resolvedSyllabusFile,
         feedback: (rest.feedback && rest.feedback.length > 0) ? rest.feedback : (localSavedFeedback || rest.feedback || state.feedback),
         exams: filteredExams.length > 0 ? filteredExams : state.exams,
         marksState: finalMarksState || rest.marksState || state.marksState,
@@ -140,17 +168,28 @@ function reducer(state, action) {
           course: rest.course?.name || finalCoursePlan.course,
           code: rest.course?.code || finalCoursePlan.code,
           credits: rest.course?.credits || finalCoursePlan.credits,
-          category: rest.course?.courseType || finalCoursePlan.category,
+          category: resolvedCategory,
+          syllabusFile: resolvedSyllabusFile,
           ltp: rest.course ? `${rest.course.L ?? (finalCoursePlan.ltp?.split('-')[0] || 0)}-${rest.course.T ?? (finalCoursePlan.ltp?.split('-')[1] || 0)}-${rest.course.P ?? (finalCoursePlan.ltp?.split('-')[2] || 0)}-${rest.course.S ?? (finalCoursePlan.ltp?.split('-')[3] || 0)}` : finalCoursePlan.ltp
         } : state.coursePlan,
         poSurvey: finalCoursePlan?.poSurvey || state.poSurvey,
         report: finalCoursePlan?.settings?.report || finalCoursePlan?.report || state.report,
         settings: finalCoursePlan?.settings || state.settings,
         selectedExamType: rest.selectedExamType || state.selectedExamType,
+        selectedExamId: rest.selectedExamId ?? state.selectedExamId ?? null,
         selectedSemester: rest.course?.semester || rest.selectedSemester || state.selectedSemester,
         academicYear: rest.course?.academicYear || rest.academicYear || state.academicYear,
         programName: rest.course?.programName || rest.programName || state.programName,
-        facultyName: rest.course?.faculty || rest.facultyName || state.facultyName,
+        facultyName: (() => {
+          const assignmentNames = Array.isArray(rest.course?.assignments)
+            ? rest.course.assignments.map(a => a?.facultyName || a?.name).filter(Boolean).join(', ')
+            : '';
+          if (assignmentNames) return assignmentNames;
+          const cf = rest.course?.facultyName || (typeof rest.course?.faculty === 'string' ? rest.course.faculty : rest.course?.faculty?.name) || '';
+          if (cf && cf !== 'Unassigned') return cf;
+          if (rest.facultyName && rest.facultyName !== 'Unassigned') return rest.facultyName;
+          return cf || rest.facultyName || state.facultyName || 'Unassigned';
+        })(),
         department: rest.course?.department || rest.department || state.department,
         mis: rest.course?.misNumber || rest.mis || state.mis,
         coTargetPct: rest.course?.coTargetPct ?? rest.targetPct ?? state.coTargetPct,
@@ -215,19 +254,31 @@ export default function TeachFlow() {
   const location = useLocation();
   const reduxAuth = useSelector((state) => state?.auth);
 
-  const [activeCourseId, setActiveCourseId] = useState(() => localStorage.getItem("active_course_id"));
-  
+  const [activeCourseId, setActiveCourseId] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const p = window.location.pathname;
+      if (p === '/admin/copo-studio' || p === '/admin/copo-studio/' || p === '/my-courses' || p === '/my-courses/') {
+        return null;
+      }
+    }
+    try {
+      return localStorage.getItem("active_course_id");
+    } catch {
+      return null;
+    }
+  });
+
   // Resolve current active user from Redux store first, then persistent FIMS login
   const getAuthUser = () => {
     if (reduxAuth?.user) return reduxAuth.user;
     try {
       const u = localStorage.getItem("user");
       if (u) return JSON.parse(u);
-    } catch {}
+    } catch { }
     try {
       const appU = localStorage.getItem("app_user_data");
       if (appU) return JSON.parse(appU);
-    } catch {}
+    } catch { }
     return null;
   };
 
@@ -237,6 +288,7 @@ export default function TeachFlow() {
 
   const [user, setUser] = useState(getAuthUser);
   const [token, setToken] = useState(getAuthToken);
+  const [myFacultyProfile, setMyFacultyProfile] = useState(null);
   const [isLoggedIn, setIsLoggedIn] = useState(() => {
     return Boolean(reduxAuth?.isAuthenticated || getAuthToken());
   });
@@ -263,14 +315,46 @@ export default function TeachFlow() {
   const isUnderAdminRoute = location.pathname.startsWith('/admin');
   const isUnderMyCourses = location.pathname.startsWith('/my-courses');
   const isUserAdminRole = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN' || user?.role === 'admin';
-  
+
   // Faculty portal (/my-courses) is strictly restricted to Faculty view.
   // Admin portal (/admin/copo-studio) or Admin-role user outside /my-courses is Admin view.
   const isAdmin = isUnderAdminRoute ? true : (isUnderMyCourses ? false : isUserAdminRole);
 
+  useEffect(() => {
+    if (!token || isAdmin) return;
+    fetch('/api/profile/me', { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => { if (data) setMyFacultyProfile(data); })
+      .catch(() => { });
+  }, [token, isAdmin]);
+
+  const isCourseOwner = React.useMemo(() => {
+    if (!activeCourseId || isAdmin) return true;
+    const courseObj = st.course || {};
+    const norm = (v) => String(v || '').replace(/\b(dr|prof|mr|mrs|ms|shri|smt)\.?\s+/gi, ' ').trim().toLowerCase().replace(/\s+/g, ' ');
+    const userIds = [user?.id, user?.userId, user?.facultyProfileId, myFacultyProfile?.id, myFacultyProfile?.userId]
+      .map(v => String(v || '').trim()).filter(Boolean);
+    const userEmails = [user?.email, myFacultyProfile?.universityEmail, myFacultyProfile?.personalEmail, myFacultyProfile?.user?.email]
+      .map(v => String(v || '').trim().toLowerCase()).filter(Boolean);
+    const fullName = [myFacultyProfile?.firstName, myFacultyProfile?.lastName].filter(Boolean).join(' ');
+    const userNames = [user?.name, user?.fullName, fullName, myFacultyProfile?.name].map(norm).filter(Boolean);
+
+    if ((courseObj.courseAccesses || []).some(a => userIds.includes(String(a?.userId || '').trim()))) return true;
+    if ((courseObj.assignments || []).some(a =>
+      userIds.includes(String(a?.facultyId || a?.id || a?.userId || '').trim()) ||
+      userEmails.includes(String(a?.facultyEmail || a?.email || '').trim().toLowerCase()) ||
+      userNames.includes(norm(a?.facultyName || a?.name))
+    )) return true;
+    if ((courseObj.assignedFacultyIds || []).some(id => userIds.includes(String(id || '').trim()))) return true;
+    if ((courseObj.assignedFacultyEmails || []).some(em => userEmails.includes(String(em || '').trim().toLowerCase()))) return true;
+
+    const rawNames = [st.facultyName, typeof courseObj.faculty === 'string' ? courseObj.faculty : courseObj.faculty?.name, courseObj.facultyName].filter(Boolean);
+    return rawNames.some(raw => String(raw).split(/[,;&]/).map(norm).some(p => userNames.includes(p)));
+  }, [activeCourseId, isAdmin, st.course, st.facultyName, user, myFacultyProfile]);
+
   // Map pathname to tab ID (supporting /my-courses and /admin/copo-studio prefixes)
-  const basePath = isUnderAdminRoute 
-    ? '/admin/copo-studio' 
+  const basePath = isUnderAdminRoute
+    ? '/admin/copo-studio'
     : (isUnderMyCourses ? '/my-courses' : '');
   const cleanPath = location.pathname.replace(new RegExp(`^${basePath}/?`), '').replace(/^\//, '');
   const tab = cleanPath || (activeCourseId ? "course" : "");
@@ -386,7 +470,6 @@ export default function TeachFlow() {
     { id: 'alumnisurvey', label: 'Alumni/Employer/Grad Survey', path: '/alumnisurvey' },
     { id: 'copoattainment', label: 'CO-PO Attainment', path: '/copoattainment' },
     { id: 'trend', label: '3-Year Attainment Trend', path: '/trend' },
-    { id: 'sync', label: 'Google Sheets Sync', path: '/sync' },
     { id: 'report', label: 'Final Report (IQAC)', path: '/report' }
   ];
 
@@ -399,7 +482,8 @@ export default function TeachFlow() {
     })
       .then(r => {
         if (r.status === 401 || r.status === 403) {
-          setIsLoggedIn(false);
+          console.warn("Course state access denied or unauthorized, resetting active course.");
+          setActiveCourseId(null);
           return null;
         }
         return r.ok ? r.json() : null;
@@ -441,7 +525,9 @@ export default function TeachFlow() {
           coTargetPct: Number(st.coTargetPct) || 60,
           directWeight: Number(st.directWeight ?? st.dw) || 80,
           indirectWeight: Number(st.indirectWeight ?? st.iw) || 20,
+          syllabusFile: st.syllabusFile ?? st.coursePlan?.syllabusFile ?? st.course?.syllabusFile ?? null,
         },
+        syllabusFile: st.syllabusFile ?? st.coursePlan?.syllabusFile ?? st.course?.syllabusFile ?? null,
         exams: st.exams || [],
         coStatements: st.courseOutcomes?.map(co => co.desc) || [],
         courseOutcomes: st.courseOutcomes || [],
@@ -450,6 +536,7 @@ export default function TeachFlow() {
         papers: st.papers || [],
         marks: st.marksState || {},
         selectedExamType: st.selectedExamType || "Internal",
+        selectedExamId: st.selectedExamId ?? null,
         attendance: st.attendance || {},
         feedback: st.feedback || [],
         teachingPlan: st.coursePlan || null
@@ -469,6 +556,9 @@ export default function TeachFlow() {
           if (category === 'details') {
             // Include teachingPlan which contains units, pedagogyTools, references, and settings/report
             partialPayload.teachingPlan = fullPayload.teachingPlan;
+            partialPayload.syllabusFile = fullPayload.syllabusFile;
+            partialPayload.selectedExamType = fullPayload.selectedExamType;
+            partialPayload.selectedExamId = fullPayload.selectedExamId;
           } else if (category === 'outcomes') {
             partialPayload.courseOutcomes = fullPayload.courseOutcomes;
             partialPayload.coStatements = fullPayload.coStatements;
@@ -478,6 +568,8 @@ export default function TeachFlow() {
           } else if (category === 'exams') {
             partialPayload.exams = fullPayload.exams;
             partialPayload.papers = fullPayload.papers;
+            partialPayload.selectedExamType = fullPayload.selectedExamType;
+            partialPayload.selectedExamId = fullPayload.selectedExamId;
           } else if (category === 'marks') {
             partialPayload.marks = fullPayload.marks;
             partialPayload.selectedExamType = fullPayload.selectedExamType;
@@ -519,9 +611,7 @@ export default function TeachFlow() {
           setTimeout(() => dispatch({ type: "SET_SYNC_STATUS", val: null }), 2000);
         } else {
           if (res.status === 401 || res.status === 403) {
-            console.error("Authentication expired or invalid. Logging out.");
-            setIsLoggedIn(false);
-            setToken(null);
+            console.warn("Auto-sync: Unauthorized or forbidden for active course");
           }
           console.error("Auto-sync failed with status:", res.status);
           dispatch({ type: "SET_SYNC_STATUS", val: "error" });
@@ -675,7 +765,18 @@ export default function TeachFlow() {
                           <div className="course-meta-tags">
                             <span className="meta-chip">Sem {st.course?.semester || st.selectedSemester || 'VII'}</span>
                             <span className="meta-chip">{st.course?.academicYear || st.academicYear || '2026-27'}</span>
-                            <span className="meta-chip faculty-chip">Faculty: {st.course?.faculty || st.facultyName || user?.name || 'Assigned'}</span>
+                            <span className="meta-chip faculty-chip">
+                              Faculty: {(() => {
+                                const assignmentNames = Array.isArray(st.course?.assignments)
+                                  ? st.course.assignments.map(a => a?.facultyName || a?.name).filter(Boolean).join(', ')
+                                  : '';
+                                if (assignmentNames) return assignmentNames;
+                                const cf = st.course?.facultyName || (typeof st.course?.faculty === 'string' ? st.course.faculty : st.course?.faculty?.name) || '';
+                                if (cf && cf !== 'Unassigned') return cf;
+                                if (st.facultyName && st.facultyName !== 'Unassigned') return st.facultyName;
+                                return 'Unassigned';
+                              })()}
+                            </span>
                             <span className={`sync-status-badge ${st.syncStatus || 'saved'}`}>
                               {st.syncStatus === 'syncing' ? '● Saving…' : st.syncStatus === 'error' ? '● Sync failed' : '● Saved'}
                             </span>
@@ -687,13 +788,6 @@ export default function TeachFlow() {
                         <button className="studio-action-btn" onClick={exportCSV} title="Export CSV">
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                           Export CSV
-                        </button>
-                        <button className="studio-action-btn" onClick={exportJSON} title="Backup JSON">
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-                          Backup
-                        </button>
-                        <button className="studio-action-btn danger-btn" onClick={confirmReset} title="Reset Course">
-                          Reset
                         </button>
                       </div>
                     </div>
@@ -710,22 +804,13 @@ export default function TeachFlow() {
                           <span className="tab-label">{t.label}</span>
                         </button>
                       ))}
-                      {isAdmin && (
-                        <button
-                          className={`course-tab-item admin-tab-item ${tab === 'admin' ? 'active' : ''}`}
-                          onClick={() => setTab('admin')}
-                        >
-                          <span className="tab-index">{String(TABS.length + 1).padStart(2, "0")}</span>
-                          <span className="tab-label">Admin Settings</span>
-                        </button>
-                      )}
                     </div>
                   </div>
                 )}
 
                 {/* Main Content Area */}
-                <div id="main" className={`studio-main-content ${(!activeCourseId || isAdmin || (st.course?.courseAccesses || []).some(a => a.userId === user?.id)) ? "" : "view-only"} ${!activeCourseId ? "full-width-courses" : "course-detail-view"}`}>
-                  {activeCourseId && user && !isAdmin && !(st.course?.courseAccesses || []).some(a => a.userId === user?.id) && (
+                <div id="main" className={`studio-main-content ${(!activeCourseId || isAdmin || isCourseOwner) ? "" : "view-only"} ${!activeCourseId ? "full-width-courses" : "course-detail-view"}`}>
+                  {activeCourseId && user && !isAdmin && !isCourseOwner && (
                     <div className="view-only-banner no-print">
                       You are viewing this course setup in read-only mode (you are not assigned as owner). Changes will not be saved.
                     </div>
@@ -828,41 +913,11 @@ export default function TeachFlow() {
                     <Route path="/trend" element={
                       !activeCourseId ? <Navigate to={rootRedirect} replace /> : <AttainmentTrend st={st} />
                     } />
-                    <Route path="sync" element={
-                      !activeCourseId ? <Navigate to={rootRedirect} replace /> : <SheetsSync st={st} />
-                    } />
-                    <Route path="/sync" element={
-                      !activeCourseId ? <Navigate to={rootRedirect} replace /> : <SheetsSync st={st} />
-                    } />
                     <Route path="report" element={
                       !activeCourseId ? <Navigate to={rootRedirect} replace /> : <IQACReport st={st} dispatch={dispatch} user={user} />
                     } />
                     <Route path="/report" element={
                       !activeCourseId ? <Navigate to={rootRedirect} replace /> : <IQACReport st={st} dispatch={dispatch} user={user} />
-                    } />
-                    <Route path="admin" element={
-                      !isAdmin ? (
-                        <div style={{ padding: 20 }}>
-                          <h2>Access Denied</h2>
-                          <p>You do not have permission to view this page.</p>
-                        </div>
-                      ) : !activeCourseId ? (
-                        <Navigate to={rootRedirect} replace />
-                      ) : (
-                        <Admin st={st} user={user} dispatch={dispatch} />
-                      )
-                    } />
-                    <Route path="/admin" element={
-                      !isAdmin ? (
-                        <div style={{ padding: 20 }}>
-                          <h2>Access Denied</h2>
-                          <p>You do not have permission to view this page.</p>
-                        </div>
-                      ) : !activeCourseId ? (
-                        <Navigate to={rootRedirect} replace />
-                      ) : (
-                        <Admin st={st} user={user} dispatch={dispatch} />
-                      )
                     } />
                     <Route path="academic-planner" element={<Navigate to="/admin/curriculum-oversight" replace />} />
                     <Route path="/academic-planner" element={<Navigate to="/admin/curriculum-oversight" replace />} />

@@ -45,7 +45,8 @@ const DESIGNATIONS = [
   "Visiting Faculty",
   "Lab Assistant",
   "Storekeeper",
-  "Clerk"
+  "Clerk",
+  "Peon"
 ];
 const ASSOCIATION_TYPES = ["Regular", "Contract", "Ad-hoc"];
 const CONTRACT_TYPES = ["Full Time", "Part Time", "Hourly Based", "-"];

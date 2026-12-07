@@ -1,5 +1,5 @@
 // client/src/pages/student/StudentLogin.tsx
-import { useState } from 'react';
+import React, { useState } from 'react';
 import {
   Box, Card, CardContent, TextField, Button, Typography,
   Container, Alert, CircularProgress
@@ -74,13 +74,15 @@ const StudentLogin = () => {
 
             <form onSubmit={handleSubmit}>
               <TextField
-                label="Email Address"
-                type="email"
+                label="PRN / Roll Number or College Email"
+                type="text"
                 fullWidth
                 required
                 margin="normal"
+                placeholder="Enter PRN (e.g. 612410001) or email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                helperText="Use your Student PRN as username"
               />
 
               <TextField
@@ -91,6 +93,7 @@ const StudentLogin = () => {
                 margin="normal"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                helperText="Default initial password is coep@123"
               />
 
               <Button

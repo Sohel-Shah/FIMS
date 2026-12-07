@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { protect, authorize } from "../middlewares/authMiddleware";
+import { protect, authorize, adminOnly } from "../middlewares/authMiddleware";
 import { upload } from "../middlewares/uploadMiddleware";
 
 // Controller Imports
@@ -7,7 +7,8 @@ import {
   getMyProfile,
   getProfileById,
   updateProfile,
-  getAllProfiles
+  getAllProfiles,
+  createStaffProfile
 } from "../controllers/profileController";
 
 import {
@@ -207,6 +208,9 @@ router.get("/dashboard-stats", protect, getDashboardStats);
 // several self-service flows (e.g. student mentor search in
 // researchController.ts) need to look up faculty by name too.
 router.get("/search", protect, getAllProfiles);
+
+// Admin-Only Staff / Faculty Profile Creation
+router.post("/staff", protect, adminOnly, createStaffProfile);
 
 // Department Summary for Superadmin / Admin / Faculty
 router.get("/summary", protect, authorize("ADMIN", "SUPERADMIN", "FACULTY"), getDepartmentSummary);

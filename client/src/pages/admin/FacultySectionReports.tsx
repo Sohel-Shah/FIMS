@@ -2,7 +2,8 @@ import React, { useState, useMemo, useEffect } from 'react';
 import {
   Box, Typography, Paper, TextField, MenuItem, Chip, Button,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  InputAdornment, IconButton, Divider, Tooltip, CircularProgress, Stack
+  InputAdornment, IconButton, Divider, Tooltip, CircularProgress, Stack,
+  Popover, Checkbox, FormControlLabel
 } from '@mui/material';
 import {
   Search as SearchIcon,
@@ -14,10 +15,13 @@ import {
   RestartAlt as RestartAltIcon,
   FileDownload as FileDownloadIcon,
   TableChart as TableChartIcon,
-  FilterAlt as FilterAltIcon
+  FilterAlt as FilterAltIcon,
+  FilterList as FilterListIcon,
+  ArrowUpward as ArrowUpwardIcon,
+  ArrowDownward as ArrowDownwardIcon
 } from '@mui/icons-material';
 import * as XLSX from 'xlsx';
-import { formatAcademicYearRelative } from '../../utils/academicYear';
+import { formatAcademicYearRelative, getCurrentAcademicYear } from '../../utils/academicYear';
 
 export type SectionReportType =
   | 'faculty_info'
@@ -49,6 +53,81 @@ export interface ColumnDef {
   minWidth?: number;
   align?: 'left' | 'center' | 'right';
 }
+
+export const parseStartYear = (val?: string | number | null): number | null => {
+  if (val === null || val === undefined) return null;
+  const clean = String(val).trim();
+  if (!clean || clean === '-') return null;
+  if (/^current$/i.test(clean)) {
+    const cayMatch = getCurrentAcademicYear().match(/(\d{4})/);
+    return cayMatch ? parseInt(cayMatch[1], 10) : null;
+  }
+  const m = clean.match(/(\d{4})/);
+  return m ? parseInt(m[1], 10) : null;
+};
+
+export const getAcademicYearStartFromDate = (dateVal?: string | Date | null): number | null => {
+  if (!dateVal) return null;
+  const d = new Date(dateVal);
+  if (isNaN(d.getTime())) return null;
+  const month = d.getMonth(); // 0=Jan .. 5=Jun .. 11=Dec
+  return month >= 5 ? d.getFullYear() : d.getFullYear() - 1;
+};
+
+export const formatAcademicYearFromDate = (dateVal?: string | Date | null): string => {
+  const start = getAcademicYearStartFromDate(dateVal);
+  return start !== null ? `${start}-${start + 1}` : '-';
+};
+
+export const matchesAcademicYear = (
+  selectedYear: string,
+  opts: {
+    academicYear?: string | null;
+    year?: number | string | null;
+    dates?: Array<string | Date | null | undefined>;
+    startDate?: string | Date | null;
+    endDate?: string | Date | null;
+    createdAt?: string | Date | null;
+  }
+): boolean => {
+  if (!selectedYear || selectedYear === 'All Years') return true;
+  const targetStart = parseStartYear(selectedYear);
+  if (targetStart === null) return true;
+
+  if (opts.academicYear && opts.academicYear !== '-') {
+    const recStart = parseStartYear(opts.academicYear);
+    if (recStart !== null) return recStart === targetStart;
+  }
+
+  const hasStart = Boolean(opts.startDate && !isNaN(new Date(opts.startDate).getTime()));
+  const hasEnd = Boolean(opts.endDate && !isNaN(new Date(opts.endDate).getTime()));
+  if (hasStart || hasEnd) {
+    const yearStart = new Date(`${targetStart}-06-01T00:00:00`);
+    const yearEnd = new Date(`${targetStart + 1}-05-31T23:59:59`);
+    if (hasStart && new Date(opts.startDate as any) > yearEnd) return false;
+    if (hasEnd && new Date(opts.endDate as any) < yearStart) return false;
+    return true;
+  }
+
+  if (opts.dates && opts.dates.length > 0) {
+    const validDates = opts.dates.filter(d => d && !isNaN(new Date(d as any).getTime()));
+    if (validDates.length > 0) {
+      return validDates.some(d => getAcademicYearStartFromDate(d) === targetStart);
+    }
+  }
+
+  if (opts.year !== null && opts.year !== undefined && String(opts.year).trim() !== '' && String(opts.year).trim() !== '-') {
+    const yrNum = parseStartYear(opts.year);
+    if (yrNum !== null) return yrNum === targetStart;
+  }
+
+  if (opts.createdAt) {
+    const cStart = getAcademicYearStartFromDate(opts.createdAt);
+    if (cStart !== null) return cStart === targetStart;
+  }
+
+  return false;
+};
 
 export const formatDate = (date: any) => {
   if (!date) return '-';
@@ -115,7 +194,17 @@ export const COLUMN_DEFS: Record<SectionReportType, ColumnDef[]> = {
     { id: 'presentAddress', label: 'Present Address', defaultVisible: true, minWidth: 200 },
     { id: 'natureOfAssociation', label: 'Nature of Association', defaultVisible: true },
     { id: 'dateOfJoining', label: 'Date of Joining', defaultVisible: true },
-    { id: 'currentlyAssociated', label: 'Currently Associated', defaultVisible: true, align: 'center' }
+    { id: 'currentlyAssociated', label: 'Currently Associated', defaultVisible: true, align: 'center' },
+    { id: 'panNo', label: 'PAN No.', defaultVisible: true },
+    { id: 'apaarId', label: 'APAAR faculty ID*(if any)', defaultVisible: true },
+    { id: 'university', label: 'University', defaultVisible: true, minWidth: 180 },
+    { id: 'areaOfSpecialization', label: 'Area of Specialization', defaultVisible: true, minWidth: 180 },
+    { id: 'dateOfJoiningDepartment', label: 'Date of Joining in Department (if transfer)', defaultVisible: true },
+    { id: 'designationAtJoining', label: 'Designation at Time Joining in this Institution', defaultVisible: true, minWidth: 180 },
+    { id: 'dateDesignatedAsProfessor', label: 'Date Designated as Prof./Assoc. Prof.', defaultVisible: true },
+    { id: 'contractType', label: 'Contractual Type (Full time / Part time)', defaultVisible: true },
+    { id: 'dateOfLeaving', label: 'Date of Leaving (if Currently Associated = No)', defaultVisible: true },
+    { id: 'experienceInCurrentInstitute', label: 'Experience in Current Institute (Years)', defaultVisible: true }
   ],
   publications: [
     { id: 'srNo', label: 'Sr. No.', defaultVisible: true, minWidth: 60, align: 'center' },
@@ -475,52 +564,60 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
   const [isGenerating, setIsGenerating] = useState(false);
   const [hasGenerated, setHasGenerated] = useState(false);
 
-  // Disable Auto-Load on Tab Switch: prevent automatic querying or loading when switching tabs
+  // Auto-enable report preview on tab switch if comprehensive faculty data is already loaded
   useEffect(() => {
-    setHasGenerated(false);
-  }, [reportType]);
+    const hasFullData = facultyList.length > 0 && facultyList.some(f => Array.isArray(f?.publications));
+    setHasGenerated(hasFullData);
+    setColumnFilters({});
+    setColumnSort(null);
+  }, [reportType, facultyList]);
+
+  // Excel-style Column Header Filter & Sort State
+  const [columnFilters, setColumnFilters] = useState<Record<string, string[]>>({});
+  const [columnSort, setColumnSort] = useState<{ colId: string; dir: 'asc' | 'desc' } | null>(null);
+  const [filterAnchorEl, setFilterAnchorEl] = useState<HTMLElement | null>(null);
+  const [activeFilterCol, setActiveFilterCol] = useState<ColumnDef | null>(null);
+  const [colFilterSearch, setColFilterSearch] = useState('');
 
   // ---------------------------------------------------------------------------
-  // COLUMN PICKER STATE (Map of `${reportType}_${colId}` -> boolean)
+  // COLUMN PICKER STATE (Ordered array of selected colIds per reportType, all selected by default)
   // ---------------------------------------------------------------------------
-  const [visibleColumns, setVisibleColumns] = useState<Record<string, boolean>>(() => {
-    const initial: Record<string, boolean> = {};
+  const [selectedColumnOrder, setSelectedColumnOrder] = useState<Record<SectionReportType, string[]>>(() => {
+    const initial = {} as Record<SectionReportType, string[]>;
     (Object.keys(COLUMN_DEFS) as SectionReportType[]).forEach(k => {
-      COLUMN_DEFS[k].forEach(c => {
-        initial[`${k}_${c.id}`] = c.defaultVisible;
-      });
+      initial[k] = COLUMN_DEFS[k].map(c => c.id);
     });
     return initial;
   });
 
-  // Toggle individual column
+  // Toggle individual column: remove if present, or append to the end in selection order
   const toggleColumn = (colId: string) => {
-    const key = `${reportType}_${colId}`;
-    setVisibleColumns(prev => ({
-      ...prev,
-      [key]: prev[key] !== undefined ? !prev[key] : false
-    }));
+    setSelectedColumnOrder(prev => {
+      const current = prev[reportType] || [];
+      const next = current.includes(colId)
+        ? current.filter(id => id !== colId)
+        : [...current, colId];
+      return { ...prev, [reportType]: next };
+    });
   };
 
   // Select all / Deselect all for current module
   const handleSelectAllColumns = (selectAll: boolean) => {
-    setVisibleColumns(prev => {
-      const updated = { ...prev };
-      (COLUMN_DEFS[reportType] || []).forEach(c => {
-        updated[`${reportType}_${c.id}`] = selectAll;
-      });
-      return updated;
-    });
+    setSelectedColumnOrder(prev => ({
+      ...prev,
+      [reportType]: selectAll ? (COLUMN_DEFS[reportType] || []).map(c => c.id) : []
+    }));
   };
 
-  // Active columns for current module
+  // Active columns for current module in exact selection order
   const activeColumns = useMemo(() => {
     const defs = COLUMN_DEFS[reportType] || [];
-    return defs.filter(c => {
-      const isVis = visibleColumns[`${reportType}_${c.id}`];
-      return isVis !== undefined ? isVis : c.defaultVisible;
-    });
-  }, [reportType, visibleColumns]);
+    const defMap = new Map(defs.map(c => [c.id, c]));
+    const order = selectedColumnOrder[reportType] ?? defs.map(c => c.id);
+    return order
+      .map(id => defMap.get(id))
+      .filter((c): c is ColumnDef => Boolean(c));
+  }, [reportType, selectedColumnOrder]);
 
   // Distinct Faculty Names for dropdowns
   const facultyNamesList = useMemo(() => {
@@ -535,19 +632,28 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
   // Update draft filter helper
   const updateDraft = (field: keyof FilterState, value: any) => {
     setDraftFilters(prev => ({ ...prev, [field]: value }));
+    // For Academic Year dropdowns, also apply immediately when report is already generated
+    if (String(field).endsWith('Year') && hasGenerated) {
+      setAppliedFilters(prev => ({ ...prev, [field]: value }));
+    }
   };
 
   // Reset filters
   const handleResetFilters = () => {
     setDraftFilters(DEFAULT_FILTERS);
     setAppliedFilters(DEFAULT_FILTERS);
+    setColumnFilters({});
+    setColumnSort(null);
   };
 
-  // Generate Report action: query API if not loaded and apply current draft filters to live preview
+  // Generate Report action: query API if not loaded (or missing nested relations) and apply current draft filters to live preview
   const handleGenerateReport = async () => {
     setIsGenerating(true);
     try {
-      if (onFetchFacultyData && facultyList.length === 0) {
+      const needsFullData =
+        facultyList.length === 0 ||
+        !facultyList.some(f => Array.isArray(f?.publications));
+      if (onFetchFacultyData && needsFullData) {
         await onFetchFacultyData();
       }
       setAppliedFilters({ ...draftFilters });
@@ -677,12 +783,56 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
 
   // 1. Faculty Info
   const facultyInfoData = useMemo(() => {
-    let list = facultyList.map(f => {
+    const { infoYear, infoDept, infoDesignation, infoQualification, infoNature, infoCurrentlyAssoc, searchTerm, infoSortBy } = appliedFilters;
+    const targetStartYear = infoYear !== 'All Years' ? parseStartYear(infoYear) : null;
+
+    let list = facultyList.filter(f => {
+      if (targetStartYear !== null) {
+        if (f.academicYear) {
+          const recStart = parseStartYear(f.academicYear);
+          if (recStart !== null && recStart !== targetStartYear) return false;
+        } else {
+          const yearStart = new Date(`${targetStartYear}-06-01`);
+          const yearEnd = new Date(`${targetStartYear + 1}-05-31`);
+          if (f.dateOfJoining && new Date(f.dateOfJoining) > yearEnd) return false;
+          if (f.dateOfLeaving && new Date(f.dateOfLeaving) < yearStart) return false;
+        }
+      }
+      return true;
+    }).map(f => {
       const facultyName = `${f.firstName || ''} ${f.middleName ? f.middleName + ' ' : ''}${f.lastName || ''}`.trim();
       const highestDegree = f.highestQualification || (f.qualifications?.[0]?.degree) || '-';
+      const displayYear = f.academicYear
+        ? formatAcademicYearRelative(f.academicYear)
+        : (infoYear !== 'All Years' ? formatAcademicYearRelative(infoYear) : 'Current');
+      const quals = Array.isArray(f.qualifications) ? f.qualifications : [];
+      const matchingQual = highestDegree && highestDegree !== '-'
+        ? quals.find((q: any) => (q.degree || '').toLowerCase().includes(highestDegree.toLowerCase()))
+        : null;
+      const sortedQuals = [...quals].sort((a: any, b: any) => (Number(b.yearOfPassing) || 0) - (Number(a.yearOfPassing) || 0));
+      const university = matchingQual?.university || sortedQuals[0]?.university || '—';
+
+      const nature = (f.natureOfAssociation || 'Regular').toLowerCase();
+      const isContractual = nature.includes('contract') || nature.includes('ad-hoc') || nature.includes('adhoc');
+      const contractType = isContractual ? (f.contractType || '—') : '—';
+
+      const currAssoc = f.currentlyAssociated || 'Yes';
+      const rawLeave = f.dateOfLeaving || f.dateOfRetirement;
+      const dateOfLeaving = currAssoc.toLowerCase() === 'no' && rawLeave ? formatDate(rawLeave) : '—';
+
+      let experienceInCurrentInstitute = '—';
+      if (f.dateOfJoining) {
+        const start = new Date(f.dateOfJoining);
+        const end = currAssoc.toLowerCase() === 'no' && rawLeave ? new Date(rawLeave) : new Date();
+        if (!isNaN(start.getTime()) && !isNaN(end.getTime()) && end.getTime() >= start.getTime()) {
+          const yrs = (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24 * 365.25);
+          experienceInCurrentInstitute = `${yrs.toFixed(1)} yrs`;
+        }
+      }
+
       return {
         id: f.id,
-        academicYear: f.academicYear || 'Current',
+        academicYear: displayYear,
         department: f.department || '-',
         misNo: f.misNo || f.empId || '-',
         facultyName,
@@ -697,11 +847,21 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
         natureOfAssociation: f.natureOfAssociation || 'Regular',
         dateOfJoining: formatDate(f.dateOfJoining),
         rawDoj: f.dateOfJoining,
-        currentlyAssociated: f.currentlyAssociated || 'Yes'
+        currentlyAssociated: currAssoc,
+        panNo: f.panNo || '—',
+        apaarId: f.apaarId || '—',
+        university,
+        areaOfSpecialization: f.areaOfSpecialization || '—',
+        dateOfJoiningDepartment: f.dateOfJoiningDepartment ? formatDate(f.dateOfJoiningDepartment) : '—',
+        designationAtJoining: f.designationAtJoining || '—',
+        dateDesignatedAsProfessor: f.dateDesignatedAsProfessor
+          ? formatDate(f.dateDesignatedAsProfessor)
+          : (f.promotionDate ? formatDate(f.promotionDate) : '—'),
+        contractType,
+        dateOfLeaving,
+        experienceInCurrentInstitute
       };
     });
-
-    const { infoDept, infoDesignation, infoQualification, infoNature, infoCurrentlyAssoc, searchTerm, infoSortBy } = appliedFilters;
 
     if (infoDept !== 'All Departments') {
       list = list.filter(item => item.department.toLowerCase() === infoDept.toLowerCase());
@@ -750,9 +910,15 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
     facultyList.forEach(f => {
       const fName = `${f.firstName || ''} ${f.lastName || ''}`.trim();
       (f.publications || []).forEach((pub: any) => {
+        const rawAy = pub.academicYear || formatAcademicYearFromDate(pub.dateOfPublication) || (pub.year ? String(pub.year) : '-');
         list.push({
           id: pub.id,
-          academicYear: pub.academicYear || (pub.year ? String(pub.year) : '-'),
+          academicYear: rawAy && rawAy !== '-' ? formatAcademicYearRelative(rawAy) : '-',
+          _rawAcademicYear: pub.academicYear,
+          _rawYear: pub.year,
+          _rawDateOfPublication: pub.dateOfPublication,
+          _rawCreatedAt: pub.createdAt,
+          _facultyFullName: fName,
           department: f.department || '-',
           facultyName: pub.facultyName || fName,
           paperTitle: pub.title || '-',
@@ -775,13 +941,22 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
     let filtered = list;
 
     if (pubYear !== 'All Years') {
-      filtered = filtered.filter(item => item.academicYear === pubYear);
+      filtered = filtered.filter(item => matchesAcademicYear(pubYear, {
+        academicYear: item._rawAcademicYear,
+        year: item._rawYear,
+        dates: [item._rawDateOfPublication],
+        createdAt: item._rawCreatedAt
+      }));
     }
     if (pubDept !== 'All Departments') {
       filtered = filtered.filter(item => item.department.toLowerCase() === pubDept.toLowerCase());
     }
     if (pubFaculty !== 'All Faculty') {
-      filtered = filtered.filter(item => item.facultyName.toLowerCase() === pubFaculty.toLowerCase());
+      const targetFac = pubFaculty.toLowerCase();
+      filtered = filtered.filter(item =>
+        item.facultyName.toLowerCase() === targetFac ||
+        item._facultyFullName.toLowerCase() === targetFac
+      );
     }
     if (pubType !== 'All Types') {
       filtered = filtered.filter(item => item.type.toLowerCase() === pubType.toLowerCase());
@@ -811,9 +986,14 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
     facultyList.forEach(f => {
       const fName = `${f.firstName || ''} ${f.lastName || ''}`.trim();
       (f.patents || []).forEach((pat: any) => {
+        const rawAy = pat.academicYear || formatAcademicYearFromDate(pat.fileDate || pat.publishedDate || pat.grantedDate);
         list.push({
           id: pat.id,
-          academicYear: pat.academicYear || '-',
+          academicYear: rawAy && rawAy !== '-' ? formatAcademicYearRelative(rawAy) : '-',
+          _rawAcademicYear: pat.academicYear,
+          _rawDates: [pat.fileDate, pat.publishedDate, pat.grantedDate],
+          _rawCreatedAt: pat.createdAt,
+          _facultyFullName: fName,
           department: pat.department || f.department || '-',
           facultyName: pat.facultyPI || fName,
           patentType: pat.patentType || '-',
@@ -833,13 +1013,21 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
     let filtered = list;
 
     if (patYear !== 'All Years') {
-      filtered = filtered.filter(item => item.academicYear === patYear);
+      filtered = filtered.filter(item => matchesAcademicYear(patYear, {
+        academicYear: item._rawAcademicYear,
+        dates: item._rawDates,
+        createdAt: item._rawCreatedAt
+      }));
     }
     if (patDept !== 'All Departments') {
       filtered = filtered.filter(item => item.department.toLowerCase() === patDept.toLowerCase());
     }
     if (patFaculty !== 'All Faculty') {
-      filtered = filtered.filter(item => item.facultyName.toLowerCase() === patFaculty.toLowerCase());
+      const targetFac = patFaculty.toLowerCase();
+      filtered = filtered.filter(item =>
+        item.facultyName.toLowerCase() === targetFac ||
+        item._facultyFullName.toLowerCase() === targetFac
+      );
     }
     if (patType !== 'All Types') {
       filtered = filtered.filter(item => item.patentType.toLowerCase() === patType.toLowerCase());
@@ -865,9 +1053,15 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
     facultyList.forEach(f => {
       const fName = `${f.firstName || ''} ${f.lastName || ''}`.trim();
       (f.projects || []).filter((p: any) => p.category !== 'Consultancy').forEach((proj: any) => {
+        const rawAy = proj.academicYear || formatAcademicYearFromDate(proj.durationFrom || proj.sanctionDate);
         list.push({
           id: proj.id,
-          academicYear: proj.academicYear || '-',
+          academicYear: rawAy && rawAy !== '-' ? formatAcademicYearRelative(rawAy) : '-',
+          _rawAcademicYear: proj.academicYear,
+          _rawStartDate: proj.durationFrom,
+          _rawEndDate: proj.durationTo,
+          _rawCreatedAt: proj.createdAt,
+          _facultyFullName: fName,
           department: f.department || '-',
           facultyIncharge: proj.facultyIncharge || fName,
           coPi: proj.coPiFaculty || '-',
@@ -888,13 +1082,22 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
     let filtered = list;
 
     if (projYear !== 'All Years') {
-      filtered = filtered.filter(item => item.academicYear === projYear);
+      filtered = filtered.filter(item => matchesAcademicYear(projYear, {
+        academicYear: item._rawAcademicYear,
+        startDate: item._rawStartDate,
+        endDate: item._rawEndDate,
+        createdAt: item._rawCreatedAt
+      }));
     }
     if (projDept !== 'All Departments') {
       filtered = filtered.filter(item => item.department.toLowerCase() === projDept.toLowerCase());
     }
     if (projFaculty !== 'All Faculty') {
-      filtered = filtered.filter(item => item.facultyIncharge.toLowerCase() === projFaculty.toLowerCase());
+      const targetFac = projFaculty.toLowerCase();
+      filtered = filtered.filter(item =>
+        item.facultyIncharge.toLowerCase() === targetFac ||
+        item._facultyFullName.toLowerCase() === targetFac
+      );
     }
     if (projCategory !== 'All Categories') {
       filtered = filtered.filter(item => item.category.toLowerCase() === projCategory.toLowerCase());
@@ -920,9 +1123,15 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
     facultyList.forEach(f => {
       const fName = `${f.firstName || ''} ${f.lastName || ''}`.trim();
       (f.projects || []).filter((p: any) => p.category === 'Consultancy').forEach((proj: any) => {
+        const rawAy = proj.academicYear || formatAcademicYearFromDate(proj.durationFrom || proj.sanctionDate);
         list.push({
           id: proj.id,
-          academicYear: proj.academicYear || '-',
+          academicYear: rawAy && rawAy !== '-' ? formatAcademicYearRelative(rawAy) : '-',
+          _rawAcademicYear: proj.academicYear,
+          _rawStartDate: proj.durationFrom,
+          _rawEndDate: proj.durationTo,
+          _rawCreatedAt: proj.createdAt,
+          _facultyFullName: fName,
           department: f.department || '-',
           facultyConsultant: proj.facultyIncharge || fName,
           coConsultant: proj.coPiFaculty || '-',
@@ -942,13 +1151,22 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
     let filtered = list;
 
     if (consYear !== 'All Years') {
-      filtered = filtered.filter(item => item.academicYear === consYear);
+      filtered = filtered.filter(item => matchesAcademicYear(consYear, {
+        academicYear: item._rawAcademicYear,
+        startDate: item._rawStartDate,
+        endDate: item._rawEndDate,
+        createdAt: item._rawCreatedAt
+      }));
     }
     if (consDept !== 'All Departments') {
       filtered = filtered.filter(item => item.department.toLowerCase() === consDept.toLowerCase());
     }
     if (consFaculty !== 'All Faculty') {
-      filtered = filtered.filter(item => item.facultyConsultant.toLowerCase() === consFaculty.toLowerCase());
+      const targetFac = consFaculty.toLowerCase();
+      filtered = filtered.filter(item =>
+        item.facultyConsultant.toLowerCase() === targetFac ||
+        item._facultyFullName.toLowerCase() === targetFac
+      );
     }
     if (consStatus !== 'All Statuses') {
       filtered = filtered.filter(item => item.status.toLowerCase() === consStatus.toLowerCase());
@@ -981,9 +1199,14 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
       const fName = `${f.firstName || ''} ${f.lastName || ''}`.trim();
       (f.events || []).forEach((ev: any) => {
         const typeDisplay = ev.type === 'Other' && ev.otherType ? ev.otherType : (ev.type || '-');
+        const rawAy = ev.academicYear || formatAcademicYearFromDate(ev.startDate || ev.createdAt);
         list.push({
           id: ev.id,
-          academicYear: ev.academicYear || (ev.startDate ? `${new Date(ev.startDate).getFullYear()}-${new Date(ev.startDate).getFullYear() + 1}` : '-'),
+          academicYear: rawAy && rawAy !== '-' ? formatAcademicYearRelative(rawAy) : '-',
+          _rawAcademicYear: ev.academicYear,
+          _rawStartDate: ev.startDate,
+          _rawEndDate: ev.endDate,
+          _rawCreatedAt: ev.createdAt,
           department: f.department || '-',
           facultyName: fName,
           eventName: ev.name || '-',
@@ -1005,7 +1228,12 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
     let filtered = list;
 
     if (evYear !== 'All Years') {
-      filtered = filtered.filter(item => item.academicYear === evYear);
+      filtered = filtered.filter(item => matchesAcademicYear(evYear, {
+        academicYear: item._rawAcademicYear,
+        startDate: item._rawStartDate,
+        endDate: item._rawEndDate,
+        createdAt: item._rawCreatedAt
+      }));
     }
     if (evDept !== 'All Departments') {
       filtered = filtered.filter(item => item.department.toLowerCase() === evDept.toLowerCase());
@@ -1082,9 +1310,12 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
     facultyList.forEach(f => {
       const fName = `${f.firstName || ''} ${f.lastName || ''}`.trim();
       (f.memberships || []).forEach((mem: any) => {
+        const rawAy = mem.academicYear || formatAcademicYearFromDate(mem.createdAt);
         list.push({
           id: mem.id,
-          academicYear: mem.academicYear || '-',
+          academicYear: rawAy && rawAy !== '-' ? formatAcademicYearRelative(rawAy) : '-',
+          _rawAcademicYear: mem.academicYear,
+          _rawCreatedAt: mem.createdAt,
           department: f.department || '-',
           facultyName: fName,
           societyBodyName: mem.societyName || '-',
@@ -1100,7 +1331,10 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
     let filtered = list;
 
     if (memYear !== 'All Years') {
-      filtered = filtered.filter(item => item.academicYear === memYear);
+      filtered = filtered.filter(item => matchesAcademicYear(memYear, {
+        academicYear: item._rawAcademicYear,
+        createdAt: item._rawCreatedAt
+      }));
     }
     if (memDept !== 'All Departments') {
       filtered = filtered.filter(item => item.department.toLowerCase() === memDept.toLowerCase());
@@ -1129,9 +1363,13 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
     facultyList.forEach(f => {
       const fName = `${f.firstName || ''} ${f.lastName || ''}`.trim();
       (f.awards || []).forEach((aw: any) => {
+        const rawAy = aw.academicYear || (aw.year ? `${aw.year}-${Number(aw.year) + 1}` : formatAcademicYearFromDate(aw.createdAt));
         list.push({
           id: aw.id,
-          academicYear: aw.academicYear || (aw.year ? String(aw.year) : '-'),
+          academicYear: rawAy && rawAy !== '-' ? formatAcademicYearRelative(rawAy) : '-',
+          _rawAcademicYear: aw.academicYear,
+          _rawYear: aw.year,
+          _rawCreatedAt: aw.createdAt,
           department: f.department || '-',
           facultyName: fName,
           awardTitle: aw.title || '-',
@@ -1147,7 +1385,11 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
     let filtered = list;
 
     if (awardYear !== 'All Years') {
-      filtered = filtered.filter(item => item.academicYear === awardYear);
+      filtered = filtered.filter(item => matchesAcademicYear(awardYear, {
+        academicYear: item._rawAcademicYear,
+        year: item._rawYear,
+        createdAt: item._rawCreatedAt
+      }));
     }
     if (awardDept !== 'All Departments') {
       filtered = filtered.filter(item => item.department.toLowerCase() === awardDept.toLowerCase());
@@ -1176,9 +1418,12 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
     facultyList.forEach(f => {
       const fName = `${f.firstName || ''} ${f.lastName || ''}`.trim();
       (f.industryCollaborations || []).forEach((ind: any) => {
+        const rawAy = ind.academicYear || formatAcademicYearFromDate(ind.createdAt);
         list.push({
           id: ind.id,
-          academicYear: ind.academicYear || '-',
+          academicYear: rawAy && rawAy !== '-' ? formatAcademicYearRelative(rawAy) : '-',
+          _rawAcademicYear: ind.academicYear,
+          _rawCreatedAt: ind.createdAt,
           department: f.department || '-',
           facultyName: fName,
           titleTopic: ind.title || '-',
@@ -1195,7 +1440,10 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
     let filtered = list;
 
     if (indYear !== 'All Years') {
-      filtered = filtered.filter(item => item.academicYear === indYear);
+      filtered = filtered.filter(item => matchesAcademicYear(indYear, {
+        academicYear: item._rawAcademicYear,
+        createdAt: item._rawCreatedAt
+      }));
     }
     if (indDept !== 'All Departments') {
       filtered = filtered.filter(item => item.department.toLowerCase() === indDept.toLowerCase());
@@ -1224,9 +1472,15 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
     facultyList.forEach(f => {
       const fName = `${f.firstName || ''} ${f.lastName || ''}`.trim();
       (f.mous || []).forEach((mou: any) => {
+        const rawAy = mou.academicYear || formatAcademicYearFromDate(mou.signingDate || mou.createdAt);
         list.push({
           id: mou.id,
-          academicYear: mou.academicYear || '-',
+          academicYear: rawAy && rawAy !== '-' ? formatAcademicYearRelative(rawAy) : '-',
+          _rawAcademicYear: mou.academicYear,
+          _rawStartDate: mou.signingDate,
+          _rawEndDate: mou.expiryDate,
+          _rawCreatedAt: mou.createdAt,
+          _facultyFullName: fName,
           department: f.department || '-',
           primaryCoordinator: mou.facultyCoordinator || fName,
           coCoordinator: mou.coFacultyCoordinator || '-',
@@ -1250,13 +1504,22 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
     let filtered = list;
 
     if (mouYear !== 'All Years') {
-      filtered = filtered.filter(item => item.academicYear === mouYear);
+      filtered = filtered.filter(item => matchesAcademicYear(mouYear, {
+        academicYear: item._rawAcademicYear,
+        startDate: item._rawStartDate,
+        endDate: item._rawEndDate,
+        createdAt: item._rawCreatedAt
+      }));
     }
     if (mouDept !== 'All Departments') {
       filtered = filtered.filter(item => item.department.toLowerCase() === mouDept.toLowerCase());
     }
     if (mouCoordinator !== 'All Coordinators') {
-      filtered = filtered.filter(item => item.primaryCoordinator.toLowerCase() === mouCoordinator.toLowerCase());
+      const targetFac = mouCoordinator.toLowerCase();
+      filtered = filtered.filter(item =>
+        item.primaryCoordinator.toLowerCase() === targetFac ||
+        item._facultyFullName.toLowerCase() === targetFac
+      );
     }
     if (mouOrgType !== 'All Types') {
       filtered = filtered.filter(item => item.orgType.toLowerCase() === mouOrgType.toLowerCase());
@@ -1276,8 +1539,8 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
     return filtered;
   }, [facultyList, appliedFilters]);
 
-  // Active data for current module
-  const currentModuleData = useMemo(() => {
+  // Base data for current module (before Excel-style column filters & sort)
+  const baseModuleData = useMemo(() => {
     if (!hasGenerated) return [];
     switch (reportType) {
       case 'faculty_info': return facultyInfoData;
@@ -1298,6 +1561,97 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
     reportType, facultyInfoData, publicationsData, patentData, researchProjectData,
     consultancyData, eventData, experienceData, membershipData, awardsData, industryData, mouData
   ]);
+
+  const getColCellText = (row: any, colId: string, idx: number) => {
+    if (colId === 'srNo') return String(row.__origSrNo ?? idx + 1);
+    const v = row?.[colId];
+    if (v === null || v === undefined || v === '') return '—';
+    return String(v);
+  };
+
+  // Apply Excel-style column filters and column sort
+  const currentModuleData = useMemo(() => {
+    let rows = baseModuleData.map((r: any, idx: number) => ({ ...r, __origSrNo: idx + 1 }));
+
+    const activeFilterEntries = Object.entries(columnFilters).filter(([, vals]) => Array.isArray(vals) && vals.length > 0);
+    if (activeFilterEntries.length > 0) {
+      rows = rows.filter((row: any, idx: number) =>
+        activeFilterEntries.every(([colId, allowedVals]) => {
+          const cellVal = getColCellText(row, colId, idx);
+          return allowedVals.includes(cellVal);
+        })
+      );
+    }
+
+    if (columnSort) {
+      const { colId, dir } = columnSort;
+      rows = [...rows].sort((a: any, b: any) => {
+        const va = getColCellText(a, colId, 0);
+        const vb = getColCellText(b, colId, 0);
+        const na = Number(va);
+        const nb = Number(vb);
+        let cmp = 0;
+        if (!isNaN(na) && !isNaN(nb) && va !== '—' && vb !== '—') {
+          cmp = na - nb;
+        } else {
+          cmp = va.localeCompare(vb, undefined, { sensitivity: 'base' });
+        }
+        return dir === 'asc' ? cmp : -cmp;
+      });
+    }
+
+    return rows;
+  }, [baseModuleData, columnFilters, columnSort]);
+
+  const activeColumnFilterCount = useMemo(
+    () => Object.values(columnFilters).filter((v) => Array.isArray(v) && v.length > 0).length,
+    [columnFilters]
+  );
+
+  const distinctValuesForActiveCol = useMemo(() => {
+    if (!activeFilterCol) return [];
+    const colId = activeFilterCol.id;
+    const set = new Set<string>();
+    baseModuleData.forEach((row: any, idx: number) => {
+      const enriched = { ...row, __origSrNo: idx + 1 };
+      set.add(getColCellText(enriched, colId, idx));
+    });
+    const arr = Array.from(set).sort((a, b) => {
+      const na = Number(a);
+      const nb = Number(b);
+      if (!isNaN(na) && !isNaN(nb) && a !== '—' && b !== '—') return na - nb;
+      return a.localeCompare(b, undefined, { sensitivity: 'base' });
+    });
+    const q = colFilterSearch.trim().toLowerCase();
+    return q ? arr.filter((v) => v.toLowerCase().includes(q)) : arr;
+  }, [activeFilterCol, baseModuleData, colFilterSearch]);
+
+  const handleOpenColFilter = (e: React.MouseEvent<HTMLElement>, col: ColumnDef) => {
+    e.stopPropagation();
+    setFilterAnchorEl(e.currentTarget);
+    setActiveFilterCol(col);
+    setColFilterSearch('');
+  };
+
+  const handleCloseColFilter = () => {
+    setFilterAnchorEl(null);
+    setActiveFilterCol(null);
+    setColFilterSearch('');
+  };
+
+  const toggleColFilterValue = (colId: string, val: string) => {
+    setColumnFilters((prev) => {
+      const curr = prev[colId] || [];
+      const exists = curr.includes(val);
+      const next = exists ? curr.filter((x) => x !== val) : [...curr, val];
+      if (next.length === 0) {
+        const copy = { ...prev };
+        delete copy[colId];
+        return copy;
+      }
+      return { ...prev, [colId]: next };
+    });
+  };
 
   // Synchronize export data with parent component
   useEffect(() => {
@@ -1626,7 +1980,15 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
       case 'faculty_info':
         return (
           <>
-            <TextField select size="small" label="Academic Year" value={draftFilters.infoYear} onChange={(e) => updateDraft('infoYear', e.target.value)} sx={{ flex: '1 1 110px', minWidth: 100, maxWidth: 140, ...commonInputSx }}>
+            <TextField
+              select
+              size="small"
+              label="Academic Year"
+              value={draftFilters.infoYear}
+              onChange={(e) => updateDraft('infoYear', e.target.value)}
+              SelectProps={{ MenuProps: { PaperProps: { sx: { maxHeight: 320, zIndex: 1600 } } } }}
+              sx={{ flex: '1 1 130px', minWidth: 120, maxWidth: 175, ...commonInputSx }}
+            >
               <MenuItem value="All Years" sx={{ fontSize: '0.82rem' }}>All Years</MenuItem>
               {viewableAcademicYears.map(y => <MenuItem key={y} value={y} sx={{ fontSize: '0.82rem' }}>{formatAcademicYearRelative(y)}</MenuItem>)}
             </TextField>
@@ -1664,7 +2026,7 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
       case 'publications':
         return (
           <>
-            <TextField select size="small" label="Academic Year" value={draftFilters.pubYear} onChange={(e) => updateDraft('pubYear', e.target.value)} sx={{ flex: '1 1 110px', minWidth: 100, maxWidth: 140, ...commonInputSx }}>
+            <TextField select size="small" label="Academic Year" value={draftFilters.pubYear} onChange={(e) => updateDraft('pubYear', e.target.value)} SelectProps={{ MenuProps: { PaperProps: { sx: { maxHeight: 320, zIndex: 1600 } } } }} sx={{ flex: '1 1 110px', minWidth: 100, maxWidth: 140, ...commonInputSx }}>
               <MenuItem value="All Years" sx={{ fontSize: '0.82rem' }}>All Years</MenuItem>
               {viewableAcademicYears.map(y => <MenuItem key={y} value={y} sx={{ fontSize: '0.82rem' }}>{formatAcademicYearRelative(y)}</MenuItem>)}
             </TextField>
@@ -1701,7 +2063,7 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
       case 'patents':
         return (
           <>
-            <TextField select size="small" label="Academic Year" value={draftFilters.patYear} onChange={(e) => updateDraft('patYear', e.target.value)} sx={{ flex: '1 1 110px', minWidth: 100, maxWidth: 150, ...commonInputSx }}>
+            <TextField select size="small" label="Academic Year" value={draftFilters.patYear} onChange={(e) => updateDraft('patYear', e.target.value)} SelectProps={{ MenuProps: { PaperProps: { sx: { maxHeight: 320, zIndex: 1600 } } } }} sx={{ flex: '1 1 110px', minWidth: 100, maxWidth: 150, ...commonInputSx }}>
               <MenuItem value="All Years" sx={{ fontSize: '0.82rem' }}>All Years</MenuItem>
               {viewableAcademicYears.map(y => <MenuItem key={y} value={y} sx={{ fontSize: '0.82rem' }}>{formatAcademicYearRelative(y)}</MenuItem>)}
             </TextField>
@@ -1730,7 +2092,7 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
       case 'projects':
         return (
           <>
-            <TextField select size="small" label="Academic Year" value={draftFilters.projYear} onChange={(e) => updateDraft('projYear', e.target.value)} sx={{ flex: '1 1 110px', minWidth: 100, maxWidth: 150, ...commonInputSx }}>
+            <TextField select size="small" label="Academic Year" value={draftFilters.projYear} onChange={(e) => updateDraft('projYear', e.target.value)} SelectProps={{ MenuProps: { PaperProps: { sx: { maxHeight: 320, zIndex: 1600 } } } }} sx={{ flex: '1 1 110px', minWidth: 100, maxWidth: 150, ...commonInputSx }}>
               <MenuItem value="All Years" sx={{ fontSize: '0.82rem' }}>All Years</MenuItem>
               {viewableAcademicYears.map(y => <MenuItem key={y} value={y} sx={{ fontSize: '0.82rem' }}>{formatAcademicYearRelative(y)}</MenuItem>)}
             </TextField>
@@ -1757,7 +2119,7 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
       case 'consultancy':
         return (
           <>
-            <TextField select size="small" label="Academic Year" value={draftFilters.consYear} onChange={(e) => updateDraft('consYear', e.target.value)} sx={{ flex: '1 1 110px', minWidth: 100, maxWidth: 150, ...commonInputSx }}>
+            <TextField select size="small" label="Academic Year" value={draftFilters.consYear} onChange={(e) => updateDraft('consYear', e.target.value)} SelectProps={{ MenuProps: { PaperProps: { sx: { maxHeight: 320, zIndex: 1600 } } } }} sx={{ flex: '1 1 110px', minWidth: 100, maxWidth: 150, ...commonInputSx }}>
               <MenuItem value="All Years" sx={{ fontSize: '0.82rem' }}>All Years</MenuItem>
               {viewableAcademicYears.map(y => <MenuItem key={y} value={y} sx={{ fontSize: '0.82rem' }}>{formatAcademicYearRelative(y)}</MenuItem>)}
             </TextField>
@@ -1784,7 +2146,7 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
       case 'events':
         return (
           <>
-            <TextField select size="small" label="Academic Year" value={draftFilters.evYear} onChange={(e) => updateDraft('evYear', e.target.value)} sx={{ flex: '1 1 110px', minWidth: 100, maxWidth: 150, ...commonInputSx }}>
+            <TextField select size="small" label="Academic Year" value={draftFilters.evYear} onChange={(e) => updateDraft('evYear', e.target.value)} SelectProps={{ MenuProps: { PaperProps: { sx: { maxHeight: 320, zIndex: 1600 } } } }} sx={{ flex: '1 1 110px', minWidth: 100, maxWidth: 150, ...commonInputSx }}>
               <MenuItem value="All Years" sx={{ fontSize: '0.82rem' }}>All Years</MenuItem>
               {viewableAcademicYears.map(y => <MenuItem key={y} value={y} sx={{ fontSize: '0.82rem' }}>{formatAcademicYearRelative(y)}</MenuItem>)}
             </TextField>
@@ -1831,7 +2193,7 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
       case 'memberships':
         return (
           <>
-            <TextField select size="small" label="Academic Year" value={draftFilters.memYear} onChange={(e) => updateDraft('memYear', e.target.value)} sx={{ flex: '1 1 110px', minWidth: 100, maxWidth: 150, ...commonInputSx }}>
+            <TextField select size="small" label="Academic Year" value={draftFilters.memYear} onChange={(e) => updateDraft('memYear', e.target.value)} SelectProps={{ MenuProps: { PaperProps: { sx: { maxHeight: 320, zIndex: 1600 } } } }} sx={{ flex: '1 1 110px', minWidth: 100, maxWidth: 150, ...commonInputSx }}>
               <MenuItem value="All Years" sx={{ fontSize: '0.82rem' }}>All Years</MenuItem>
               {viewableAcademicYears.map(y => <MenuItem key={y} value={y} sx={{ fontSize: '0.82rem' }}>{formatAcademicYearRelative(y)}</MenuItem>)}
             </TextField>
@@ -1853,7 +2215,7 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
       case 'awards':
         return (
           <>
-            <TextField select size="small" label="Academic Year" value={draftFilters.awardYear} onChange={(e) => updateDraft('awardYear', e.target.value)} sx={{ flex: '1 1 110px', minWidth: 100, maxWidth: 150, ...commonInputSx }}>
+            <TextField select size="small" label="Academic Year" value={draftFilters.awardYear} onChange={(e) => updateDraft('awardYear', e.target.value)} SelectProps={{ MenuProps: { PaperProps: { sx: { maxHeight: 320, zIndex: 1600 } } } }} sx={{ flex: '1 1 110px', minWidth: 100, maxWidth: 150, ...commonInputSx }}>
               <MenuItem value="All Years" sx={{ fontSize: '0.82rem' }}>All Years</MenuItem>
               {viewableAcademicYears.map(y => <MenuItem key={y} value={y} sx={{ fontSize: '0.82rem' }}>{formatAcademicYearRelative(y)}</MenuItem>)}
             </TextField>
@@ -1870,7 +2232,7 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
       case 'industry':
         return (
           <>
-            <TextField select size="small" label="Academic Year" value={draftFilters.indYear} onChange={(e) => updateDraft('indYear', e.target.value)} sx={{ flex: '1 1 110px', minWidth: 100, maxWidth: 150, ...commonInputSx }}>
+            <TextField select size="small" label="Academic Year" value={draftFilters.indYear} onChange={(e) => updateDraft('indYear', e.target.value)} SelectProps={{ MenuProps: { PaperProps: { sx: { maxHeight: 320, zIndex: 1600 } } } }} sx={{ flex: '1 1 110px', minWidth: 100, maxWidth: 150, ...commonInputSx }}>
               <MenuItem value="All Years" sx={{ fontSize: '0.82rem' }}>All Years</MenuItem>
               {viewableAcademicYears.map(y => <MenuItem key={y} value={y} sx={{ fontSize: '0.82rem' }}>{formatAcademicYearRelative(y)}</MenuItem>)}
             </TextField>
@@ -1887,7 +2249,7 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
       case 'mou':
         return (
           <>
-            <TextField select size="small" label="Academic Year" value={draftFilters.mouYear} onChange={(e) => updateDraft('mouYear', e.target.value)} sx={{ flex: '1 1 110px', minWidth: 100, maxWidth: 150, ...commonInputSx }}>
+            <TextField select size="small" label="Academic Year" value={draftFilters.mouYear} onChange={(e) => updateDraft('mouYear', e.target.value)} SelectProps={{ MenuProps: { PaperProps: { sx: { maxHeight: 320, zIndex: 1600 } } } }} sx={{ flex: '1 1 110px', minWidth: 100, maxWidth: 150, ...commonInputSx }}>
               <MenuItem value="All Years" sx={{ fontSize: '0.82rem' }}>All Years</MenuItem>
               {viewableAcademicYears.map(y => <MenuItem key={y} value={y} sx={{ fontSize: '0.82rem' }}>{formatAcademicYearRelative(y)}</MenuItem>)}
             </TextField>
@@ -2167,9 +2529,7 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
 
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1.25 }}>
             {(COLUMN_DEFS[reportType] || []).map((col) => {
-              const isChecked = visibleColumns[`${reportType}_${col.id}`] !== undefined
-                ? visibleColumns[`${reportType}_${col.id}`]
-                : col.defaultVisible;
+              const isChecked = (selectedColumnOrder[reportType] || []).includes(col.id);
 
               return (
                 <Chip
@@ -2269,6 +2629,24 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
                 sx={{ fontSize: '0.75rem' }}
               />
             )}
+
+            {(activeColumnFilterCount > 0 || columnSort) && (
+              <Chip
+                label={`Clear Column Filters${activeColumnFilterCount > 0 ? ` (${activeColumnFilterCount})` : ''}`}
+                size="small"
+                color="warning"
+                variant="outlined"
+                onDelete={() => {
+                  setColumnFilters({});
+                  setColumnSort(null);
+                }}
+                onClick={() => {
+                  setColumnFilters({});
+                  setColumnSort(null);
+                }}
+                sx={{ fontSize: '0.74rem', fontWeight: 600, cursor: 'pointer' }}
+              />
+            )}
           </Box>
 
           {/* Quick Module Export Actions */}
@@ -2303,23 +2681,55 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
           <Table size="small" stickyHeader>
             <TableHead sx={{ bgcolor: '#f1f5f9' }}>
               <TableRow>
-                {activeColumns.map((col) => (
-                  <TableCell
-                    key={col.id}
-                    align={col.align || 'left'}
-                    sx={{
-                      fontWeight: 'bold',
-                      whiteSpace: 'nowrap',
-                      minWidth: col.minWidth,
-                      bgcolor: '#f1f5f9',
-                      color: '#0f172a',
-                      fontSize: '0.82rem',
-                      borderBottom: '2px solid #cbd5e1'
-                    }}
-                  >
-                    {col.label}
-                  </TableCell>
-                ))}
+                {activeColumns.map((col) => {
+                  const isColFiltered = Boolean(columnFilters[col.id]?.length);
+                  const isColSorted = columnSort?.colId === col.id;
+                  return (
+                    <TableCell
+                      key={col.id}
+                      align={col.align || 'left'}
+                      sx={{
+                        fontWeight: 'bold',
+                        whiteSpace: 'nowrap',
+                        minWidth: col.minWidth,
+                        bgcolor: isColFiltered || isColSorted ? '#e0e7ff' : '#f1f5f9',
+                        color: '#0f172a',
+                        fontSize: '0.82rem',
+                        borderBottom: '2px solid #94a3b8',
+                        borderRight: '1px solid #cbd5e1',
+                        '&:last-of-type': { borderRight: 'none' }
+                      }}
+                    >
+                      <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
+                        <span>{col.label}</span>
+                        {isColSorted && (
+                          columnSort?.dir === 'asc'
+                            ? <ArrowUpwardIcon sx={{ fontSize: 13, color: '#1d4ed8' }} />
+                            : <ArrowDownwardIcon sx={{ fontSize: 13, color: '#1d4ed8' }} />
+                        )}
+                        {hasGenerated && baseModuleData.length > 0 && (
+                          <Tooltip title={`Filter / Sort ${col.label}`}>
+                            <IconButton
+                              size="small"
+                              onClick={(e) => handleOpenColFilter(e, col)}
+                              sx={{
+                                p: 0.25,
+                                ml: 0.25,
+                                color: isColFiltered ? '#1d4ed8' : '#64748b',
+                                bgcolor: isColFiltered ? '#dbeafe' : 'transparent',
+                                borderRadius: 1,
+                                '&:hover': { bgcolor: '#dbeafe', color: '#1d4ed8' },
+                                '@media print': { display: 'none' }
+                              }}
+                            >
+                              <FilterListIcon sx={{ fontSize: 15 }} />
+                            </IconButton>
+                          </Tooltip>
+                        )}
+                      </Box>
+                    </TableCell>
+                  );
+                })}
               </TableRow>
             </TableHead>
             <TableBody>
@@ -2402,6 +2812,119 @@ export const FacultySectionReports: React.FC<FacultySectionReportsProps> = ({
           </Table>
         </TableContainer>
       </Paper>
+
+      {/* Excel-Style Column Filter & Sort Popover */}
+      <Popover
+        open={Boolean(filterAnchorEl && activeFilterCol)}
+        anchorEl={filterAnchorEl}
+        onClose={handleCloseColFilter}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+        PaperProps={{
+          sx: { width: 270, maxHeight: 400, p: 1.5, borderRadius: 2, border: '1px solid #cbd5e1', boxShadow: '0 10px 30px rgba(15,23,42,0.16)' }
+        }}
+      >
+        {activeFilterCol && (
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Typography variant="caption" fontWeight={800} color="#0f172a">
+                {activeFilterCol.label}
+              </Typography>
+              {columnFilters[activeFilterCol.id]?.length ? (
+                <Button
+                  size="small"
+                  onClick={() => {
+                    setColumnFilters((prev) => {
+                      const next = { ...prev };
+                      delete next[activeFilterCol.id];
+                      return next;
+                    });
+                  }}
+                  sx={{ textTransform: 'none', fontSize: '0.72rem', p: 0, minWidth: 'auto' }}
+                >
+                  Clear Filter
+                </Button>
+              ) : null}
+            </Box>
+
+            <Stack direction="row" spacing={0.75}>
+              <Button
+                size="small"
+                fullWidth
+                variant={columnSort?.colId === activeFilterCol.id && columnSort.dir === 'asc' ? 'contained' : 'outlined'}
+                startIcon={<ArrowUpwardIcon sx={{ fontSize: 13 }} />}
+                onClick={() => setColumnSort({ colId: activeFilterCol.id, dir: 'asc' })}
+                sx={{ textTransform: 'none', fontSize: '0.72rem', py: 0.35 }}
+              >
+                Sort A–Z
+              </Button>
+              <Button
+                size="small"
+                fullWidth
+                variant={columnSort?.colId === activeFilterCol.id && columnSort.dir === 'desc' ? 'contained' : 'outlined'}
+                startIcon={<ArrowDownwardIcon sx={{ fontSize: 13 }} />}
+                onClick={() => setColumnSort({ colId: activeFilterCol.id, dir: 'desc' })}
+                sx={{ textTransform: 'none', fontSize: '0.72rem', py: 0.35 }}
+              >
+                Sort Z–A
+              </Button>
+            </Stack>
+
+            <TextField
+              size="small"
+              placeholder="Search values..."
+              value={colFilterSearch}
+              onChange={(e) => setColFilterSearch(e.target.value)}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon sx={{ fontSize: 15, color: '#64748b' }} />
+                  </InputAdornment>
+                )
+              }}
+              sx={{ '& .MuiInputBase-input': { fontSize: '0.78rem', py: 0.65 } }}
+            />
+
+            <Box sx={{ maxHeight: 195, overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: 1.5, p: 0.75, bgcolor: '#f8fafc' }}>
+              {distinctValuesForActiveCol.length === 0 ? (
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center', py: 2 }}>
+                  No matching values
+                </Typography>
+              ) : (
+                distinctValuesForActiveCol.map((val) => {
+                  const selectedList = columnFilters[activeFilterCol.id] || [];
+                  const isChecked = selectedList.includes(val);
+                  return (
+                    <FormControlLabel
+                      key={val}
+                      control={
+                        <Checkbox
+                          size="small"
+                          checked={isChecked}
+                          onChange={() => toggleColFilterValue(activeFilterCol.id, val)}
+                          sx={{ p: 0.4 }}
+                        />
+                      }
+                      label={
+                        <Typography variant="caption" sx={{ fontSize: '0.76rem', color: '#1e293b', wordBreak: 'break-word' }}>
+                          {val}
+                        </Typography>
+                      }
+                      sx={{ display: 'flex', m: 0, width: '100%' }}
+                    />
+                  );
+                })
+              )}
+            </Box>
+
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+              <Button size="small" variant="contained" onClick={handleCloseColFilter} sx={{ textTransform: 'none', fontSize: '0.75rem', bgcolor: '#1a237e' }}>
+                Done
+              </Button>
+            </Box>
+          </Box>
+        )}
+      </Popover>
     </Box>
   );
 };

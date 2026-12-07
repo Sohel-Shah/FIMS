@@ -237,6 +237,10 @@ model StudentProfile {
   academicRecords     Json?
   pendingDocuments    String?
   undertakingDate     DateTime?
+  birthPlaceCity      String?
+  birthPlaceState     String?
+  motherTongue        String?
+  identificationMark  String?
 
   // --- Status ---
   status          String    @default("Active") // Active | Graduated | Dropped | Migrated
@@ -282,9 +286,35 @@ model StudentProfile {
   // --- Grievance Redressal ---
   grievances StudentGrievance[]
 
+  // --- Profile Correction / Change Requests ---
+  changeRequests StudentChangeRequest[]
+
   @@index([department])
   @@index([status])
   @@index([facultyAdvisorId])
+}
+
+model StudentChangeRequest {
+  id               String         @id @default(uuid())
+  studentId        String
+  student          StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  fieldName        String
+  fieldLabel       String
+  oldValue         String?
+  newValue         String
+  reason           String
+  status           String         @default("Pending") // Pending | Approved | Rejected
+  submittedAt      DateTime       @default(now())
+  reviewedById     String?
+  reviewedByName   String?
+  reviewedAt       DateTime?
+  reviewerComments String?
+
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([studentId])
+  @@index([status])
 }
 
 // --------------------------------------

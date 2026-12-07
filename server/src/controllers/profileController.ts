@@ -2,6 +2,7 @@
 import { Response } from "express";
 import { AuthRequest } from "../middlewares/authMiddleware";
 import { renameFileWithInitials } from "../utils/fileHelper"; // Import the helper
+import { hashPassword } from "../utils/authUtils";
 
 import prisma from "../lib/prisma";
 
@@ -10,30 +11,85 @@ import prisma from "../lib/prisma";
 // ==========================================
 export const getMyProfile = async (req: AuthRequest, res: Response) => {
   try {
-    const profile = await prisma.facultyProfile.findUnique({
-      where: { userId: req.user?.userId },
-      include: {
-        qualifications: true,
-        experiences: true,
-        publications: true,
-        projects: true,
-        patents: true,
-        events: true,
-        thesis: true,
-        memberships: true,
-        awards: true,
-        moocRecords: true,
-        industryCollaborations: true,
-        mous: true,
-        user: { select: { id: true, email: true, role: true } }
+    let profile: any = null;
+    try {
+      profile = await prisma.facultyProfile.findUnique({
+        where: { userId: req.user?.userId },
+        include: {
+          qualifications: true,
+          experiences: true,
+          publications: true,
+          projects: true,
+          patents: true,
+          events: true,
+          thesis: true,
+          memberships: true,
+          awards: true,
+          moocRecords: true,
+          industryCollaborations: true,
+          mous: true,
+          user: { select: { id: true, email: true, role: true } }
+        }
+      });
+    } catch (dbErr: any) {
+      // Graceful schema drift fallback (e.g. Mou column mismatch P2022)
+      if (dbErr.code === 'P2022' || String(dbErr?.message).includes('Mou')) {
+        let healed = false;
+        try {
+          await prisma.$executeRawUnsafe(`ALTER TABLE "Mou" ADD COLUMN IF NOT EXISTS "academicYear" TEXT;`);
+          profile = await prisma.facultyProfile.findUnique({
+            where: { userId: req.user?.userId },
+            include: {
+              qualifications: true,
+              experiences: true,
+              publications: true,
+              projects: true,
+              patents: true,
+              events: true,
+              thesis: true,
+              memberships: true,
+              awards: true,
+              moocRecords: true,
+              industryCollaborations: true,
+              mous: true,
+              user: { select: { id: true, email: true, role: true } }
+            }
+          });
+          healed = true;
+        } catch {}
+
+        if (!healed) {
+          profile = await prisma.facultyProfile.findUnique({
+            where: { userId: req.user?.userId },
+            include: {
+              qualifications: true,
+              experiences: true,
+              publications: true,
+              projects: true,
+              patents: true,
+              events: true,
+              thesis: true,
+              memberships: true,
+              awards: true,
+              moocRecords: true,
+              industryCollaborations: true,
+              mous: false,
+              user: { select: { id: true, email: true, role: true } }
+            }
+          });
+          if (profile) profile.mous = [];
+        }
+      } else {
+        throw dbErr;
       }
-    });
+    }
 
     if (!profile) {
       return res.status(404).json({ message: "Profile not found" });
     }
     res.json(profile);
   } catch (error) {
+    console.error("Error fetching my profile:", error);
     res.status(500).json({ message: "Server Error" });
   }
 };
@@ -46,29 +102,93 @@ export const getProfileById = async (req: AuthRequest, res: Response) => {
     const { id } = req.params;
     const isElevated = req.user?.role === "SUPERADMIN" || req.user?.role === "ADMIN";
 
-    let profile = await prisma.facultyProfile.findFirst({
-      where: {
-        OR: [
-          { id },
-          { userId: id }
-        ]
-      },
-      include: {
-        qualifications: true,
-        experiences: true,
-        publications: true,
-        projects: true,
-        patents: true,
-        events: true,
-        thesis: true,
-        memberships: true,
-        awards: true,
-        moocRecords: true,
-        industryCollaborations: true,
-        mous: true,
-        user: { select: { id: true, email: true, role: true } }
+    let profile: any = null;
+    try {
+      profile = await prisma.facultyProfile.findFirst({
+        where: {
+          OR: [
+            { id },
+            { userId: id }
+          ]
+        },
+        include: {
+          qualifications: true,
+          experiences: true,
+          publications: true,
+          projects: true,
+          patents: true,
+          events: true,
+          thesis: true,
+          memberships: true,
+          awards: true,
+          moocRecords: true,
+          industryCollaborations: true,
+          mous: true,
+          user: { select: { id: true, email: true, role: true } }
+        }
+      });
+    } catch (dbErr: any) {
+      // Graceful schema drift fallback (e.g. Mou column mismatch P2022)
+      if (dbErr.code === 'P2022' || String(dbErr?.message).includes('Mou')) {
+        let healed = false;
+        try {
+          await prisma.$executeRawUnsafe(`ALTER TABLE "Mou" ADD COLUMN IF NOT EXISTS "academicYear" TEXT;`);
+          profile = await prisma.facultyProfile.findFirst({
+            where: {
+              OR: [
+                { id },
+                { userId: id }
+              ]
+            },
+            include: {
+              qualifications: true,
+              experiences: true,
+              publications: true,
+              projects: true,
+              patents: true,
+              events: true,
+              thesis: true,
+              memberships: true,
+              awards: true,
+              moocRecords: true,
+              industryCollaborations: true,
+              mous: true,
+              user: { select: { id: true, email: true, role: true } }
+            }
+          });
+          healed = true;
+        } catch {}
+
+        if (!healed) {
+          profile = await prisma.facultyProfile.findFirst({
+            where: {
+              OR: [
+                { id },
+                { userId: id }
+              ]
+            },
+            include: {
+              qualifications: true,
+              experiences: true,
+              publications: true,
+              projects: true,
+              patents: true,
+              events: true,
+              thesis: true,
+              memberships: true,
+              awards: true,
+              moocRecords: true,
+              industryCollaborations: true,
+              mous: false,
+              user: { select: { id: true, email: true, role: true } }
+            }
+          });
+          if (profile) profile.mous = [];
+        }
+      } else {
+        throw dbErr;
       }
-    });
+    }
 
     if (!profile) {
       return res.status(404).json({ message: "Profile not found" });
@@ -266,7 +386,11 @@ export const getAllProfiles = async (req: AuthRequest, res: Response) => {
       ]
     };
 
-    if (academicYear && typeof academicYear === 'string') {
+    if (
+      academicYear &&
+      typeof academicYear === 'string' &&
+      !['ALL', 'ALL YEARS'].includes(academicYear.trim().toUpperCase())
+    ) {
       const [startYearStr] = academicYear.split('-');
       const startYear = parseInt(startYearStr);
 
@@ -336,5 +460,140 @@ export const getAllProfiles = async (req: AuthRequest, res: Response) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Error fetching profiles" });
+  }
+};
+
+// ==========================================
+// 4. CREATE FACULTY / STAFF PROFILE (ADMIN ONLY)
+// ==========================================
+export const createStaffProfile = async (req: AuthRequest, res: Response) => {
+  try {
+    if (req.user?.role !== "ADMIN" && req.user?.role !== "SUPERADMIN") {
+      return res.status(403).json({ message: "Access denied: Admins only" });
+    }
+
+    const body = req.body || {};
+    const firstName = String(body.firstName || "").trim();
+    const middleName = String(body.middleName || "").trim();
+    const lastName = String(body.lastName || "").trim();
+    const email = String(body.email || "").trim().toLowerCase();
+    const contactNo = String(body.contactNo || "").trim();
+    const empId = String(body.empId || "").trim();
+    const staffCategory = String(body.staffCategory || "").trim();
+    const designation = String(body.designation || "").trim();
+    const department = String(body.department || "").trim();
+    const gender = String(body.gender || "").trim();
+    const academicYear = String(body.academicYear || "").trim();
+    const dateOfJoiningRaw = String(body.dateOfJoining || "").trim();
+
+    const errors: Record<string, string> = {};
+
+    if (!firstName || /[0-9]/.test(firstName)) {
+      errors.firstName = "Valid First Name is required (letters only).";
+    }
+    if (!lastName || /[0-9]/.test(lastName)) {
+      errors.lastName = "Valid Last Name is required (letters only).";
+    }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      errors.email = "Valid Official Email address is required.";
+    }
+    const contactDigits = contactNo.replace(/\D/g, "");
+    if (!contactNo || contactDigits.length < 10 || contactDigits.length > 15) {
+      errors.contactNo = "Valid 10-digit Mobile / Contact Number is required.";
+    }
+    if (!empId || empId.length < 2) {
+      errors.empId = "Employee / MIS ID is required.";
+    }
+    if (!["TEACHING", "NON_TEACHING", "Teaching Staff", "Non-Teaching Staff"].includes(staffCategory)) {
+      errors.staffCategory = "Staff Category (Teaching Staff or Non-Teaching Staff) is required.";
+    }
+    if (!designation) {
+      errors.designation = "Designation is required.";
+    }
+    if (!department || department === "All Departments") {
+      errors.department = "Department is required.";
+    }
+    if (!gender) {
+      errors.gender = "Gender is required.";
+    }
+    if (!academicYear) {
+      errors.academicYear = "Active / Joining Academic Year is required.";
+    }
+
+    const parsedJoiningDate = dateOfJoiningRaw ? new Date(dateOfJoiningRaw) : null;
+    if (!dateOfJoiningRaw || !parsedJoiningDate || isNaN(parsedJoiningDate.getTime())) {
+      errors.dateOfJoining = "Valid Date of Joining is required.";
+    }
+
+    if (Object.keys(errors).length > 0) {
+      const firstMsg = Object.values(errors)[0];
+      return res.status(400).json({ message: firstMsg, errors });
+    }
+
+    const existingUser = await prisma.user.findFirst({
+      where: { email: { equals: email, mode: "insensitive" } }
+    });
+    if (existingUser) {
+      return res.status(400).json({
+        message: "An account with this official email already exists.",
+        errors: { email: "Official email is already registered." }
+      });
+    }
+
+    const existingEmp = await prisma.facultyProfile.findFirst({
+      where: { empId: { equals: empId, mode: "insensitive" } }
+    });
+    if (existingEmp) {
+      return res.status(400).json({
+        message: "An employee with this Employee / MIS ID already exists.",
+        errors: { empId: "Employee / MIS ID is already in use." }
+      });
+    }
+
+    const tempPassword = `Coep@${Math.random().toString(36).slice(-6)}`;
+    const hashedPassword = await hashPassword(tempPassword);
+
+    const created = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          email,
+          password: hashedPassword,
+          role: "FACULTY"
+        }
+      });
+
+      const profile = await tx.facultyProfile.create({
+        data: {
+          userId: user.id,
+          empId,
+          misNo: empId,
+          firstName,
+          middleName: middleName || null,
+          lastName,
+          gender,
+          contactNo,
+          universityEmail: email,
+          department,
+          designation,
+          dateOfJoining: parsedJoiningDate as Date,
+          dateOfJoiningDepartment: parsedJoiningDate as Date,
+          status: "Active"
+        },
+        include: {
+          user: { select: { id: true, email: true, role: true } }
+        }
+      });
+
+      return profile;
+    });
+
+    return res.status(201).json({
+      message: "Faculty / Staff profile created successfully.",
+      profile: created,
+      credentials: { email, password: tempPassword }
+    });
+  } catch (error: any) {
+    console.error("Create staff profile error:", error);
+    return res.status(500).json({ message: error?.message || "Server error creating staff profile" });
   }
 };

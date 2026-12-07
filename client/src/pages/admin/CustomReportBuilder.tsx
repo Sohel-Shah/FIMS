@@ -3,7 +3,8 @@ import React, { useState, useMemo, useEffect } from 'react';
 import {
   Box, Typography, Paper, TextField, MenuItem, Chip, Button,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  InputAdornment, IconButton, Checkbox, Divider
+  InputAdornment, IconButton, Checkbox, Divider, Tooltip, CircularProgress,
+  Popover, FormControlLabel
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import {
@@ -11,9 +12,22 @@ import {
   Clear as ClearIcon,
   ViewColumn as ViewColumnIcon,
   Layers as LayersIcon,
-  RestartAlt as RestartAltIcon
+  RestartAlt as RestartAltIcon,
+  FilterList as FilterListIcon,
+  ArrowUpward as ArrowUpwardIcon,
+  ArrowDownward as ArrowDownwardIcon,
+  PlayArrow as PlayArrowIcon,
+  CheckCircle as CheckCircleIcon,
+  Checklist as ChecklistIcon
 } from '@mui/icons-material';
-import { formatDate, formatExperienceDuration, renderProofLink } from './FacultySectionReports';
+import {
+  formatDate,
+  formatExperienceDuration,
+  renderProofLink,
+  matchesAcademicYear,
+  formatAcademicYearFromDate
+} from './FacultySectionReports';
+import { formatAcademicYearRelative } from '../../utils/academicYear';
 
 export interface ColumnDefinition {
   id: string;
@@ -52,6 +66,16 @@ export const SECTION_COLUMNS: Record<string, ColumnDefinition[]> = {
     { id: 'natureOfAssociation', label: 'Nature of Association', section: 'faculty_info' },
     { id: 'dateOfJoining', label: 'Date of Joining', section: 'faculty_info' },
     { id: 'currentlyAssociated', label: 'Currently Associated', section: 'faculty_info' },
+    { id: 'panNo', label: 'PAN No.', section: 'faculty_info' },
+    { id: 'apaarId', label: 'APAAR faculty ID*(if any)', section: 'faculty_info' },
+    { id: 'university', label: 'University', section: 'faculty_info' },
+    { id: 'areaOfSpecialization', label: 'Area of Specialization', section: 'faculty_info' },
+    { id: 'dateOfJoiningDepartment', label: 'Date of Joining in Department (if transfer)', section: 'faculty_info' },
+    { id: 'designationAtJoining', label: 'Designation at Time Joining in this Institution', section: 'faculty_info' },
+    { id: 'dateDesignatedAsProfessor', label: 'Date Designated as Prof./Assoc. Prof.', section: 'faculty_info' },
+    { id: 'contractType', label: 'Contractual Type (Full time / Part time)', section: 'faculty_info' },
+    { id: 'dateOfLeaving', label: 'Date of Leaving (if Currently Associated = No)', section: 'faculty_info' },
+    { id: 'experienceInCurrentInstitute', label: 'Experience in Current Institute (Years)', section: 'faculty_info' },
   ],
   publications: [
     { id: 'pub_title', label: 'Paper Title', section: 'publications', defaultSelected: true },
@@ -145,13 +169,32 @@ export const SECTION_COLUMNS: Record<string, ColumnDefinition[]> = {
 
 interface CustomReportBuilderProps {
   facultyList: any[];
+  loadingFaculty?: boolean;
+  onFetchFacultyData?: () => Promise<void> | void;
   availableDepartments: string[];
   viewableAcademicYears: string[];
   onExportDataReady?: (data: { headers: string[]; rows: (string | number)[][]; filename: string }) => void;
 }
 
+const ALL_CUSTOM_COLUMN_IDS: string[] = CUSTOM_SECTIONS.flatMap(sec =>
+  (SECTION_COLUMNS[sec.id] || []).map(c => c.id)
+);
+
+const COLUMN_META_MAP: Record<string, ColumnDefinition & { sectionLabel: string; sectionColor: string }> = {};
+CUSTOM_SECTIONS.forEach((sec) => {
+  (SECTION_COLUMNS[sec.id] || []).forEach((col) => {
+    COLUMN_META_MAP[col.id] = {
+      ...col,
+      sectionLabel: sec.label,
+      sectionColor: sec.color
+    };
+  });
+});
+
 export const CustomReportBuilder: React.FC<CustomReportBuilderProps> = ({
   facultyList,
+  loadingFaculty = false,
+  onFetchFacultyData,
   availableDepartments,
   viewableAcademicYears,
   onExportDataReady
@@ -159,89 +202,124 @@ export const CustomReportBuilder: React.FC<CustomReportBuilderProps> = ({
   // Multi-Section Selection state
   const [selectedSections, setSelectedSections] = useState<string[]>(['faculty_info', 'publications', 'projects']);
 
-  // Selected Columns state (Record of sectionId -> string[] of columnIds)
-  const [selectedColumns, setSelectedColumns] = useState<Record<string, string[]>>(() => {
-    const initial: Record<string, string[]> = {};
-    CUSTOM_SECTIONS.forEach((sec) => {
-      const cols = SECTION_COLUMNS[sec.id] || [];
-      initial[sec.id] = cols.filter(c => c.defaultSelected).map(c => c.id);
-    });
-    return initial;
-  });
+  // Ordered list of selected column IDs (all columns selected by default; newly picked columns append to end)
+  const [columnOrder, setColumnOrder] = useState<string[]>(() => [...ALL_CUSTOM_COLUMN_IDS]);
 
   // Filter state
   const [selectedDept, setSelectedDept] = useState('All Departments');
   const [selectedYear, setSelectedYear] = useState('All Years');
   const [searchTerm, setSearchTerm] = useState('');
   const [columnPickerOpen, setColumnPickerOpen] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Toggle Section Handler
+  // Excel-style Column Header Filter & Sort State
+  const [columnFilters, setColumnFilters] = useState<Record<string, string[]>>({});
+  const [columnSort, setColumnSort] = useState<{ colId: string; dir: 'asc' | 'desc' } | null>(null);
+  const [filterAnchorEl, setFilterAnchorEl] = useState<HTMLElement | null>(null);
+  const [activeFilterCol, setActiveFilterCol] = useState<(ColumnDefinition & { sectionLabel: string; sectionColor: string }) | null>(null);
+  const [colFilterSearch, setColFilterSearch] = useState('');
+
+  // Auto-fetch comprehensive faculty data on mount if not yet loaded (or missing nested relations)
+  useEffect(() => {
+    const needsFullData =
+      facultyList.length === 0 ||
+      !facultyList.some(f => Array.isArray(f?.publications));
+    if (onFetchFacultyData && needsFullData && !loadingFaculty) {
+      onFetchFacultyData();
+    }
+  }, [facultyList, loadingFaculty, onFetchFacultyData]);
+
+  const handleManualGenerate = async () => {
+    if (!onFetchFacultyData) return;
+    setIsRefreshing(true);
+    try {
+      await onFetchFacultyData();
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  // Toggle Section Handler (auto-selects all fields when checking a data source that currently has 0 selected fields)
   const handleToggleSection = (sectionId: string) => {
-    setSelectedSections((prev) => {
-      if (prev.includes(sectionId)) {
-        if (prev.length === 1) return prev; // Keep at least one section
-        return prev.filter(s => s !== sectionId);
-      } else {
-        return [...prev, sectionId];
-      }
-    });
+    const isCurrentlySelected = selectedSections.includes(sectionId);
+    if (isCurrentlySelected) {
+      if (selectedSections.length === 1) return; // Keep at least one section
+      setSelectedSections(prev => prev.filter(s => s !== sectionId));
+    } else {
+      setSelectedSections(prev => [...prev, sectionId]);
+      const secIds = (SECTION_COLUMNS[sectionId] || []).map(c => c.id);
+      setColumnOrder(prev => {
+        const hasAny = secIds.some(id => prev.includes(id));
+        if (hasAny) return prev;
+        return [...prev, ...secIds];
+      });
+    }
   };
 
-  // Toggle Column Handler
-  const handleToggleColumn = (sectionId: string, colId: string) => {
-    setSelectedColumns((prev) => {
-      const current = prev[sectionId] || [];
-      const updated = current.includes(colId)
-        ? current.filter(c => c !== colId)
-        : [...current, colId];
-      return { ...prev, [sectionId]: updated };
-    });
+  // Toggle Column Handler: remove if selected, append to end in selection order if unselected
+  const handleToggleColumn = (_sectionId: string, colId: string) => {
+    setColumnOrder((prev) =>
+      prev.includes(colId) ? prev.filter(id => id !== colId) : [...prev, colId]
+    );
   };
 
-  // Select all columns in a section
+  // Select all columns in a section (appending any missing ones in definition order)
   const handleSelectAllColumnsInSection = (sectionId: string) => {
-    const all = (SECTION_COLUMNS[sectionId] || []).map(c => c.id);
-    setSelectedColumns(prev => ({ ...prev, [sectionId]: all }));
+    const secIds = (SECTION_COLUMNS[sectionId] || []).map(c => c.id);
+    setColumnOrder(prev => [...prev, ...secIds.filter(id => !prev.includes(id))]);
   };
 
   // Clear all columns in a section
   const handleClearAllColumnsInSection = (sectionId: string) => {
-    setSelectedColumns(prev => ({ ...prev, [sectionId]: [] }));
+    const secIdSet = new Set((SECTION_COLUMNS[sectionId] || []).map(c => c.id));
+    setColumnOrder(prev => prev.filter(id => !secIdSet.has(id)));
+  };
+
+  // Select / Deselect all columns across all selected sections
+  const handleGlobalSelectAll = (selectAll: boolean) => {
+    const activeSecSet = new Set(selectedSections);
+    if (selectAll) {
+      const toAdd = selectedSections.flatMap(secId => (SECTION_COLUMNS[secId] || []).map(c => c.id));
+      setColumnOrder(prev => [...prev, ...toAdd.filter(id => !prev.includes(id))]);
+    } else {
+      setColumnOrder(prev => prev.filter(id => {
+        const meta = COLUMN_META_MAP[id];
+        return meta ? !activeSecSet.has(meta.section) : false;
+      }));
+    }
   };
 
   // Reset to default builder settings
   const handleResetBuilder = () => {
     setSelectedSections(['faculty_info', 'publications', 'projects']);
-    const def: Record<string, string[]> = {};
-    CUSTOM_SECTIONS.forEach((sec) => {
-      const cols = SECTION_COLUMNS[sec.id] || [];
-      def[sec.id] = cols.filter(c => c.defaultSelected).map(c => c.id);
-    });
-    setSelectedColumns(def);
+    setColumnOrder([...ALL_CUSTOM_COLUMN_IDS]);
     setSelectedDept('All Departments');
     setSelectedYear('All Years');
     setSearchTerm('');
+    setColumnFilters({});
+    setColumnSort(null);
   };
 
-  // Compute active columns across selected sections
+  // Compute active columns across selected sections in exact selection order
   const activeColumnDefinitions = useMemo(() => {
-    const list: (ColumnDefinition & { sectionLabel: string; sectionColor: string })[] = [];
-    selectedSections.forEach((secId) => {
-      const secMeta = CUSTOM_SECTIONS.find(s => s.id === secId);
-      const chosenColIds = selectedColumns[secId] || [];
-      const allSecCols = SECTION_COLUMNS[secId] || [];
-      allSecCols.forEach((col) => {
-        if (chosenColIds.includes(col.id)) {
-          list.push({
-            ...col,
-            sectionLabel: secMeta?.label || secId,
-            sectionColor: secMeta?.color || '#1a237e'
-          });
-        }
-      });
+    const activeSecSet = new Set(selectedSections);
+    return columnOrder
+      .map(id => COLUMN_META_MAP[id])
+      .filter((col): col is ColumnDefinition & { sectionLabel: string; sectionColor: string } =>
+        Boolean(col && activeSecSet.has(col.section))
+      );
+  }, [selectedSections, columnOrder]);
+
+  // Helper map of sectionId -> selected colIds for section card counts
+  const selectedColumns = useMemo(() => {
+    const map: Record<string, string[]> = {};
+    CUSTOM_SECTIONS.forEach(s => { map[s.id] = []; });
+    columnOrder.forEach(id => {
+      const meta = COLUMN_META_MAP[id];
+      if (meta) map[meta.section].push(id);
     });
-    return list;
-  }, [selectedSections, selectedColumns]);
+    return map;
+  }, [columnOrder]);
 
   // Compute custom multi-section rows
   const customReportRows = useMemo(() => {
@@ -251,8 +329,14 @@ export const CustomReportBuilder: React.FC<CustomReportBuilderProps> = ({
       list = list.filter(f => (f.department || '').toLowerCase() === selectedDept.toLowerCase());
     }
 
-    if (selectedYear !== 'All Years') {
-      list = list.filter(f => (f.academicYear || '').toLowerCase() === selectedYear.toLowerCase());
+    const hasActivitySections = selectedSections.some(s => s !== 'faculty_info');
+
+    if (selectedYear !== 'All Years' && !hasActivitySections) {
+      list = list.filter(f => matchesAcademicYear(selectedYear, {
+        academicYear: f.academicYear,
+        startDate: f.dateOfJoining,
+        endDate: f.dateOfLeaving
+      }));
     }
 
     if (searchTerm.trim()) {
@@ -270,8 +354,32 @@ export const CustomReportBuilder: React.FC<CustomReportBuilderProps> = ({
     const rows: any[] = [];
 
     list.forEach((f) => {
-      const fName = `${f.firstName || ''} ${f.lastName || ''}`.trim();
+      const fName = `${f.firstName || ''} ${f.middleName ? f.middleName + ' ' : ''}${f.lastName || ''}`.trim();
       const highestDegree = f.highestQualification || (f.qualifications?.[0]?.degree) || '-';
+      const quals = Array.isArray(f.qualifications) ? f.qualifications : [];
+      const matchingQual = highestDegree && highestDegree !== '-'
+        ? quals.find((q: any) => (q.degree || '').toLowerCase().includes(highestDegree.toLowerCase()))
+        : null;
+      const sortedQuals = [...quals].sort((a: any, b: any) => (Number(b.yearOfPassing) || 0) - (Number(a.yearOfPassing) || 0));
+      const university = matchingQual?.university || sortedQuals[0]?.university || '—';
+
+      const nature = (f.natureOfAssociation || 'Regular').toLowerCase();
+      const isContractual = nature.includes('contract') || nature.includes('ad-hoc') || nature.includes('adhoc');
+      const contractType = isContractual ? (f.contractType || '—') : '—';
+
+      const currAssoc = f.currentlyAssociated || 'Yes';
+      const rawLeave = f.dateOfLeaving || f.dateOfRetirement;
+      const dateOfLeaving = currAssoc.toLowerCase() === 'no' && rawLeave ? formatDate(rawLeave) : '—';
+
+      let experienceInCurrentInstitute = '—';
+      if (f.dateOfJoining) {
+        const start = new Date(f.dateOfJoining);
+        const end = currAssoc.toLowerCase() === 'no' && rawLeave ? new Date(rawLeave) : new Date();
+        if (!isNaN(start.getTime()) && !isNaN(end.getTime()) && end.getTime() >= start.getTime()) {
+          const yrs = (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24 * 365.25);
+          experienceInCurrentInstitute = `${yrs.toFixed(1)} yrs`;
+        }
+      }
 
       // Base faculty info map
       const facultyData: Record<string, any> = {
@@ -288,23 +396,94 @@ export const CustomReportBuilder: React.FC<CustomReportBuilderProps> = ({
         presentAddress: f.presentAddress || f.address || '-',
         natureOfAssociation: f.natureOfAssociation || 'Regular',
         dateOfJoining: formatDate(f.dateOfJoining),
-        currentlyAssociated: f.currentlyAssociated || 'Yes',
+        currentlyAssociated: currAssoc,
+        panNo: f.panNo || '—',
+        apaarId: f.apaarId || '—',
+        university,
+        areaOfSpecialization: f.areaOfSpecialization || '—',
+        dateOfJoiningDepartment: f.dateOfJoiningDepartment ? formatDate(f.dateOfJoiningDepartment) : '—',
+        designationAtJoining: f.designationAtJoining || '—',
+        dateDesignatedAsProfessor: f.dateDesignatedAsProfessor
+          ? formatDate(f.dateDesignatedAsProfessor)
+          : (f.promotionDate ? formatDate(f.promotionDate) : '—'),
+        contractType,
+        dateOfLeaving,
+        experienceInCurrentInstitute,
       };
 
-      // Determine items from sub-sections to cross-tabulate or summarize
-      const pubs = f.publications || [];
-      const pats = f.patents || [];
-      const projs = (f.projects || []).filter((p: any) => p.category !== 'Consultancy');
-      const cons = (f.projects || []).filter((p: any) => p.category === 'Consultancy');
-      const evs = f.events || [];
+      // Filter sub-section items strictly against selectedYear when set
+      const pubs = (f.publications || []).filter((pub: any) =>
+        matchesAcademicYear(selectedYear, {
+          academicYear: pub.academicYear,
+          year: pub.year,
+          dates: [pub.dateOfPublication],
+          createdAt: pub.createdAt
+        })
+      );
+      const pats = (f.patents || []).filter((pat: any) =>
+        matchesAcademicYear(selectedYear, {
+          academicYear: pat.academicYear,
+          dates: [pat.fileDate, pat.publishedDate, pat.grantedDate],
+          createdAt: pat.createdAt
+        })
+      );
+      const projs = (f.projects || []).filter((p: any) =>
+        p.category !== 'Consultancy' &&
+        matchesAcademicYear(selectedYear, {
+          academicYear: p.academicYear,
+          startDate: p.durationFrom,
+          endDate: p.durationTo,
+          createdAt: p.createdAt
+        })
+      );
+      const cons = (f.projects || []).filter((p: any) =>
+        p.category === 'Consultancy' &&
+        matchesAcademicYear(selectedYear, {
+          academicYear: p.academicYear,
+          startDate: p.durationFrom,
+          endDate: p.durationTo,
+          createdAt: p.createdAt
+        })
+      );
+      const evs = (f.events || []).filter((ev: any) =>
+        matchesAcademicYear(selectedYear, {
+          academicYear: ev.academicYear,
+          startDate: ev.startDate,
+          endDate: ev.endDate,
+          createdAt: ev.createdAt
+        })
+      );
       const exps = f.experiences || [];
-      const mems = f.memberships || [];
-      const aws = f.awards || [];
-      const inds = f.industryCollaborations || [];
-      const mous = f.mous || [];
+      const mems = (f.memberships || []).filter((mem: any) =>
+        matchesAcademicYear(selectedYear, {
+          academicYear: mem.academicYear,
+          createdAt: mem.createdAt
+        })
+      );
+      const aws = (f.awards || []).filter((aw: any) =>
+        matchesAcademicYear(selectedYear, {
+          academicYear: aw.academicYear,
+          year: aw.year,
+          createdAt: aw.createdAt
+        })
+      );
+      const inds = (f.industryCollaborations || []).filter((ind: any) =>
+        matchesAcademicYear(selectedYear, {
+          academicYear: ind.academicYear,
+          createdAt: ind.createdAt
+        })
+      );
+      const mous = (f.mous || []).filter((mou: any) =>
+        matchesAcademicYear(selectedYear, {
+          academicYear: mou.academicYear,
+          startDate: mou.signingDate,
+          endDate: mou.expiryDate,
+          createdAt: mou.createdAt
+        })
+      );
 
       // Determine the maximum length of array among chosen non-info sections
-      const activeLengths: number[] = [1];
+      const activeLengths: number[] = [];
       if (selectedSections.includes('publications')) activeLengths.push(pubs.length);
       if (selectedSections.includes('patents')) activeLengths.push(pats.length);
       if (selectedSections.includes('projects')) activeLengths.push(projs.length);
@@ -316,7 +495,11 @@ export const CustomReportBuilder: React.FC<CustomReportBuilderProps> = ({
       if (selectedSections.includes('industry')) activeLengths.push(inds.length);
       if (selectedSections.includes('mou')) activeLengths.push(mous.length);
 
-      const maxRows = Math.max(...activeLengths, 1);
+      const maxActivityRows = Math.max(...activeLengths, 0);
+      if (selectedYear !== 'All Years' && hasActivitySections && maxActivityRows === 0) {
+        return;
+      }
+      const maxRows = Math.max(maxActivityRows, 1);
 
       for (let i = 0; i < maxRows; i++) {
         const pub = pubs[i];
@@ -329,6 +512,7 @@ export const CustomReportBuilder: React.FC<CustomReportBuilderProps> = ({
         const aw = aws[i];
         const ind = inds[i];
         const mou = mous[i];
+        const pubRawAy = pub ? (pub.academicYear || formatAcademicYearFromDate(pub.dateOfPublication) || (pub.year ? String(pub.year) : '-')) : '-';
 
         const row: Record<string, any> = {
           ...facultyData,
@@ -343,7 +527,7 @@ export const CustomReportBuilder: React.FC<CustomReportBuilderProps> = ({
           pub_type: pub?.publicationType || '-',
           pub_indexing: pub?.indexing || '-',
           pub_quartile: pub?.quartile || '-',
-          pub_year: pub?.academicYear || (pub?.year ? String(pub?.year) : '-'),
+          pub_year: pubRawAy && pubRawAy !== '-' ? formatAcademicYearRelative(pubRawAy) : '-',
           pub_date: pub?.dateOfPublication ? formatDate(pub.dateOfPublication) : '-',
           pub_doi: pub?.doi || '-',
           pub_link: pub?.link || pub?.proofUrl || '-',
@@ -430,19 +614,110 @@ export const CustomReportBuilder: React.FC<CustomReportBuilderProps> = ({
     });
 
     return rows;
-  }, [facultyList, selectedDept, searchTerm, selectedSections]);
+  }, [facultyList, selectedDept, selectedYear, searchTerm, selectedSections]);
 
-  // Keep parent export synchronised
+  const getCustomColCellText = (row: any, colId: string, idx: number) => {
+    if (colId === '__srNo') return String(row.__origSrNo ?? idx + 1);
+    const v = row?.[colId];
+    if (v === null || v === undefined || v === '') return '—';
+    return String(v);
+  };
+
+  // Apply Excel-style column filters and sort
+  const filteredCustomRows = useMemo(() => {
+    let rows = customReportRows.map((r: any, idx: number) => ({ ...r, __origSrNo: idx + 1 }));
+
+    const activeFilterEntries = Object.entries(columnFilters).filter(([, vals]) => Array.isArray(vals) && vals.length > 0);
+    if (activeFilterEntries.length > 0) {
+      rows = rows.filter((row: any, idx: number) =>
+        activeFilterEntries.every(([colId, allowedVals]) => {
+          const cellVal = getCustomColCellText(row, colId, idx);
+          return allowedVals.includes(cellVal);
+        })
+      );
+    }
+
+    if (columnSort) {
+      const { colId, dir } = columnSort;
+      rows = [...rows].sort((a: any, b: any) => {
+        const va = getCustomColCellText(a, colId, 0);
+        const vb = getCustomColCellText(b, colId, 0);
+        const na = Number(va);
+        const nb = Number(vb);
+        let cmp = 0;
+        if (!isNaN(na) && !isNaN(nb) && va !== '—' && vb !== '—') {
+          cmp = na - nb;
+        } else {
+          cmp = va.localeCompare(vb, undefined, { sensitivity: 'base' });
+        }
+        return dir === 'asc' ? cmp : -cmp;
+      });
+    }
+
+    return rows;
+  }, [customReportRows, columnFilters, columnSort]);
+
+  const activeColumnFilterCount = useMemo(
+    () => Object.values(columnFilters).filter((v) => Array.isArray(v) && v.length > 0).length,
+    [columnFilters]
+  );
+
+  const distinctValuesForActiveCol = useMemo(() => {
+    if (!activeFilterCol) return [];
+    const colId = activeFilterCol.id;
+    const set = new Set<string>();
+    customReportRows.forEach((row: any, idx: number) => {
+      const enriched = { ...row, __origSrNo: idx + 1 };
+      set.add(getCustomColCellText(enriched, colId, idx));
+    });
+    const arr = Array.from(set).sort((a, b) => {
+      const na = Number(a);
+      const nb = Number(b);
+      if (!isNaN(na) && !isNaN(nb) && a !== '—' && b !== '—') return na - nb;
+      return a.localeCompare(b, undefined, { sensitivity: 'base' });
+    });
+    const q = colFilterSearch.trim().toLowerCase();
+    return q ? arr.filter((v) => v.toLowerCase().includes(q)) : arr;
+  }, [activeFilterCol, customReportRows, colFilterSearch]);
+
+  const handleOpenColFilter = (e: React.MouseEvent<HTMLElement>, col: ColumnDefinition & { sectionLabel: string; sectionColor: string }) => {
+    e.stopPropagation();
+    setFilterAnchorEl(e.currentTarget);
+    setActiveFilterCol(col);
+    setColFilterSearch('');
+  };
+
+  const handleCloseColFilter = () => {
+    setFilterAnchorEl(null);
+    setActiveFilterCol(null);
+    setColFilterSearch('');
+  };
+
+  const toggleColFilterValue = (colId: string, val: string) => {
+    setColumnFilters((prev) => {
+      const curr = prev[colId] || [];
+      const exists = curr.includes(val);
+      const next = exists ? curr.filter((x) => x !== val) : [...curr, val];
+      if (next.length === 0) {
+        const copy = { ...prev };
+        delete copy[colId];
+        return copy;
+      }
+      return { ...prev, [colId]: next };
+    });
+  };
+
+  // Keep parent export synchronised with filtered & sorted rows
   useEffect(() => {
     if (!onExportDataReady) return;
     const headers = activeColumnDefinitions.map(c => `${c.sectionLabel}: ${c.label}`);
-    const rows = customReportRows.map(row => activeColumnDefinitions.map(col => row[col.id] ?? '-'));
+    const rows = filteredCustomRows.map(row => activeColumnDefinitions.map(col => row[col.id] ?? '-'));
     onExportDataReady({
       headers,
       rows,
       filename: `Custom_Report_${new Date().toISOString().split('T')[0]}.csv`
     });
-  }, [activeColumnDefinitions, customReportRows, onExportDataReady]);
+  }, [activeColumnDefinitions, filteredCustomRows, onExportDataReady]);
 
   return (
     <Box>
@@ -544,13 +819,23 @@ export const CustomReportBuilder: React.FC<CustomReportBuilderProps> = ({
         {/* Expandable Column Picker Drawer / Section */}
         {columnPickerOpen && (
           <Paper elevation={0} sx={{ mt: 3, p: 2.5, borderRadius: 2, border: '1px solid #cbd5e1', bgcolor: '#ffffff' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
-              <Typography variant="subtitle2" fontWeight="bold" color="#1a237e">
-                Column Picker & Field Inclusions:
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                Toggle individual columns on/off for each selected category.
-              </Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5, flexWrap: 'wrap', gap: 1 }}>
+              <Box>
+                <Typography variant="subtitle2" fontWeight="bold" color="#1a237e">
+                  Column Picker & Field Inclusions:
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  All columns are selected by default. Deselect and pick columns one by one to append them in your chosen order.
+                </Typography>
+              </Box>
+              <Box sx={{ display: 'flex', gap: 1 }}>
+                <Button size="small" variant="outlined" onClick={() => handleGlobalSelectAll(true)} sx={{ fontSize: '0.72rem', textTransform: 'none' }}>
+                  Select All
+                </Button>
+                <Button size="small" variant="outlined" color="inherit" onClick={() => handleGlobalSelectAll(false)} sx={{ fontSize: '0.72rem', textTransform: 'none' }}>
+                  Deselect All
+                </Button>
+              </Box>
             </Box>
 
             <Grid container spacing={2}>
@@ -661,29 +946,159 @@ export const CustomReportBuilder: React.FC<CustomReportBuilderProps> = ({
               label="Academic Year"
               value={selectedYear}
               onChange={(e) => setSelectedYear(e.target.value)}
+              SelectProps={{ MenuProps: { PaperProps: { sx: { maxHeight: 320, zIndex: 1600 } } } }}
               sx={{ bgcolor: '#f8fafc' }}
             >
               <MenuItem value="All Years">All Years</MenuItem>
               {viewableAcademicYears.map((yr) => (
-                <MenuItem key={yr} value={yr}>{yr}</MenuItem>
+                <MenuItem key={yr} value={yr}>{formatAcademicYearRelative(yr)}</MenuItem>
               ))}
             </TextField>
           </Grid>
 
           <Grid size={{ xs: 12, sm: 6, md: 2 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1, flexWrap: 'wrap' }}>
+              {onFetchFacultyData && (
+                <Button
+                  size="small"
+                  variant="contained"
+                  onClick={handleManualGenerate}
+                  disabled={loadingFaculty || isRefreshing}
+                  startIcon={loadingFaculty || isRefreshing ? <CircularProgress size={14} color="inherit" /> : <PlayArrowIcon />}
+                  sx={{ textTransform: 'none', fontWeight: 700, borderRadius: 1.5, bgcolor: '#1a237e' }}
+                >
+                  {loadingFaculty || isRefreshing ? 'Loading...' : 'Generate'}
+                </Button>
+              )}
               <Chip
-                label={`${customReportRows.length} Rows Generated`}
+                label={`${filteredCustomRows.length} Rows`}
                 color="primary"
                 sx={{ fontWeight: 'bold' }}
               />
             </Box>
           </Grid>
         </Grid>
+
+        {/* Inline Custom Field & Column Picker (Synced with Configure Columns drawer) */}
+        <Divider sx={{ my: 2 }} />
+        <Box>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <ChecklistIcon sx={{ color: '#475569', fontSize: 18 }} />
+              <Typography variant="caption" fontWeight="bold" color="#334155">
+                Custom Field &amp; Column Picker:
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                Select columns to customize which columns appear in the live preview table and export files ({activeColumnDefinitions.length} of{' '}
+                {selectedSections.reduce((sum, secId) => sum + (SECTION_COLUMNS[secId]?.length || 0), 0)} visible)
+              </Typography>
+            </Box>
+            <Box sx={{ display: 'flex', gap: 1 }}>
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => handleGlobalSelectAll(true)}
+                sx={{ textTransform: 'none', fontSize: '0.72rem', py: 0.25, px: 1.25, borderRadius: 1.5 }}
+              >
+                Select All
+              </Button>
+              <Button
+                size="small"
+                variant="outlined"
+                color="inherit"
+                onClick={() => handleGlobalSelectAll(false)}
+                sx={{ textTransform: 'none', fontSize: '0.72rem', py: 0.25, px: 1.25, borderRadius: 1.5, color: '#64748b' }}
+              >
+                Deselect All
+              </Button>
+            </Box>
+          </Box>
+
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, mt: 1.25 }}>
+            {selectedSections.map((secId) => {
+              const secMeta = CUSTOM_SECTIONS.find(s => s.id === secId);
+              const cols = SECTION_COLUMNS[secId] || [];
+              const activeCols = selectedColumns[secId] || [];
+              return (
+                <Box key={secId} sx={{ display: 'flex', alignItems: 'flex-start', flexWrap: 'wrap', gap: 0.75 }}>
+                  <Chip
+                    label={`${secMeta?.icon || ''} ${secMeta?.label || secId}`}
+                    size="small"
+                    sx={{
+                      fontWeight: 700,
+                      fontSize: '0.7rem',
+                      height: 24,
+                      bgcolor: `${secMeta?.color || '#1a237e'}14`,
+                      color: secMeta?.color || '#1a237e',
+                      border: `1px solid ${secMeta?.color || '#1a237e'}40`,
+                      borderRadius: 1.25
+                    }}
+                  />
+                  {cols.map((col) => {
+                    const isChecked = activeCols.includes(col.id);
+                    return (
+                      <Chip
+                        key={col.id}
+                        label={col.label}
+                        clickable
+                        onClick={() => handleToggleColumn(secId, col.id)}
+                        color={isChecked ? 'primary' : 'default'}
+                        variant={isChecked ? 'filled' : 'outlined'}
+                        size="small"
+                        icon={isChecked ? <CheckCircleIcon sx={{ fontSize: 15 }} /> : undefined}
+                        sx={{
+                          fontWeight: isChecked ? 600 : 400,
+                          fontSize: '0.75rem',
+                          height: 24,
+                          borderRadius: 1.5,
+                          bgcolor: isChecked ? (secMeta?.color || '#1e3a8a') : '#f8fafc',
+                          color: isChecked ? '#ffffff' : '#64748b',
+                          borderColor: isChecked ? (secMeta?.color || '#1e3a8a') : '#cbd5e1',
+                          '&:hover': {
+                            bgcolor: isChecked ? (secMeta?.color || '#1e3a8a') : '#e2e8f0',
+                            opacity: isChecked ? 0.92 : 1
+                          },
+                          '& .MuiChip-icon': { color: '#ffffff' }
+                        }}
+                      />
+                    );
+                  })}
+                </Box>
+              );
+            })}
+          </Box>
+        </Box>
+
+        {(activeColumnFilterCount > 0 || columnSort) && (
+          <Box sx={{ mt: 1.5, display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Chip
+              label={`Clear Column Filters${activeColumnFilterCount > 0 ? ` (${activeColumnFilterCount})` : ''}`}
+              size="small"
+              color="warning"
+              variant="outlined"
+              onDelete={() => {
+                setColumnFilters({});
+                setColumnSort(null);
+              }}
+              onClick={() => {
+                setColumnFilters({});
+                setColumnSort(null);
+              }}
+              sx={{ fontSize: '0.74rem', fontWeight: 600, cursor: 'pointer' }}
+            />
+          </Box>
+        )}
       </Paper>
 
       {/* 3. Output Table */}
-      {activeColumnDefinitions.length === 0 ? (
+      {loadingFaculty || isRefreshing ? (
+        <Paper sx={{ p: 5, textAlign: 'center', borderRadius: 2 }}>
+          <CircularProgress size={32} sx={{ mb: 1.5 }} />
+          <Typography variant="body1" fontWeight={600} color="#1a237e">
+            Fetching comprehensive faculty records...
+          </Typography>
+        </Paper>
+      ) : activeColumnDefinitions.length === 0 ? (
         <Paper sx={{ p: 5, textAlign: 'center', borderRadius: 2 }}>
           <Typography variant="h6" color="text.secondary">
             No columns selected. Please configure columns using the Column Picker above.
@@ -694,7 +1109,7 @@ export const CustomReportBuilder: React.FC<CustomReportBuilderProps> = ({
           component={Paper}
           sx={{
             borderRadius: 2,
-            border: '1px solid #e2e8f0',
+            border: '1px solid #94a3b8',
             maxHeight: 680,
             '@media print': {
               mt: '24px !important',
@@ -705,47 +1120,107 @@ export const CustomReportBuilder: React.FC<CustomReportBuilderProps> = ({
           <Table size="small" stickyHeader>
             <TableHead sx={{ bgcolor: '#f1f5f9' }}>
               <TableRow>
-                <TableCell sx={{ fontWeight: 'bold', width: 40, bgcolor: '#f8fafc' }}>#</TableCell>
-                {activeColumnDefinitions.map((col) => (
-                  <TableCell
-                    key={col.id}
-                    sx={{
-                      fontWeight: 'bold',
-                      whiteSpace: 'nowrap',
-                      borderBottom: `2px solid ${col.sectionColor}`
-                    }}
-                  >
-                    <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-                      <Typography variant="caption" sx={{ color: col.sectionColor, fontWeight: 700, fontSize: '0.65rem' }}>
-                        {col.sectionLabel}
-                      </Typography>
-                      <Typography variant="body2" fontWeight="bold">
-                        {col.label}
-                      </Typography>
-                    </Box>
-                  </TableCell>
-                ))}
+                <TableCell
+                  sx={{
+                    fontWeight: 'bold',
+                    width: 56,
+                    bgcolor: columnFilters['__srNo']?.length || columnSort?.colId === '__srNo' ? '#e0e7ff' : '#f1f5f9',
+                    borderBottom: '2px solid #94a3b8',
+                    borderRight: '1px solid #cbd5e1'
+                  }}
+                >
+                  <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25 }}>
+                    <span>#</span>
+                    {columnSort?.colId === '__srNo' && (
+                      columnSort.dir === 'asc'
+                        ? <ArrowUpwardIcon sx={{ fontSize: 13, color: '#1d4ed8' }} />
+                        : <ArrowDownwardIcon sx={{ fontSize: 13, color: '#1d4ed8' }} />
+                    )}
+                    {customReportRows.length > 0 && (
+                      <Tooltip title="Filter / Sort #">
+                        <IconButton
+                          size="small"
+                          onClick={(e) => handleOpenColFilter(e, { id: '__srNo', label: '#', section: 'faculty_info', sectionLabel: 'Row', sectionColor: '#1a237e' })}
+                          sx={{ p: 0.2, color: columnFilters['__srNo']?.length ? '#1d4ed8' : '#64748b', '@media print': { display: 'none' } }}
+                        >
+                          <FilterListIcon sx={{ fontSize: 14 }} />
+                        </IconButton>
+                      </Tooltip>
+                    )}
+                  </Box>
+                </TableCell>
+                {activeColumnDefinitions.map((col) => {
+                  const isColFiltered = Boolean(columnFilters[col.id]?.length);
+                  const isColSorted = columnSort?.colId === col.id;
+                  return (
+                    <TableCell
+                      key={col.id}
+                      sx={{
+                        fontWeight: 'bold',
+                        whiteSpace: 'nowrap',
+                        bgcolor: isColFiltered || isColSorted ? '#e0e7ff' : '#f1f5f9',
+                        borderBottom: `2px solid ${col.sectionColor}`,
+                        borderRight: '1px solid #cbd5e1',
+                        '&:last-of-type': { borderRight: 'none' }
+                      }}
+                    >
+                      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 0.5 }}>
+                        <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+                          <Typography variant="caption" sx={{ color: col.sectionColor, fontWeight: 700, fontSize: '0.65rem' }}>
+                            {col.sectionLabel}
+                          </Typography>
+                          <Typography variant="body2" fontWeight="bold" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.4 }}>
+                            <span>{col.label}</span>
+                            {isColSorted && (
+                              columnSort?.dir === 'asc'
+                                ? <ArrowUpwardIcon sx={{ fontSize: 13, color: '#1d4ed8' }} />
+                                : <ArrowDownwardIcon sx={{ fontSize: 13, color: '#1d4ed8' }} />
+                            )}
+                          </Typography>
+                        </Box>
+                        {customReportRows.length > 0 && (
+                          <Tooltip title={`Filter / Sort ${col.label}`}>
+                            <IconButton
+                              size="small"
+                              onClick={(e) => handleOpenColFilter(e, col)}
+                              sx={{
+                                p: 0.25,
+                                color: isColFiltered ? '#1d4ed8' : '#64748b',
+                                bgcolor: isColFiltered ? '#dbeafe' : 'transparent',
+                                borderRadius: 1,
+                                '&:hover': { bgcolor: '#dbeafe', color: '#1d4ed8' },
+                                '@media print': { display: 'none' }
+                              }}
+                            >
+                              <FilterListIcon sx={{ fontSize: 15 }} />
+                            </IconButton>
+                          </Tooltip>
+                        )}
+                      </Box>
+                    </TableCell>
+                  );
+                })}
               </TableRow>
             </TableHead>
             <TableBody>
-              {customReportRows.length === 0 ? (
+              {filteredCustomRows.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={activeColumnDefinitions.length + 1} align="center" sx={{ py: 5, color: 'text.secondary' }}>
                     No matching records found for the custom report configuration.
                   </TableCell>
                 </TableRow>
               ) : (
-                customReportRows.map((row, index) => (
+                filteredCustomRows.map((row, index) => (
                   <TableRow key={row._rowKey || index} hover>
-                    <TableCell sx={{ color: 'text.secondary', fontSize: '0.75rem' }}>
-                      {index + 1}
+                    <TableCell sx={{ color: 'text.secondary', fontSize: '0.75rem', borderBottom: '1px solid #cbd5e1', borderRight: '1px solid #cbd5e1' }}>
+                      {row.__origSrNo ?? index + 1}
                     </TableCell>
                     {activeColumnDefinitions.map((col) => {
                       const val = row[col.id];
                       const isLink = col.id.endsWith('_link') || col.id.endsWith('_proof') || col.id === 'hyperlink';
 
                       return (
-                        <TableCell key={col.id} sx={{ fontSize: '0.82rem' }}>
+                        <TableCell key={col.id} sx={{ fontSize: '0.82rem', borderBottom: '1px solid #cbd5e1', borderRight: '1px solid #cbd5e1', '&:last-of-type': { borderRight: 'none' } }}>
                           {isLink ? (
                             renderProofLink(val, 'View')
                           ) : (
@@ -761,6 +1236,114 @@ export const CustomReportBuilder: React.FC<CustomReportBuilderProps> = ({
           </Table>
         </TableContainer>
       )}
+
+      {/* Excel-Style Column Filter & Sort Popover */}
+      <Popover
+        open={Boolean(filterAnchorEl && activeFilterCol)}
+        anchorEl={filterAnchorEl}
+        onClose={handleCloseColFilter}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+        PaperProps={{
+          sx: { width: 270, maxHeight: 400, p: 1.5, borderRadius: 2, border: '1px solid #cbd5e1', boxShadow: '0 10px 30px rgba(15,23,42,0.16)' }
+        }}
+      >
+        {activeFilterCol && (
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Typography variant="caption" fontWeight={800} color="#0f172a">
+                {activeFilterCol.label}
+              </Typography>
+              {columnFilters[activeFilterCol.id]?.length ? (
+                <Button
+                  size="small"
+                  onClick={() => {
+                    setColumnFilters((prev) => {
+                      const next = { ...prev };
+                      delete next[activeFilterCol.id];
+                      return next;
+                    });
+                  }}
+                  sx={{ textTransform: 'none', fontSize: '0.72rem', p: 0, minWidth: 'auto' }}
+                >
+                  Clear Filter
+                </Button>
+              ) : null}
+            </Box>
+
+            <Box sx={{ display: 'flex', gap: 0.75 }}>
+              <Button
+                size="small"
+                fullWidth
+                variant={columnSort?.colId === activeFilterCol.id && columnSort.dir === 'asc' ? 'contained' : 'outlined'}
+                startIcon={<ArrowUpwardIcon sx={{ fontSize: 14 }} />}
+                onClick={() => setColumnSort({ colId: activeFilterCol.id, dir: 'asc' })}
+                sx={{ textTransform: 'none', fontSize: '0.74rem', py: 0.35 }}
+              >
+                Sort A–Z
+              </Button>
+              <Button
+                size="small"
+                fullWidth
+                variant={columnSort?.colId === activeFilterCol.id && columnSort.dir === 'desc' ? 'contained' : 'outlined'}
+                startIcon={<ArrowDownwardIcon sx={{ fontSize: 14 }} />}
+                onClick={() => setColumnSort({ colId: activeFilterCol.id, dir: 'desc' })}
+                sx={{ textTransform: 'none', fontSize: '0.74rem', py: 0.35 }}
+              >
+                Sort Z–A
+              </Button>
+            </Box>
+
+            <TextField
+              size="small"
+              placeholder="Search values..."
+              value={colFilterSearch}
+              onChange={(e) => setColFilterSearch(e.target.value)}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon sx={{ fontSize: 15, color: 'text.secondary' }} />
+                  </InputAdornment>
+                ),
+                sx: { fontSize: '0.78rem', height: 32 }
+              }}
+            />
+
+            <Box sx={{ maxHeight: 190, overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: 1, px: 0.75, py: 0.25 }}>
+              {distinctValuesForActiveCol.length === 0 ? (
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', py: 1, textAlign: 'center' }}>
+                  No matching values
+                </Typography>
+              ) : (
+                distinctValuesForActiveCol.map((val) => {
+                  const checked = columnFilters[activeFilterCol.id]?.includes(val) ?? false;
+                  return (
+                    <FormControlLabel
+                      key={val}
+                      control={
+                        <Checkbox
+                          size="small"
+                          checked={checked}
+                          onChange={() => toggleColFilterValue(activeFilterCol.id, val)}
+                          sx={{ py: 0.25 }}
+                        />
+                      }
+                      label={<Typography variant="caption" noWrap sx={{ maxWidth: 190 }}>{val}</Typography>}
+                      sx={{ display: 'flex', m: 0, width: '100%' }}
+                    />
+                  );
+                })
+              )}
+            </Box>
+
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+              <Button size="small" variant="contained" onClick={handleCloseColFilter} sx={{ textTransform: 'none', fontSize: '0.75rem', py: 0.35 }}>
+                Done
+              </Button>
+            </Box>
+          </Box>
+        )}
+      </Popover>
     </Box>
   );
 };

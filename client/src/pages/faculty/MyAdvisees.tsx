@@ -17,11 +17,18 @@ import GroupIcon from '@mui/icons-material/Group';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import RefreshIcon from '@mui/icons-material/Refresh';
+import EditIcon from '@mui/icons-material/Edit';
+import VisibilityIcon from '@mui/icons-material/Visibility';
+import RateReviewIcon from '@mui/icons-material/RateReview';
+import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import axios from 'axios';
+import * as XLSX from 'xlsx';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../store/store';
 import { groupStudents } from '../../utils/studentGrouping';
 import { getCurrentAcademicYear } from '../../utils/academicYear';
+import StudentChangeRequestsDialog from '../../components/StudentChangeRequestsDialog';
+import StudentDetailDrawer from '../../components/StudentDetailDrawer';
 
 const MODAL_DEPARTMENTS = [
   "All Departments",
@@ -113,6 +120,17 @@ const MyAdvisees = () => {
   // Remove advisee dialog
   const [studentToRemove, setStudentToRemove] = useState<any>(null);
   const [removing, setRemoving] = useState(false);
+
+  // Change requests dialog state
+  const [changeRequestsOpen, setChangeRequestsOpen] = useState(false);
+
+  // Full Profile Drawer state
+  const [selectedProfileStudentId, setSelectedProfileStudentId] = useState<string | null>(null);
+
+  // Edit Advisee dialog state
+  const [editingStudent, setEditingStudent] = useState<any | null>(null);
+  const [editFormData, setEditFormData] = useState<any>({});
+  const [savingEdit, setSavingEdit] = useState(false);
 
   // Notification state
   const [snackbar, setSnackbar] = useState<{ open: boolean; message: string; severity: 'success' | 'error' | 'info' }>({
@@ -399,6 +417,125 @@ const MyAdvisees = () => {
 
   const hasActiveFilters = searchFilter || yearFilter !== 'All Years' || divisionFilter !== 'All Divisions';
 
+  const handleExportToExcel = () => {
+    if (!students || students.length === 0) {
+      setSnackbar({ open: true, message: 'No advisees to export.', severity: 'info' });
+      return;
+    }
+    const exportRows = students.map((s) => ({
+      "PRN": s.prn,
+      "First Name": s.firstName,
+      "Middle Name": s.middleName || "",
+      "Last Name": s.lastName,
+      "Name in Devnagari": s.nameDevnagari || "",
+      "Mother Name": s.motherName || "",
+      "Gender": s.gender || "",
+      "Date of Birth": s.dob ? new Date(s.dob).toLocaleDateString() : "",
+      "Blood Group": s.bloodGroup || "",
+      "Contact Number": s.contactNo || "",
+      "Personal Email": s.personalEmail || "",
+      "Login Email": s.user?.email || "",
+      "Department": s.department || "",
+      "Program": s.program || "",
+      "Admission Year": s.admissionYear || "",
+      "Current Year": s.currentYear || "",
+      "Division": s.division || "",
+      "Semester": s.semester || "",
+      "Admission Type": s.admissionType || "",
+      "Quota": s.quota || "",
+      "Category": s.category || "",
+      "Caste": s.caste || "",
+      "Religion": s.religion || "",
+      "Seat Type": s.seatType || "",
+      "Annual Income": s.annualIncome || "",
+      "Permanent Address": s.address || "",
+      "Taluka": s.addressTaluka || "",
+      "District": s.addressDistrict || "",
+      "State": s.addressState || "",
+      "PIN": s.addressPin || "",
+      "Guardian Name": s.guardianName || "",
+      "Guardian Contact": s.guardianContact || "",
+      "Entrance Exam": s.entranceExamName || "",
+      "Entrance Score": s.entranceExamScore != null ? s.entranceExamScore : "",
+      "Entrance Rank": s.entranceRank != null ? s.entranceRank : "",
+      "ABC ID": s.abcId || "",
+      "Anti Ragging Ref": s.antiRaggingRefNo || "",
+      "Identification Mark": s.identificationMark || "",
+      "Status": s.status || "Active"
+    }));
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(exportRows);
+    XLSX.utils.book_append_sheet(wb, ws, "Advisees");
+    XLSX.writeFile(wb, `COEP_My_Advisees_${academicYear}_${new Date().toISOString().split('T')[0]}.xlsx`);
+  };
+
+  const handleOpenEdit = (student: any) => {
+    setEditingStudent(student);
+    setEditFormData({
+      prn: student.prn || '',
+      firstName: student.firstName || '',
+      middleName: student.middleName || '',
+      lastName: student.lastName || '',
+      nameDevnagari: student.nameDevnagari || '',
+      motherName: student.motherName || '',
+      gender: student.gender || '',
+      dob: student.dob ? student.dob.split('T')[0] : '',
+      bloodGroup: student.bloodGroup || '',
+      motherTongue: student.motherTongue || 'Marathi',
+      birthPlaceCity: student.birthPlaceCity || '',
+      birthPlaceState: student.birthPlaceState || 'Maharashtra',
+      identificationMark: student.identificationMark || '',
+      contactNo: student.contactNo || '',
+      personalEmail: student.personalEmail || '',
+      address: student.address || '',
+      addressTaluka: student.addressTaluka || '',
+      addressDistrict: student.addressDistrict || '',
+      addressState: student.addressState || 'Maharashtra',
+      addressPin: student.addressPin || '',
+      guardianName: student.guardianName || '',
+      guardianContact: student.guardianContact || '',
+      department: student.department || '',
+      program: student.program || '',
+      currentYear: student.currentYear || 'First Year',
+      division: student.division || 'Div I',
+      semester: student.semester ? String(student.semester) : '1',
+      status: student.status || 'Active',
+      category: student.category || 'Open',
+      caste: student.caste || '',
+      religion: student.religion || 'Hindu',
+      seatType: student.seatType || 'GOPEN',
+      quota: student.quota || 'CAP',
+      annualIncome: student.annualIncome ? String(student.annualIncome) : '',
+      entranceExamName: student.entranceExamName || 'MHT-CET',
+      entranceExamScore: student.entranceExamScore != null ? String(student.entranceExamScore) : '',
+      entranceRank: student.entranceRank != null ? String(student.entranceRank) : '',
+      abcId: student.abcId || '',
+      antiRaggingRefNo: student.antiRaggingRefNo || ''
+    });
+  };
+
+  const handleEditFormChange = (e: any) => {
+    setEditFormData({ ...editFormData, [e.target.name]: e.target.value });
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingStudent) return;
+    setSavingEdit(true);
+    try {
+      await axios.put(`/api/students/${editingStudent.id}`, editFormData, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setSnackbar({ open: true, message: 'Advisee details updated successfully.', severity: 'success' });
+      setEditingStudent(null);
+      fetchAdvisees();
+    } catch (err: any) {
+      setSnackbar({ open: true, message: err.response?.data?.message || 'Error updating student record.', severity: 'error' });
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   return (
     <Container maxWidth="xl" sx={{ mt: 4, mb: 6 }}>
       {/* Top Header Section */}
@@ -416,7 +553,7 @@ const MyAdvisees = () => {
         </Box>
 
         {/* Action Controls Header */}
-        <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap">
+        <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap">
           <Button
             variant="contained"
             color="primary"
@@ -425,7 +562,7 @@ const MyAdvisees = () => {
             sx={{
               fontWeight: 600,
               textTransform: 'none',
-              px: 2.5,
+              px: 2,
               py: 0.9,
               boxShadow: 2,
               borderRadius: 2,
@@ -436,10 +573,49 @@ const MyAdvisees = () => {
             Add Advisee
           </Button>
 
+          <Button
+            variant="outlined"
+            color="primary"
+            startIcon={<RateReviewIcon />}
+            onClick={() => setChangeRequestsOpen(true)}
+            sx={{
+              fontWeight: 600,
+              textTransform: 'none',
+              px: 2,
+              py: 0.9,
+              borderRadius: 2,
+              borderColor: '#1a237e',
+              color: '#1a237e',
+              bgcolor: 'white',
+              '&:hover': { bgcolor: '#f0f4ff', borderColor: '#0d47a1' }
+            }}
+          >
+            Change Requests
+          </Button>
+
+          <Button
+            variant="outlined"
+            startIcon={<FileDownloadIcon />}
+            onClick={handleExportToExcel}
+            sx={{
+              fontWeight: 600,
+              textTransform: 'none',
+              px: 2,
+              py: 0.9,
+              borderRadius: 2,
+              borderColor: '#2e7d32',
+              color: '#2e7d32',
+              bgcolor: 'white',
+              '&:hover': { bgcolor: '#f0fdf4', borderColor: '#1b5e20' }
+            }}
+          >
+            Export to Excel
+          </Button>
+
           <TextField
             select
             size="small"
-            sx={{ width: 180, bgcolor: 'white', '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+            sx={{ width: 170, bgcolor: 'white', '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
             label="Academic Year"
             value={academicYear}
             onChange={(e) => setAcademicYear(e.target.value)}
@@ -732,16 +908,39 @@ const MyAdvisees = () => {
                         />
                       </TableCell>
                       <TableCell align="center">
-                        <Tooltip title="Remove student from advisees">
-                          <IconButton
-                            size="small"
-                            color="error"
-                            onClick={() => setStudentToRemove(row)}
-                            sx={{ '&:hover': { bgcolor: '#ffebee' } }}
-                          >
-                            <DeleteOutlineIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
+                        <Stack direction="row" spacing={0.5} justifyContent="center">
+                          <Tooltip title="View Student Profile">
+                            <IconButton
+                              size="small"
+                              sx={{ color: '#088395', '&:hover': { bgcolor: '#e0f2fe' } }}
+                              onClick={() => setSelectedProfileStudentId(row.id)}
+                            >
+                              <VisibilityIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+
+                          <Tooltip title="Edit Advisee Record">
+                            <IconButton
+                              size="small"
+                              color="primary"
+                              onClick={() => handleOpenEdit(row)}
+                              sx={{ '&:hover': { bgcolor: '#e8eaf6' } }}
+                            >
+                              <EditIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+
+                          <Tooltip title="Remove student from advisees">
+                            <IconButton
+                              size="small"
+                              color="error"
+                              onClick={() => setStudentToRemove(row)}
+                              sx={{ '&:hover': { bgcolor: '#ffebee' } }}
+                            >
+                              <DeleteOutlineIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        </Stack>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -1099,6 +1298,406 @@ const MyAdvisees = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {/* EDIT ADVISEE RECORD DIALOG */}
+      <Dialog
+        open={Boolean(editingStudent)}
+        onClose={() => setEditingStudent(null)}
+        maxWidth="md"
+        fullWidth
+      >
+        <DialogTitle sx={{ bgcolor: '#f8fafc', borderBottom: '1px solid #e2e8f0', fontWeight: 'bold', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Box>
+            <Typography variant="h6" fontWeight="bold">
+              Edit Advisee Record
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              Update official academic, demographic, and contact information for your advisee
+            </Typography>
+          </Box>
+          <IconButton onClick={() => setEditingStudent(null)} size="small">
+            <CloseIcon fontSize="small" />
+          </IconButton>
+        </DialogTitle>
+
+        <DialogContent dividers>
+          <Grid container spacing={2} sx={{ mt: 0.5 }}>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                label="PRN / Roll Number"
+                fullWidth
+                name="prn"
+                value={editFormData.prn || ''}
+                disabled
+                helperText="PRN cannot be changed"
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                select
+                label="Status"
+                fullWidth
+                name="status"
+                value={editFormData.status || 'Active'}
+                onChange={handleEditFormChange}
+              >
+                {['Active', 'Graduated', 'Dropped', 'Migrated'].map(s => (
+                  <MenuItem key={s} value={s}>{s}</MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+
+            {/* Name Fields */}
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <TextField
+                label="First Name"
+                fullWidth
+                required
+                name="firstName"
+                value={editFormData.firstName || ''}
+                onChange={handleEditFormChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <TextField
+                label="Middle Name"
+                fullWidth
+                name="middleName"
+                value={editFormData.middleName || ''}
+                onChange={handleEditFormChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <TextField
+                label="Last Name"
+                fullWidth
+                required
+                name="lastName"
+                value={editFormData.lastName || ''}
+                onChange={handleEditFormChange}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                label="Full Name in Devnagari (Marathi)"
+                fullWidth
+                name="nameDevnagari"
+                value={editFormData.nameDevnagari || ''}
+                onChange={handleEditFormChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                label="Mother's Name"
+                fullWidth
+                name="motherName"
+                value={editFormData.motherName || ''}
+                onChange={handleEditFormChange}
+              />
+            </Grid>
+
+            {/* Academic Details */}
+            <Grid size={{ xs: 12 }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#1a237e', mt: 1, borderTop: '1px solid #e2e8f0', pt: 1.5 }}>
+                Academic & Cohort Placement
+              </Typography>
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <TextField
+                label="Department"
+                fullWidth
+                name="department"
+                value={editFormData.department || ''}
+                onChange={handleEditFormChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <TextField
+                label="Program / Branch"
+                fullWidth
+                name="program"
+                value={editFormData.program || ''}
+                onChange={handleEditFormChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <TextField
+                select
+                label="Current Year"
+                fullWidth
+                name="currentYear"
+                value={editFormData.currentYear || 'First Year'}
+                onChange={handleEditFormChange}
+              >
+                {['First Year', 'Second Year', 'Third Year', 'Final Year'].map(y => (
+                  <MenuItem key={y} value={y}>{y}</MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                label="Division"
+                fullWidth
+                name="division"
+                value={editFormData.division || ''}
+                onChange={handleEditFormChange}
+                placeholder="e.g. Div I, Div A"
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                label="Semester"
+                type="number"
+                fullWidth
+                name="semester"
+                value={editFormData.semester || '1'}
+                onChange={handleEditFormChange}
+              />
+            </Grid>
+
+            {/* Personal & Demographic Details */}
+            <Grid size={{ xs: 12 }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#1a237e', mt: 1, borderTop: '1px solid #e2e8f0', pt: 1.5 }}>
+                Personal & Demographic Details
+              </Typography>
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 3 }}>
+              <TextField
+                select
+                label="Gender"
+                fullWidth
+                name="gender"
+                value={editFormData.gender || ''}
+                onChange={handleEditFormChange}
+              >
+                <MenuItem value="Male">Male</MenuItem>
+                <MenuItem value="Female">Female</MenuItem>
+                <MenuItem value="Other">Other</MenuItem>
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 3 }}>
+              <TextField
+                label="Date of Birth"
+                type="date"
+                fullWidth
+                name="dob"
+                value={editFormData.dob || ''}
+                onChange={handleEditFormChange}
+                InputLabelProps={{ shrink: true }}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 3 }}>
+              <TextField
+                select
+                label="Blood Group"
+                fullWidth
+                name="bloodGroup"
+                value={editFormData.bloodGroup || ''}
+                onChange={handleEditFormChange}
+              >
+                <MenuItem value="">Select</MenuItem>
+                {["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((bg) => (
+                  <MenuItem key={bg} value={bg}>{bg}</MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 3 }}>
+              <TextField
+                label="Mother Tongue"
+                fullWidth
+                name="motherTongue"
+                value={editFormData.motherTongue || ''}
+                onChange={handleEditFormChange}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <TextField
+                label="Contact Number"
+                fullWidth
+                name="contactNo"
+                value={editFormData.contactNo || ''}
+                onChange={handleEditFormChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <TextField
+                label="Personal Email"
+                fullWidth
+                name="personalEmail"
+                value={editFormData.personalEmail || ''}
+                onChange={handleEditFormChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <TextField
+                label="Identification Mark"
+                fullWidth
+                name="identificationMark"
+                value={editFormData.identificationMark || ''}
+                onChange={handleEditFormChange}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                label="Permanent Address"
+                fullWidth
+                name="address"
+                value={editFormData.address || ''}
+                onChange={handleEditFormChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 2 }}>
+              <TextField
+                label="Taluka"
+                fullWidth
+                name="addressTaluka"
+                value={editFormData.addressTaluka || ''}
+                onChange={handleEditFormChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 2 }}>
+              <TextField
+                label="District"
+                fullWidth
+                name="addressDistrict"
+                value={editFormData.addressDistrict || ''}
+                onChange={handleEditFormChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 2 }}>
+              <TextField
+                label="PIN Code"
+                fullWidth
+                name="addressPin"
+                value={editFormData.addressPin || ''}
+                onChange={handleEditFormChange}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                label="Guardian / Parent Name"
+                fullWidth
+                name="guardianName"
+                value={editFormData.guardianName || ''}
+                onChange={handleEditFormChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                label="Guardian / Parent Contact"
+                fullWidth
+                name="guardianContact"
+                value={editFormData.guardianContact || ''}
+                onChange={handleEditFormChange}
+              />
+            </Grid>
+
+            {/* Identifiers & Social Category */}
+            <Grid size={{ xs: 12 }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#1a237e', mt: 1, borderTop: '1px solid #e2e8f0', pt: 1.5 }}>
+                Social Category & Regulatory Identifiers
+              </Typography>
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 3 }}>
+              <TextField
+                select
+                label="Category"
+                fullWidth
+                name="category"
+                value={editFormData.category || 'Open'}
+                onChange={handleEditFormChange}
+              >
+                {["Open", "OBC", "SC", "ST", "EWS", "VJNT", "NT-A", "NT-B", "NT-C", "NT-D", "SBC", "SEBC"].map((c) => (
+                  <MenuItem key={c} value={c}>{c}</MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 3 }}>
+              <TextField
+                label="Caste / Sub-caste"
+                fullWidth
+                name="caste"
+                value={editFormData.caste || ''}
+                onChange={handleEditFormChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 3 }}>
+              <TextField
+                label="Seat Type"
+                fullWidth
+                name="seatType"
+                value={editFormData.seatType || ''}
+                onChange={handleEditFormChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 3 }}>
+              <TextField
+                label="Family Annual Income (₹)"
+                fullWidth
+                name="annualIncome"
+                value={editFormData.annualIncome || ''}
+                onChange={handleEditFormChange}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                label="Academic Bank of Credits (ABC ID)"
+                fullWidth
+                name="abcId"
+                value={editFormData.abcId || ''}
+                onChange={handleEditFormChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                label="Anti-Ragging Reference Number"
+                fullWidth
+                name="antiRaggingRefNo"
+                value={editFormData.antiRaggingRefNo || ''}
+                onChange={handleEditFormChange}
+              />
+            </Grid>
+          </Grid>
+        </DialogContent>
+
+        <DialogActions sx={{ p: 2.5 }}>
+          <Button onClick={() => setEditingStudent(null)} color="inherit" disabled={savingEdit}>
+            Cancel
+          </Button>
+          <Button
+            onClick={handleSaveEdit}
+            variant="contained"
+            disabled={savingEdit}
+            startIcon={savingEdit ? <CircularProgress size={16} color="inherit" /> : <CheckCircleIcon />}
+            sx={{ bgcolor: '#1a237e', '&:hover': { bgcolor: '#0d47a1' } }}
+          >
+            {savingEdit ? 'Saving...' : 'Save Advisee Changes'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* STUDENT PROFILE CORRECTION & CHANGE REQUESTS DIALOG */}
+      <StudentChangeRequestsDialog
+        open={changeRequestsOpen}
+        onClose={() => setChangeRequestsOpen(false)}
+        onUpdate={fetchAdvisees}
+      />
+
+      {/* STUDENT FULL PROFILE DRAWER */}
+      <StudentDetailDrawer
+        open={Boolean(selectedProfileStudentId)}
+        studentId={selectedProfileStudentId}
+        onClose={() => setSelectedProfileStudentId(null)}
+      />
 
       {/* Snackbar Feedback Notification */}
       <Snackbar

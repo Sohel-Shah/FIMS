@@ -22,13 +22,14 @@ export default function CoursesList({ token, onOpen, user, isAdmin, basePath = '
   const { addToast, confirmAction } = useToast();
   const [courses, setCourses] = useState([]);
   const [usersList, setUsersList] = useState([]);
+  const [myFacultyProfile, setMyFacultyProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [newUserEmail, setNewUserEmail] = useState('');
   const [newUserName, setNewUserName] = useState('');
   const [newUserRole, setNewUserRole] = useState('faculty');
   const [addingUser, setAddingUser] = useState(false);
-  
+
   const [assignCourseUser, setAssignCourseUser] = useState(null);
   const [selectedCourseToAssign, setSelectedCourseToAssign] = useState('');
   const [courseSearchQuery, setCourseSearchQuery] = useState('');
@@ -52,14 +53,24 @@ export default function CoursesList({ token, onOpen, user, isAdmin, basePath = '
   });
   const [savingDelegation, setSavingDelegation] = useState(false);
 
-  // ── Add-Course Modal (Faculty self-assignment from CAY catalog) ──
+  // ── Modal & UI Section States ──
+  const [showDelegationsSection, setShowDelegationsSection] = useState(true);
+  const [showFacultySection, setShowFacultySection] = useState(true);
   const [showAddCourseModal, setShowAddCourseModal] = useState(false);
+  const [addCourseMode, setAddCourseMode] = useState('cascading');
   const [catalogCourses, setCatalogCourses] = useState([]);
-  const [curriculumCourses, setCurriculumCourses] = useState([]);
   const [addCourseSearch, setAddCourseSearch] = useState('');
   const [addCourseLoading, setAddCourseLoading] = useState(false);
-  const [addCourseAssigning, setAddCourseAssigning] = useState(null); // courseId being assigned
-  const [addCourseMode, setAddCourseMode] = useState('catalog'); // 'catalog' | 'curriculum'
+  const [addCourseAssigning, setAddCourseAssigning] = useState(null);
+
+  // ── Cascading Add/Assign Modal Workflow States ──
+  const [cascadingDept, setCascadingDept] = useState(user?.department || 'Mechanical Engineering');
+  const [cascadingProgram, setCascadingProgram] = useState('');
+  const [cascadingProgramsList, setCascadingProgramsList] = useState([]);
+  const [cascadingSem, setCascadingSem] = useState('SEM1');
+  const [cascadingCourseId, setCascadingCourseId] = useState('');
+  const [cascadingFacultyId, setCascadingFacultyId] = useState('');
+  const [cascadingAssigning, setCascadingAssigning] = useState(false);
 
   const { activeYearLabel, setActiveYear, cayYear, caym1Year, caym2Year, getDropdownOptions } = useAcademicYear();
 
@@ -134,43 +145,99 @@ export default function CoursesList({ token, onOpen, user, isAdmin, basePath = '
     }
   ];
 
-  // Fetch the list of courses on mount
+  const buildProgramList = (plannerPrograms = [], registryPrograms = [], targetDept = '') => {
+    const targetClean = String(targetDept || '').toLowerCase().trim();
+    const map = new Map();
+    const addProg = (p) => {
+      if (!p || !p.name) return;
+      if (targetClean && targetClean !== 'all' && p.department) {
+        const pd = String(p.department).toLowerCase().trim();
+        if (pd !== targetClean && !pd.includes(targetClean) && !targetClean.includes(pd)) return;
+      }
+      const key = String(p.name || p.code || p.id).toLowerCase().trim();
+      const existing = map.get(key) || {};
+      const hint = `${p.type || ''} ${p.level || ''} ${p.degreeLevel || ''} ${p.degree || ''} ${p.name || ''}`.toLowerCase();
+      const isPhd = hint.includes('phd') || hint.includes('ph.d');
+      const isPg = !isPhd && (hint.includes('pg') || hint.includes('mtech') || hint.includes('m.tech') || hint.includes('m.e') || hint.includes('master'));
+      const inferredLevel = p.level || p.degreeLevel || existing.degreeLevel || (isPhd ? 'PhD' : isPg ? 'PG' : 'UG');
+      const semArr = Array.isArray(p.semesters) && p.semesters.length > 0
+        ? p.semesters
+        : (Array.isArray(existing.semesters) && existing.semesters.length > 0
+          ? existing.semesters
+          : Array.from({ length: p.durationYears ? Number(p.durationYears) * 2 : (inferredLevel === 'PhD' ? 6 : inferredLevel === 'PG' ? 4 : 8) }, (_, i) => ({ sem: i + 1 })));
+      map.set(key, {
+        ...existing,
+        ...p,
+        degreeLevel: inferredLevel,
+        semesters: semArr
+      });
+    };
+    registryPrograms.forEach(addProg);
+    plannerPrograms.forEach(addProg);
+    return Array.from(map.values());
+  };
+
+  // Fetch the list of courses on mount (exclusively from Curriculum Oversight records)
   const fetchCourses = async () => {
     try {
       setLoading(true);
       setError(null);
-      const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
-      const res = await fetch(`/api/courses`, { headers });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data) && data.length > 0) {
-          setCourses(data);
-          try { localStorage.setItem('cached_copo_courses', JSON.stringify(data)); } catch {}
-        } else {
-          setCourses(DEFAULT_FALLBACK_COURSES);
+      const authToken = token || localStorage.getItem('token') || localStorage.getItem('app_token');
+      const headers = authToken ? { 'Authorization': `Bearer ${authToken}` } : {};
+      const [coursesRes, usersRes, profileRes] = await Promise.all([
+        fetch(`/api/courses`, { headers }),
+        fetch(`/api/users`, { headers }).catch(() => null),
+        !isAdmin ? fetch(`/api/profile/me`, { headers }).catch(() => null) : Promise.resolve(null),
+      ]);
+
+      if (profileRes && profileRes.ok) {
+        try {
+          const profData = await profileRes.json();
+          setMyFacultyProfile(profData || null);
+          if (!user?.department && profData?.department) {
+            setSelectedDept(profData.department);
+          }
+        } catch {
+          setMyFacultyProfile(null);
         }
+      }
+
+      if (coursesRes.ok) {
+        const data = await coursesRes.json();
+        const list = Array.isArray(data) ? data : [];
+        setCourses(list);
+        try { localStorage.setItem('cached_copo_courses', JSON.stringify(list)); } catch { }
       } else {
         console.warn("Failed to load courses from API, checking cache");
         const cached = localStorage.getItem('cached_copo_courses');
         if (cached) {
-          try { setCourses(JSON.parse(cached)); } catch { setCourses(DEFAULT_FALLBACK_COURSES); }
+          try {
+            const parsed = JSON.parse(cached);
+            setCourses(Array.isArray(parsed) ? parsed : []);
+          } catch {
+            setCourses([]);
+          }
         } else {
-          setCourses(DEFAULT_FALLBACK_COURSES);
+          setCourses([]);
         }
       }
 
-      const usersRes = await fetch(`/api/users`, { headers });
-      if (usersRes.ok) {
+      if (usersRes && usersRes.ok) {
         const usersData = await usersRes.json();
-        setUsersList(usersData);
+        setUsersList(Array.isArray(usersData) ? usersData : []);
       }
     } catch (err) {
-      console.warn("API fetch error, using cached/default courses:", err);
+      console.warn("API fetch error:", err);
       const cached = localStorage.getItem('cached_copo_courses');
       if (cached) {
-        try { setCourses(JSON.parse(cached)); } catch { setCourses(DEFAULT_FALLBACK_COURSES); }
+        try {
+          const parsed = JSON.parse(cached);
+          setCourses(Array.isArray(parsed) ? parsed : []);
+        } catch {
+          setCourses([]);
+        }
       } else {
-        setCourses(DEFAULT_FALLBACK_COURSES);
+        setCourses([]);
       }
     } finally {
       setLoading(false);
@@ -184,6 +251,10 @@ export default function CoursesList({ token, onOpen, user, isAdmin, basePath = '
 
   // Fetch department programs/sub-branches dynamically when department changes
   useEffect(() => {
+    let cancelled = false;
+    setSelectedProgram('ALL');
+    setCaySemester('ALL');
+
     const fetchPrograms = async () => {
       if (!selectedDept || selectedDept === 'ALL') {
         setDeptPrograms([]);
@@ -191,29 +262,46 @@ export default function CoursesList({ token, onOpen, user, isAdmin, basePath = '
       }
       try {
         setLoadingDeptPrograms(true);
-        const res = await fetch(`/api/programs?department=${encodeURIComponent(selectedDept)}`);
-        if (res.ok) {
-          const data = await res.json();
-          const list = Array.isArray(data) ? data : (data.programs || []);
-          const filtered = list.filter(p => !p.department || p.department.toLowerCase() === selectedDept.toLowerCase());
-          setDeptPrograms(filtered);
+        const authToken = token || localStorage.getItem('token') || localStorage.getItem('app_token');
+        const headers = authToken ? { 'Authorization': `Bearer ${authToken}` } : {};
+
+        const [plannerRes, progRes] = await Promise.allSettled([
+          fetch(`/api/v2/academic-planner?department=${encodeURIComponent(selectedDept)}`, { headers }),
+          fetch(`/api/programs?department=${encodeURIComponent(selectedDept)}`, { headers })
+        ]);
+
+        let plannerPrograms = [];
+        if (plannerRes.status === 'fulfilled' && plannerRes.value.ok) {
+          const pData = await plannerRes.value.json();
+          plannerPrograms = Array.isArray(pData?.programs) ? pData.programs : [];
+        }
+
+        let registryPrograms = [];
+        if (progRes.status === 'fulfilled' && progRes.value.ok) {
+          const rData = await progRes.value.json();
+          registryPrograms = Array.isArray(rData) ? rData : (rData?.programs || rData?.data || []);
+        }
+
+        if (!cancelled) {
+          setDeptPrograms(buildProgramList(plannerPrograms, registryPrograms, selectedDept));
         }
       } catch (err) {
         console.warn("Error fetching department programs", err);
       } finally {
-        setLoadingDeptPrograms(false);
+        if (!cancelled) setLoadingDeptPrograms(false);
       }
     };
     fetchPrograms();
-    setSelectedProgram('ALL');
-  }, [selectedDept]);
+    return () => { cancelled = true; };
+  }, [selectedDept, token]);
 
   // Fetch central delegations
   const fetchDelegations = async () => {
     try {
       setLoadingDelegations(true);
+      const authToken = token || localStorage.getItem('token') || localStorage.getItem('app_token');
       const res = await fetch(`/api/v2/copo/delegations`, {
-        headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+        headers: authToken ? { 'Authorization': `Bearer ${authToken}` } : {}
       });
       if (res.ok) {
         const data = await res.json();
@@ -237,27 +325,27 @@ export default function CoursesList({ token, onOpen, user, isAdmin, basePath = '
     }
     try {
       setSavingDelegation(true);
+      const authToken = token || localStorage.getItem('token') || localStorage.getItem('app_token');
       const res = await fetch(`/api/v2/copo/delegations`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
+        headers: { 'Content-Type': 'application/json', ...(authToken ? { 'Authorization': `Bearer ${authToken}` } : {}) },
         body: JSON.stringify({
           ...delegationForm,
-          department: delegationForm.department || selectedDept || 'Mechanical Engineering'
+          department: delegationForm.department || (selectedDept !== 'ALL' ? selectedDept : 'Mechanical Engineering')
         })
       });
       if (res.ok) {
         addToast(`CO-PO Managing rights granted to ${delegationForm.email}`, "success");
-        setShowDelegationModal(false);
         setDelegationForm({
           email: '',
           name: '',
-          department: selectedDept || 'Mechanical Engineering',
+          department: selectedDept !== 'ALL' ? selectedDept : 'Mechanical Engineering',
           role: 'HOD_DELEGATE',
           permissions: 'Full Department Attainment & Faculty Allocation'
         });
-        fetchDelegations();
+        await fetchDelegations();
       } else {
-        const err = await res.json();
+        const err = await res.json().catch(() => ({}));
         addToast(err.error || "Failed to delegate rights", "error");
       }
     } catch (err) {
@@ -267,21 +355,24 @@ export default function CoursesList({ token, onOpen, user, isAdmin, basePath = '
     }
   };
 
-  const handleRevokeDelegation = async (email) => {
-    if (email === 'superadmin@coeptech.ac.in') {
+  const handleRevokeDelegation = async (emailOrId, displayEmail) => {
+    const checkEmail = displayEmail || emailOrId;
+    if (checkEmail === 'superadmin@coeptech.ac.in') {
       return addToast("Cannot revoke primary Superadmin institutional authority.", "warning");
     }
-    if (!(await confirmAction(`Revoke CO-PO management rights for ${email}?`))) return;
+    if (!(await confirmAction(`Revoke CO-PO management rights for ${checkEmail}?`))) return;
     try {
-      const res = await fetch(`/api/v2/copo/delegations?email=${encodeURIComponent(email)}`, {
+      const authToken = token || localStorage.getItem('token') || localStorage.getItem('app_token');
+      const res = await fetch(`/api/v2/copo/delegations?email=${encodeURIComponent(checkEmail)}`, {
         method: 'DELETE',
-        headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+        headers: authToken ? { 'Authorization': `Bearer ${authToken}` } : {}
       });
       if (res.ok) {
-        addToast(`Delegation for ${email} revoked.`, "success");
-        fetchDelegations();
+        addToast(`Delegation for ${checkEmail} revoked.`, "success");
+        await fetchDelegations();
       } else {
-        addToast("Failed to revoke delegation", "error");
+        const err = await res.json().catch(() => ({}));
+        addToast(err.error || "Failed to revoke delegation", "error");
       }
     } catch (err) {
       addToast("Network error revoking delegation", "error");
@@ -341,40 +432,40 @@ export default function CoursesList({ token, onOpen, user, isAdmin, basePath = '
     if (!assignCourseUser || !selectedCourseToAssign) return addToast("Please select a course", "warning");
     const userId = assignCourseUser.id;
     try {
-        const res = await fetch(`/api/users/${userId}/course-access`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-            body: JSON.stringify({ courseId: selectedCourseToAssign, accessLevel: 'owner' })
-        });
-        if (res.ok) {
-            addToast("Access granted", "success");
-            setAssignCourseUser(null);
-            setSelectedCourseToAssign('');
-            fetchCourses(); // Refreshes users and courses
-        } else {
-            const err = await res.json();
-            addToast(err.error || "Failed to assign course", "error");
-        }
+      const res = await fetch(`/api/users/${userId}/course-access`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ courseId: selectedCourseToAssign, accessLevel: 'owner' })
+      });
+      if (res.ok) {
+        addToast("Access granted", "success");
+        setAssignCourseUser(null);
+        setSelectedCourseToAssign('');
+        fetchCourses(); // Refreshes users and courses
+      } else {
+        const err = await res.json();
+        addToast(err.error || "Failed to assign course", "error");
+      }
     } catch (error) {
-        addToast("Network error", "error");
+      addToast("Network error", "error");
     }
   };
 
   const handleRevokeCourse = async (userId, courseId) => {
     try {
-        const res = await fetch(`/api/users/${userId}/course-access/${courseId}`, {
-            method: 'DELETE',
-            headers: { 'Authorization': `Bearer ${token}` }
-        });
-        if (res.ok) {
-            addToast("Access revoked", "success");
-            fetchCourses();
-        } else {
-            const err = await res.json();
-            addToast(err.error || "Failed to revoke access", "error");
-        }
+      const res = await fetch(`/api/users/${userId}/course-access/${courseId}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (res.ok) {
+        addToast("Access revoked", "success");
+        fetchCourses();
+      } else {
+        const err = await res.json();
+        addToast(err.error || "Failed to revoke access", "error");
+      }
     } catch (error) {
-        addToast("Network error", "error");
+      addToast("Network error", "error");
     }
   };
 
@@ -433,6 +524,80 @@ export default function CoursesList({ token, onOpen, user, isAdmin, basePath = '
       addToast("Network error during assignment", "error");
     } finally {
       setAddCourseAssigning(null);
+    }
+  };
+
+  // Fetch programs for cascading assignment modal
+  useEffect(() => {
+    let cancelled = false;
+    setCascadingProgram('ALL');
+    setCascadingSem('SEM1');
+    setCascadingCourseId('');
+
+    const fetchCascadingPrograms = async () => {
+      if (!cascadingDept || cascadingDept === 'ALL') {
+        setCascadingProgramsList([]);
+        return;
+      }
+      try {
+        const authToken = token || localStorage.getItem('token') || localStorage.getItem('app_token');
+        const headers = authToken ? { 'Authorization': `Bearer ${authToken}` } : {};
+        const [plannerRes, progRes] = await Promise.allSettled([
+          fetch(`/api/v2/academic-planner?department=${encodeURIComponent(cascadingDept)}`, { headers }),
+          fetch(`/api/programs?department=${encodeURIComponent(cascadingDept)}`, { headers })
+        ]);
+        let plannerPrograms = [];
+        if (plannerRes.status === 'fulfilled' && plannerRes.value.ok) {
+          const pData = await plannerRes.value.json();
+          plannerPrograms = Array.isArray(pData?.programs) ? pData.programs : [];
+        }
+        let registryPrograms = [];
+        if (progRes.status === 'fulfilled' && progRes.value.ok) {
+          const rData = await progRes.value.json();
+          registryPrograms = Array.isArray(rData) ? rData : (rData?.programs || rData?.data || []);
+        }
+        if (!cancelled) {
+          setCascadingProgramsList(buildProgramList(plannerPrograms, registryPrograms, cascadingDept));
+        }
+      } catch (err) {
+        console.warn("Error fetching cascading programs", err);
+      }
+    };
+    fetchCascadingPrograms();
+    return () => { cancelled = true; };
+  }, [cascadingDept, token]);
+
+  // Execute cascading course assignment to faculty
+  const handleCascadingAssign = async (e) => {
+    if (e) e.preventDefault();
+    if (!cascadingCourseId) return addToast("Please select a course to map", "warning");
+    if (!cascadingFacultyId) return addToast("Please select a department faculty member", "warning");
+
+    setCascadingAssigning(true);
+    try {
+      const res = await fetch(`/api/users/${cascadingFacultyId}/course-access`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ courseId: cascadingCourseId, accessLevel: 'owner' })
+      });
+      if (res.ok) {
+        const safeList = Array.isArray(courses) ? courses : [];
+        const safeCat = Array.isArray(catalogCourses) ? catalogCourses : [];
+        const safeUsers = Array.isArray(usersList) ? usersList : [];
+        const selectedC = safeList.find(c => c && (c.id === cascadingCourseId || c.courseId === cascadingCourseId)) || safeCat.find(c => c && (c.id === cascadingCourseId));
+        const facultyUser = safeUsers.find(u => u && u.id === cascadingFacultyId);
+        addToast(`Course ${selectedC?.name || ''} successfully assigned to ${facultyUser?.name || 'Faculty'}!`, "success");
+        setShowAddCourseModal(false);
+        setCascadingCourseId('');
+        fetchCourses();
+      } else {
+        const err = await res.json();
+        addToast(err.error || "Failed to assign course", "error");
+      }
+    } catch (err) {
+      addToast("Network error during course assignment", "error");
+    } finally {
+      setCascadingAssigning(false);
     }
   };
 
@@ -511,187 +676,505 @@ export default function CoursesList({ token, onOpen, user, isAdmin, basePath = '
     }
   };
 
+  const normalizeFacultyName = (val) => String(val || '')
+    .replace(/\b(dr|prof|mr|mrs|ms|shri|smt)\.?\s+/gi, ' ')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+
+  const isCourseAssignedToFaculty = (c) => {
+    if (!c) return false;
+    const userIds = [
+      user?.id,
+      user?.userId,
+      user?.facultyProfileId,
+      myFacultyProfile?.id,
+      myFacultyProfile?.userId,
+    ].map(v => String(v || '').trim()).filter(Boolean);
+
+    const userEmails = [
+      user?.email,
+      myFacultyProfile?.universityEmail,
+      myFacultyProfile?.personalEmail,
+      myFacultyProfile?.user?.email,
+    ].map(v => String(v || '').trim().toLowerCase()).filter(Boolean);
+
+    const profileFullName = [myFacultyProfile?.firstName, myFacultyProfile?.lastName]
+      .filter(Boolean)
+      .join(' ');
+    const userNames = [
+      user?.name,
+      user?.fullName,
+      profileFullName,
+      myFacultyProfile?.name,
+    ].map(normalizeFacultyName).filter(Boolean);
+
+    if (Array.isArray(c.courseAccesses)) {
+      const matchedAccess = c.courseAccesses.some(a =>
+        (a?.userId && userIds.includes(String(a.userId).trim())) ||
+        (a?.email && userEmails.includes(String(a.email).trim().toLowerCase()))
+      );
+      if (matchedAccess) return true;
+    }
+
+    if (Array.isArray(c.assignments)) {
+      const matchedAssignment = c.assignments.some(a => {
+        if (!a) return false;
+        const aid = String(a.facultyId || a.id || a.userId || '').trim();
+        if (aid && userIds.includes(aid)) return true;
+        const aemail = String(a.facultyEmail || a.email || '').trim().toLowerCase();
+        if (aemail && userEmails.includes(aemail)) return true;
+        const aname = normalizeFacultyName(a.facultyName || a.name);
+        if (aname && userNames.includes(aname)) return true;
+        return false;
+      });
+      if (matchedAssignment) return true;
+    }
+
+    if (Array.isArray(c.assignedFacultyIds) && c.assignedFacultyIds.some(id => userIds.includes(String(id || '').trim()))) {
+      return true;
+    }
+    if (Array.isArray(c.assignedFacultyEmails) && c.assignedFacultyEmails.some(em => userEmails.includes(String(em || '').trim().toLowerCase()))) {
+      return true;
+    }
+
+    const directFacultyId = String(c.facultyId || (typeof c.faculty === 'object' ? c.faculty?.id : '') || '').trim();
+    if (directFacultyId && userIds.includes(directFacultyId)) return true;
+
+    const directFacultyEmail = String(c.facultyEmail || (typeof c.faculty === 'object' ? c.faculty?.email : '') || '').trim().toLowerCase();
+    if (directFacultyEmail && userEmails.includes(directFacultyEmail)) return true;
+
+    const rawFacultyNames = [
+      typeof c.faculty === 'string' ? c.faculty : c.faculty?.name,
+      c.facultyName,
+    ].filter(Boolean);
+
+    for (const raw of rawFacultyNames) {
+      const parts = String(raw).split(/[,;&]/).map(normalizeFacultyName).filter(Boolean);
+      if (parts.some(p => userNames.includes(p))) return true;
+    }
+
+    return false;
+  };
+
   const getRole = (c) => {
-    // If the user has courseAccesses, they are an owner if they have 'owner' access.
+    if (isAdmin) return 'admin';
     if (c.courseAccesses && c.courseAccesses.length > 0) {
       const access = c.courseAccesses.find(a => a.userId === user?.id);
       if (access) return access.accessLevel === 'owner' ? 'owner' : 'viewer';
     }
-    
-    // Fallback for legacy / admin 
-    const isAssigned = c.faculty?.name === user?.name || c.facultyName === user?.name;
-    return user?.role === 'admin' ? 'admin' : (isAssigned ? 'owner' : 'viewer');
-  };
-
-  if (loading) return <div style={{ padding: 20 }}><span className="skeleton" style={{ height: 40 }} /></div>;
-  if (error) return <div style={{ padding: 20, color: 'var(--red)' }}>{error}</div>;
-
-  const matchAcadYear = (course, filterVal) => {
-    if (filterVal === 'ALL') return true;
-    const ay = String(course.academicYear || '2026-27').replace(/–/g, '-').trim();
-    const target = String(filterVal).replace(/–/g, '-').trim();
-    return ay.startsWith(target);
+    return isCourseAssignedToFaculty(c) ? 'owner' : 'viewer';
   };
 
   const getSemNumber = (val) => {
     if (!val) return 0;
     const s = String(val).trim().toUpperCase();
-    if (s.includes("8") || /\bVIII\b/.test(s) || s === "VIII" || s.endsWith("VIII") || s === "SEM8" || s === "8") return 8;
-    if (s.includes("7") || /\bVII\b/.test(s) || s === "VII" || s.endsWith("VII") || s === "SEM7" || s === "7") return 7;
-    if (s.includes("6") || /\bVI\b/.test(s) || s === "VI" || s.endsWith("VI") || s === "SEM6" || s === "6") return 6;
-    if (s.includes("4") || /\bIV\b/.test(s) || s === "IV" || s.endsWith("IV") || s === "SEM4" || s === "4") return 4;
-    if (s.includes("5") || /\bV\b/.test(s) || s === "V" || s.endsWith("V") || s === "SEM5" || s === "5") return 5;
-    if (s.includes("3") || /\bIII\b/.test(s) || s === "III" || s.endsWith("III") || s === "SEM3" || s === "3") return 3;
-    if (s.includes("2") || /\bII\b/.test(s) || s === "II" || s.endsWith("II") || s === "SEM2" || s === "2") return 2;
-    if (s.includes("1") || /\bI\b/.test(s) || s === "I" || s.endsWith("I") || s === "SEM1" || s === "1") return 1;
+    const numMatch = s.match(/(?:SEM(?:ESTER)?\s*)?(\d+)/i);
+    if (numMatch && numMatch[1]) return parseInt(numMatch[1], 10);
+    if (/\bVIII\b/.test(s) || s === "VIII") return 8;
+    if (/\bVII\b/.test(s) || s === "VII") return 7;
+    if (/\bVI\b/.test(s) || s === "VI") return 6;
+    if (/\bIV\b/.test(s) || s === "IV") return 4;
+    if (/\bV\b/.test(s) || s === "V") return 5;
+    if (/\bIII\b/.test(s) || s === "III") return 3;
+    if (/\bII\b/.test(s) || s === "II") return 2;
+    if (/\bI\b/.test(s) || s === "I") return 1;
     return 0;
   };
 
+  const getProgramSemesterNumbers = (progVal, programsList) => {
+    if (!progVal || progVal === 'ALL') {
+      const maxSems = (Array.isArray(programsList) ? programsList : []).reduce((max, p) => {
+        const len = Array.isArray(p?.semesters) && p.semesters.length > 0
+          ? p.semesters.length
+          : (p?.degreeLevel === 'PG' ? 4 : p?.degreeLevel === 'PhD' ? 6 : 8);
+        return Math.max(max, len);
+      }, 0);
+      const count = maxSems > 0 ? maxSems : 8;
+      return Array.from({ length: count }, (_, i) => i + 1);
+    }
+    const normStr = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const targetNorm = normStr(progVal);
+    const matchedProg = (Array.isArray(programsList) ? programsList : []).find(p =>
+      normStr(p.name) === targetNorm ||
+      normStr(p.code) === targetNorm ||
+      normStr(p.id) === targetNorm
+    );
+    if (matchedProg) {
+      if (Array.isArray(matchedProg.semesters) && matchedProg.semesters.length > 0) {
+        const nums = matchedProg.semesters.map(s => Number(s.sem ?? s)).filter(n => !isNaN(n) && n > 0);
+        if (nums.length > 0) return Array.from(new Set(nums)).sort((a, b) => a - b);
+      }
+      const lvl = matchedProg.degreeLevel || matchedProg.level || '';
+      if (lvl === 'PG' || String(matchedProg.degree || '').toLowerCase().includes('mtech')) return [1, 2, 3, 4];
+      if (lvl === 'PhD') return [1, 2, 3, 4, 5, 6];
+      return [1, 2, 3, 4, 5, 6, 7, 8];
+    }
+    const hint = String(progVal).toLowerCase();
+    if (hint.includes('mtech') || hint.includes('m.tech') || hint.includes('pg')) return [1, 2, 3, 4];
+    if (hint.includes('phd') || hint.includes('ph.d')) return [1, 2, 3, 4, 5, 6];
+    return [1, 2, 3, 4, 5, 6, 7, 8];
+  };
+
+  const availableSemesters = getProgramSemesterNumbers(selectedProgram, deptPrograms);
+
+  useEffect(() => {
+    if (caySemester !== 'ALL') {
+      const currNum = getSemNumber(caySemester);
+      if (!currNum || !availableSemesters.includes(currNum)) {
+        setCaySemester('ALL');
+      }
+    }
+  }, [selectedProgram, deptPrograms]);
+
+  if (loading) return <div style={{ padding: 20 }}><span className="skeleton" style={{ height: 40 }} /></div>;
+  if (error) return <div style={{ padding: 20, color: 'var(--red)' }}>{error}</div>;
+
+  const matchAcadYear = (course, filterVal) => {
+    if (!course) return false;
+    if (!filterVal || filterVal === 'ALL') return true;
+    const ay = String(course.academicYear || '2026-27').replace(/–/g, '-').trim();
+    const target = String(filterVal).replace(/–/g, '-').trim();
+    return ay.startsWith(target);
+  };
+
   const matchSemester = (course, filterVal) => {
+    if (!course) return false;
     if (!filterVal || filterVal === 'ALL') return true;
     const targetSem = getSemNumber(filterVal);
     if (!targetSem) return true;
-    const courseSem = getSemNumber(course.semester || course.selectedSemester || 'V');
+    const courseSem = Number(course.semesterNumber) || getSemNumber(course.semester || course.selectedSemester || '');
     return courseSem === targetSem;
   };
 
   const matchSearch = (course, query) => {
-    if (!query || !query.trim()) return true;
-    const q = query.trim().toLowerCase();
+    if (!course) return false;
+    const q = String(query || '').trim().toLowerCase();
+    if (!q) return true;
+    const assignmentNames = Array.isArray(course.assignments)
+      ? course.assignments.map(a => `${a?.facultyName || ''} ${a?.name || ''}`).join(' ')
+      : '';
+    const semNum = Number(course.semesterNumber) || getSemNumber(course.semester || course.selectedSemester || '');
+    const semLabel = semNum ? `sem ${semNum} semester ${semNum}` : '';
     return [
       course.name,
+      course.title,
+      course.course,
       course.courseId,
       course.code,
       course.courseType,
       course.category,
       course.semester,
       course.selectedSemester,
+      semLabel,
       course.academicYear,
+      typeof course.faculty === 'string' ? course.faculty : course.faculty?.name,
       course.facultyName,
-      course.faculty?.name,
+      assignmentNames,
       course.programName,
+      course.programmeName,
+      course.branch,
       course.department,
-    ].some(field => field && String(field).toLowerCase().includes(q));
+    ].some(field => field && typeof field !== 'object' && String(field).toLowerCase().includes(q));
   };
 
   const matchDept = (course, dept) => {
+    if (!course) return false;
     if (!dept || dept === 'ALL') return true;
-    const cd = (course.department || '').toLowerCase().trim();
-    const d = dept.toLowerCase().trim();
+    const cd = String(course.department || '').toLowerCase().trim();
+    const d = String(dept || '').toLowerCase().trim();
     return cd === d || cd.includes(d) || d.includes(cd);
   };
 
   const matchProgram = (course, prog) => {
+    if (!course) return false;
     if (!prog || prog === 'ALL') return true;
-    const cp = (course.programName || course.program || course.branch || '').toLowerCase().trim();
-    const p = prog.toLowerCase().trim();
-    return cp === p || cp.includes(p) || p.includes(cp);
+    const normStr = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const pNorm = normStr(prog);
+    const matchedProg = (Array.isArray(deptPrograms) ? deptPrograms : []).find(p =>
+      normStr(p.name) === pNorm || normStr(p.code) === pNorm || normStr(p.id) === pNorm
+    );
+    const candidates = [
+      course.programName,
+      course.programmeName,
+      course.program,
+      course.branch,
+      course.programId,
+      course.programCode
+    ].map(normStr).filter(Boolean);
+
+    if (candidates.includes(pNorm)) return true;
+    if (matchedProg) {
+      const mNames = [matchedProg.name, matchedProg.code, matchedProg.id].map(normStr).filter(Boolean);
+      return candidates.some(c => mNames.includes(c));
+    }
+    return false;
   };
 
-  const unifiedFilteredCourses = courses.filter(c => 
-    matchDept(c, selectedDept) &&
-    matchProgram(c, selectedProgram) &&
-    matchAcadYear(c, cayAcadYear) &&
-    matchSemester(c, caySemester) &&
-    matchSearch(c, courseSearch)
-  );
+  const scopedCourses = isAdmin
+    ? (Array.isArray(courses) ? courses : [])
+    : (Array.isArray(courses) ? courses.filter(isCourseAssignedToFaculty) : []);
 
-  const filteredFacultyUsers = usersList.filter(u => {
+  const unifiedFilteredCourses = scopedCourses
+    .filter(c =>
+      c &&
+      matchDept(c, selectedDept) &&
+      matchProgram(c, selectedProgram) &&
+      matchAcadYear(c, cayAcadYear) &&
+      matchSemester(c, caySemester) &&
+      matchSearch(c, courseSearch)
+    )
+    .sort((a, b) => {
+      const semA = Number(a.semesterNumber) || getSemNumber(a.semester || a.selectedSemester || '0');
+      const semB = Number(b.semesterNumber) || getSemNumber(b.semester || b.selectedSemester || '0');
+      if (semA !== semB) return semA - semB;
+      const codeA = String(a.code || a.courseId || '').toLowerCase();
+      const codeB = String(b.code || b.courseId || '').toLowerCase();
+      if (codeA !== codeB) return codeA.localeCompare(codeB);
+      const nameA = String(a.name || a.title || '').toLowerCase();
+      const nameB = String(b.name || b.title || '').toLowerCase();
+      return nameA.localeCompare(nameB);
+    });
+
+  const filteredFacultyUsers = (Array.isArray(usersList) ? usersList : []).filter(u => {
+    if (!u) return false;
     if (!selectedDept || selectedDept === 'ALL') return true;
     if (u.role === 'admin' || u.email === 'superadmin@coeptech.ac.in') return true;
-    return !u.department || u.department.toLowerCase() === selectedDept.toLowerCase();
+    const uDept = String(u.department || '').toLowerCase().trim();
+    const sDept = String(selectedDept || '').toLowerCase().trim();
+    return !u.department || uDept === sDept || uDept.includes(sDept) || sDept.includes(uDept);
   });
 
+  const getInitials = (name) => {
+    if (!name || typeof name !== 'string') return 'FA';
+    const clean = name.trim();
+    if (!clean) return 'FA';
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return 'FA';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase() || 'FA';
+    const first = parts[0]?.[0] || '';
+    const last = parts[parts.length - 1]?.[0] || '';
+    return (first + last).toUpperCase() || 'FA';
+  };
+
+  const defaultDept = user?.department || 'Mechanical Engineering';
+  const defaultYear = activeYearLabel || '2026-27';
+  const totalCoursesCount = unifiedFilteredCourses.length;
+  const compliantCoursesCount = unifiedFilteredCourses.filter(c => Boolean(c?.coStatements?.length || c?.courseOutcomes?.length)).length;
+  const outcomeCoveragePct = totalCoursesCount > 0 ? Math.round((compliantCoursesCount / totalCoursesCount) * 100) : 100;
+  const isFiltered = selectedDept !== defaultDept || selectedProgram !== 'ALL' || cayAcadYear !== defaultYear || caySemester !== 'ALL' || Boolean(courseSearch && courseSearch.trim());
+
+  const handleResetFilters = () => {
+    setSelectedDept(defaultDept);
+    setSelectedProgram('ALL');
+    setCayAcadYear(defaultYear);
+    setCaySemester('ALL');
+    setCourseSearch('');
+  };
+
   const renderCourseTable = (title, coursesList) => (
-    <div className="card">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '14px', marginBottom: coursesList.length > 0 ? 16 : 8 }}>
-        <h2 style={{ fontSize: 16, color: '#0f172a', margin: 0, display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
-          {title} <span style={{ fontSize: 12.5, color: '#64748b', fontWeight: 500 }}>({coursesList.length} course{coursesList.length !== 1 ? 's' : ''})</span>
-        </h2>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 12, color: '#64748b' }}>
-            Showing {coursesList.length} of {courses.length} total institutional courses
-          </span>
+    <div className="card" style={{ padding: '24px 26px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '14px', marginBottom: coursesList.length > 0 ? 18 : 10 }}>
+        <div>
+          <h2 style={{ fontSize: 16.5, color: '#0f172a', margin: 0, display: 'flex', alignItems: 'center', gap: 10, fontWeight: 800, letterSpacing: '-0.015em' }}>
+            <span>{title}</span>
+            <span style={{ fontSize: 12, color: '#2563eb', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 16, padding: '2px 9px', fontWeight: 700 }}>
+              {coursesList.length} course{coursesList.length !== 1 ? 's' : ''}
+            </span>
+          </h2>
+          <div style={{ fontSize: 12.5, color: '#64748b', marginTop: 3 }}>
+            Showing {coursesList.length} of {scopedCourses.length} {isAdmin ? 'total registered academic offerings' : 'assigned academic offerings'}
+          </div>
         </div>
+
+        {isFiltered && (
+          <button
+            className="btn ghost small"
+            onClick={handleResetFilters}
+            style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 5 }}
+          >
+            ✕ Clear Active Filters
+          </button>
+        )}
       </div>
 
       {coursesList.length === 0 ? (
-        <div style={{ padding: '24px 16px', textAlign: 'center', color: '#64748b', fontSize: 13.5, background: '#f8fafc', borderRadius: 8, border: '1px dashed #cbd5e1' }}>
-          {courses.length === 0 && user?.role !== 'admin'
-            ? 'Your account is registered, but no course access has been assigned. Please contact the Administrator.'
-            : courseSearch.trim()
-              ? `No courses match “${courseSearch.trim()}”. Try a different name, code, or category.`
-              : 'No courses matching the selected filters or academic-year cycle. Use “Copy” on an existing course or reset your filters above.'}
+        <div style={{ padding: '40px 20px', textAlign: 'center', color: '#64748b', fontSize: 14, background: '#f8fafc', borderRadius: 12, border: '1.5px dashed #cbd5e1' }}>
+          <div style={{ fontSize: 32, marginBottom: 10 }}>🔍</div>
+          <div style={{ fontWeight: 700, color: '#1e293b', marginBottom: 4 }}>No Courses Found</div>
+          <div style={{ maxWidth: 460, margin: '0 auto', fontSize: 13, lineHeight: 1.5 }}>
+            {scopedCourses.length === 0 && !isAdmin
+              ? 'Your account does not have any courses assigned yet. Once subjects are assigned to you in Load Distribution, they will appear here automatically.'
+              : courseSearch.trim()
+                ? `No courses match query “${courseSearch.trim()}”. Try searching with a different course code, title, or category.`
+                : 'No courses match the selected scope criteria. Try selecting "All Programs" or resetting your query filters.'}
+          </div>
+          {isFiltered && (
+            <button
+              className="btn small"
+              onClick={handleResetFilters}
+              style={{ marginTop: 14 }}
+            >
+              Reset All Filters
+            </button>
+          )}
         </div>
       ) : (
         <div className="tablewrap">
           <table className="data">
             <thead>
               <tr>
-                <th className="left">Course</th>
-                <th style={{ width: 85 }}>Course_ID</th>
+                <th className="left" style={{ minWidth: 260 }}>Course &amp; Faculty In-Charge</th>
                 <th style={{ width: 85 }}>Code</th>
-                <th style={{ width: 75 }}>Category</th>
+                <th style={{ width: 80 }}>Category</th>
                 <th style={{ width: 75 }}>Credits</th>
                 <th style={{ width: 95 }}>Acad. Year</th>
                 <th style={{ width: 85 }}>Semester</th>
-                <th style={{ width: 130 }}>Teaching Scheme<br /><span className="muted" style={{ fontWeight: 400 }}>L-P-T-S (hrs/wk)</span></th>
-                <th style={{ width: 180 }}>Evaluation Scheme<br /><span className="muted" style={{ fontWeight: 400 }}>TA / MSE / ESE (%)</span></th>
-                <th style={{ width: 80 }}>COs</th>
-                <th style={{ width: 100 }}>Your Access</th>
-                <th style={{ width: 140 }}></th>
+                <th style={{ width: 125 }}>Teaching (L-P-T-S)</th>
+                <th style={{ width: 145 }}>Evaluation (TA/MSE/ESE)</th>
+                <th style={{ width: 75 }}>COs</th>
+                <th style={{ width: 95 }}>Your Role</th>
+                <th style={{ width: 175, textAlign: 'center' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {coursesList.map(c => {
                 const role = getRole(c);
-                const l = c.lectureHrs || 0;
-                const p = c.practicalHrs || 0;
-                const t = c.tutorialHrs || 0;
-                const s = c.selfStudyHrs || 0;
+                const l = Number(c.lectureHrs ?? c.L ?? (c.ltp ? c.ltp.split('-')[0] : 0)) || 0;
+                const p = Number(c.practicalHrs ?? c.P ?? (c.ltp ? c.ltp.split('-')[1] : 0)) || 0;
+                const t = Number(c.tutorialHrs ?? c.T ?? (c.ltp ? c.ltp.split('-')[2] : 0)) || 0;
+                const s = Number(c.selfStudyHrs ?? c.S ?? (c.ltp ? c.ltp.split('-')[3] : 0)) || 0;
                 const te = c.theoryTE || 20;
                 const mse = c.theoryMSE || 30;
                 const ese = c.theoryESE || 50;
-                const displaySemester = c.semester || c.selectedSemester || 'V';
+
+                const semRaw = c.semester || c.selectedSemester || '1';
+                const semClean = String(semRaw).replace(/^Sem(?:ester)?\s*/i, '').trim();
+                const displaySemester = semClean || '1';
+
+                let facultyNameDisplay = 'Unassigned';
+                if (Array.isArray(c.assignments) && c.assignments.length > 0) {
+                  const names = c.assignments.map(a => a.facultyName || a.name).filter(Boolean);
+                  if (names.length > 0) {
+                    facultyNameDisplay = names.join(', ');
+                  }
+                } else if (typeof c.faculty === 'string' && c.faculty.trim() && !['Unassigned', 'Faculty Member', 'Faculty: Unassigned'].includes(c.faculty.trim())) {
+                  facultyNameDisplay = c.faculty.trim();
+                } else if (c.facultyName && c.facultyName.trim() && !['Unassigned', 'Faculty Member', 'Faculty: Unassigned'].includes(c.facultyName.trim())) {
+                  facultyNameDisplay = c.facultyName.trim();
+                } else if (c.faculty?.name && !['Unassigned', 'Faculty Member'].includes(c.faculty.name)) {
+                  facultyNameDisplay = c.faculty.name;
+                }
+                const isAssigned = facultyNameDisplay !== 'Unassigned';
 
                 return (
-                  <tr key={c.courseId} style={{ cursor: 'pointer' }} onClick={() => onOpen(c.courseId)}>
+                  <tr key={c.courseId || c.id} style={{ cursor: 'pointer' }} onClick={() => onOpen(c.courseId)}>
                     <td className="left">
-                      <div style={{ fontWeight: 600, color: '#0f172a', fontSize: 13 }}>{c.name}</div>
-                      <div style={{ fontSize: 11, color: '#64748b', marginTop: 1 }}>{c.programName || 'B.Tech'} • {c.department || 'Mechanical Engineering'}</div>
-                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '5px' }}>
-                        <span style={{ fontSize: 10.5, color: '#1e293b', padding: '2px 7px', background: '#f1f5f9', borderRadius: 4, fontWeight: 500 }}>
-                          Faculty: {c.facultyName || c.faculty?.name || 'Unassigned'}
-                        </span>
-                        <span style={{ fontSize: 10.5, color: '#1d4ed8', padding: '2px 7px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 4, fontWeight: 600 }}>
-                          Sem: {displaySemester}
-                        </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <div
+                          className="studio-avatar"
+                          style={{
+                            width: 34,
+                            height: 34,
+                            fontSize: 11,
+                            fontWeight: 700,
+                            background: isAssigned ? 'linear-gradient(135deg, #2563eb, #1d4ed8)' : '#94a3b8',
+                            color: '#ffffff',
+                            flexShrink: 0
+                          }}
+                        >
+                          {isAssigned ? getInitials(facultyNameDisplay) : 'UN'}
+                        </div>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 700, color: '#0f172a', fontSize: 13.5 }}>{c.name}</div>
+                          <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 2 }}>
+                            {c.programName || c.programmeName || c.branch || 'Programme'} • {c.department || 'Mechanical Engineering'}
+                          </div>
+                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: 4 }}>
+                            <span style={{
+                              fontSize: 10.5,
+                              color: isAssigned ? '#1e3a8a' : '#64748b',
+                              padding: '1.5px 7px',
+                              background: isAssigned ? '#eff6ff' : '#f1f5f9',
+                              border: isAssigned ? '1px solid #bfdbfe' : '1px solid #cbd5e1',
+                              borderRadius: 4,
+                              fontWeight: 600
+                            }}>
+                              Faculty: {facultyNameDisplay}
+                            </span>
+                            <span style={{ fontSize: 10.5, color: '#047857', padding: '1.5px 7px', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 4, fontWeight: 600 }}>
+                              Sem: {displaySemester}
+                            </span>
+                          </div>
+                        </div>
                       </div>
                     </td>
-                    <td className="mono" style={{ fontSize: 12 }}>{c.courseId.replace('course_ME', '') || '701'}</td>
-                    <td className="mono" style={{ fontWeight: 600, color: '#2563eb', fontSize: 12 }}>{c.code || 'TBD'}</td>
-                    <td className="mono" title={c.courseType || c.category || 'PCC'} style={{ fontSize: 12 }}>
-                      {(c.courseType || c.category || 'PCC').split(' — ')[0].split(' - ')[0].trim()}
+                    <td className="mono" style={{ fontWeight: 700, color: '#2563eb', fontSize: 12 }}>
+                      <span style={{ padding: '2px 7px', background: '#eff6ff', borderRadius: 4, border: '1px solid #bfdbfe' }}>
+                        {c.code || 'TBD'}
+                      </span>
                     </td>
-                    <td className="mono" style={{ fontWeight: 600, fontSize: 12 }}>{c.credits || 3}</td>
-                    <td className="mono" style={{ fontSize: 12 }}>{c.academicYear}</td>
-                    <td className="mono" style={{ fontWeight: 600, color: '#0f172a', fontSize: 12 }}>{displaySemester}</td>
-                    <td className="mono" style={{ fontSize: 12 }}>{`${l}-${p}-${t}-${s}`}</td>
-                    <td className="mono" style={{ fontSize: 12 }}>{`${te}% / ${mse}% / ${ese}%`}</td>
-                    <td className="mono" style={{ fontSize: 12 }}>{(c.coStatements?.length === 5 ? 6 : c.coStatements?.length) || (c.courseOutcomes?.length === 5 ? 6 : c.courseOutcomes?.length) || 6}</td>
+                    <td className="mono" style={{ fontSize: 11.5 }}>
+                      <span style={{ padding: '2px 6px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 4, fontWeight: 600, color: '#334155' }}>
+                        {String(c.courseType || c.category || 'PCC').split(' — ')[0].split(' - ')[0].trim()}
+                      </span>
+                    </td>
+                    <td className="mono" style={{ fontWeight: 700, fontSize: 12.5, color: '#0f172a' }}>
+                      {c.credits || 3} cr
+                    </td>
+                    <td className="mono" style={{ fontSize: 12, color: '#475569' }}>{c.academicYear}</td>
+                    <td className="mono" style={{ fontWeight: 700, color: '#0f172a', fontSize: 12 }}>
+                      Sem {displaySemester}
+                    </td>
+                    <td className="mono" style={{ fontSize: 11.5, color: '#334155' }}>
+                      <span style={{ background: '#f1f5f9', padding: '2px 6px', borderRadius: 4, fontWeight: 600 }}>
+                        {`${l}-${p}-${t}-${s}`}
+                      </span>
+                    </td>
+                    <td className="mono" style={{ fontSize: 11.5, color: '#334155' }}>
+                      <span style={{ background: '#f8fafc', border: '1px solid #e2e8f0', padding: '2px 6px', borderRadius: 4 }}>
+                        {`${te}% / ${mse}% / ${ese}%`}
+                      </span>
+                    </td>
+                    <td className="mono" style={{ fontSize: 12 }}>
+                      <span style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', borderRadius: 12, padding: '1px 7px', fontWeight: 700 }}>
+                        {(c.coStatements?.length === 5 ? 6 : c.coStatements?.length) || (c.courseOutcomes?.length === 5 ? 6 : c.courseOutcomes?.length) || 6} COs
+                      </span>
+                    </td>
                     <td>
                       <span className={`role-badge ${role}`}>{role}</span>
                     </td>
-                    <td>
-                      <div className="rowflex" style={{ justifyContent: 'center', gap: 6 }}>
-                        <button className="btn ghost small" onClick={(e) => { e.stopPropagation(); handleDuplicate(c.courseId); }}>Copy</button>
+                    <td style={{ whiteSpace: 'nowrap', width: 175, textAlign: 'center' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, flexWrap: 'nowrap' }}>
+                        <button
+                          className="btn small"
+                          onClick={(e) => { e.stopPropagation(); onOpen(c.courseId); }}
+                          style={{ padding: '4px 10px', fontSize: 11.5, fontWeight: 600, whiteSpace: 'nowrap' }}
+                        >
+                          Open →
+                        </button>
+                        <button
+                          className="btn ghost small"
+                          onClick={(e) => { e.stopPropagation(); handleDuplicate(c.courseId); }}
+                          title="Duplicate Course"
+                          style={{ padding: '4px 8px', fontSize: 11.5, whiteSpace: 'nowrap' }}
+                        >
+                          Copy
+                        </button>
                         {(role === 'admin' || role === 'owner') && (
-                          <button className="btn danger small" onClick={(e) => { e.stopPropagation(); handleDelete(c.courseId); }}>Del</button>
+                          <button
+                            className="btn danger small"
+                            onClick={(e) => { e.stopPropagation(); handleDelete(c.courseId); }}
+                            title="Delete Course"
+                            style={{ padding: '4px 8px', fontSize: 11.5, whiteSpace: 'nowrap' }}
+                          >
+                            Del
+                          </button>
                         )}
                       </div>
                     </td>
                   </tr>
-                )
+                );
               })}
             </tbody>
           </table>
@@ -702,8 +1185,8 @@ export default function CoursesList({ token, onOpen, user, isAdmin, basePath = '
 
   return (
     <div>
-      {/* Executive Summary Header Banner */}
-      <div style={{ marginBottom: 24, display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
+      {/* ── Executive Summary Header Banner ── */}
+      <div style={{ marginBottom: 20, display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 6 }}>
             <h1 className="pagetitle" style={{ margin: 0, color: '#1e3a8a', fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em' }}>
@@ -722,9 +1205,17 @@ export default function CoursesList({ token, onOpen, user, isAdmin, basePath = '
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           {isAdmin && (
-            <button 
-              className="btn ghost" 
-              onClick={() => setShowDelegationModal(true)}
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => {
+                setDelegationForm(prev => ({
+                  ...prev,
+                  department: selectedDept !== 'ALL' ? selectedDept : 'Mechanical Engineering'
+                }));
+                fetchDelegations();
+                setShowDelegationModal(true);
+              }}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
             >
               🛡️ Manage Delegations
@@ -736,15 +1227,60 @@ export default function CoursesList({ token, onOpen, user, isAdmin, basePath = '
         </div>
       </div>
 
+      {/* ── Executive KPI Metrics Ribbon ── */}
+      <div className="studio-kpi-grid">
+        <div className="studio-kpi-card kpi-blue">
+          <div className="studio-kpi-icon">📚</div>
+          <div className="studio-kpi-info">
+            <span className="studio-kpi-val">{totalCoursesCount}</span>
+            <span className="studio-kpi-label">Courses in Scope</span>
+          </div>
+        </div>
+
+        <div className="studio-kpi-card kpi-emerald">
+          <div className="studio-kpi-icon">★</div>
+          <div className="studio-kpi-info">
+            <span className="studio-kpi-val">{activeYearLabel || '2026-27'}</span>
+            <span className="studio-kpi-label">Active Academic Cycle</span>
+          </div>
+        </div>
+
+        <div className="studio-kpi-card kpi-purple">
+          <div className="studio-kpi-icon">👥</div>
+          <div className="studio-kpi-info">
+            <span className="studio-kpi-val">{filteredFacultyUsers.length}</span>
+            <span className="studio-kpi-label">Department Faculty</span>
+          </div>
+        </div>
+
+        <div className="studio-kpi-card kpi-amber">
+          <div className="studio-kpi-icon">🎯</div>
+          <div className="studio-kpi-info">
+            <span className="studio-kpi-val">{outcomeCoveragePct}%</span>
+            <span className="studio-kpi-label">CO Outcome Mapped</span>
+          </div>
+        </div>
+      </div>
+
       {/* ── Top-Level Filter Controls Bar ── */}
       <div className="card" style={{ padding: '20px 24px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
           <span style={{ fontSize: 12, fontWeight: 700, color: '#1e3a8a', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'flex', alignItems: 'center', gap: 6 }}>
             🔍 Query Filters &amp; Scope Selectors
           </span>
-          <span style={{ fontSize: 11.5, color: '#047857', background: '#ecfdf5', border: '1px solid #a7f3d0', padding: '2px 8px', borderRadius: 12, fontWeight: 600 }}>
-            Central Academic Year Integration Active
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: 11.5, color: '#047857', background: '#ecfdf5', border: '1px solid #a7f3d0', padding: '2px 8px', borderRadius: 12, fontWeight: 600 }}>
+              Central Academic Year Integration Active
+            </span>
+            {isFiltered && (
+              <button
+                onClick={handleResetFilters}
+                style={{ background: 'none', border: 'none', color: '#2563eb', fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: '2px 6px' }}
+              >
+                Reset All Filters
+              </button>
+            )}
+          </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 16, alignItems: 'end' }}>
           {/* Department Selector */}
@@ -754,8 +1290,12 @@ export default function CoursesList({ token, onOpen, user, isAdmin, basePath = '
             </label>
             <select
               value={selectedDept}
-              onChange={e => setSelectedDept(e.target.value)}
-              style={{ width: '100%', height: 38, padding: '7px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff', fontWeight: 500, color: '#0f172a' }}
+              onChange={e => {
+                setSelectedDept(e.target.value);
+                setSelectedProgram('ALL');
+                setCaySemester('ALL');
+              }}
+              style={{ width: '100%', height: 40, padding: '7px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff', fontWeight: 600, color: '#0f172a' }}
             >
               <option value="ALL">All Departments</option>
               {DEPARTMENTS.map(d => (
@@ -771,8 +1311,16 @@ export default function CoursesList({ token, onOpen, user, isAdmin, basePath = '
             </label>
             <select
               value={selectedProgram}
-              onChange={e => setSelectedProgram(e.target.value)}
-              style={{ width: '100%', height: 38, padding: '7px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff', fontWeight: 500, color: '#0f172a' }}
+              onChange={e => {
+                const nextProg = e.target.value;
+                setSelectedProgram(nextProg);
+                const nextSems = getProgramSemesterNumbers(nextProg, deptPrograms);
+                const currSemNum = getSemNumber(caySemester);
+                if (caySemester !== 'ALL' && (!currSemNum || !nextSems.includes(currSemNum))) {
+                  setCaySemester('ALL');
+                }
+              }}
+              style={{ width: '100%', height: 40, padding: '7px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff', fontWeight: 500, color: '#0f172a' }}
             >
               <option value="ALL">All Programs / Sub-Branches</option>
               {deptPrograms.map(p => (
@@ -795,16 +1343,16 @@ export default function CoursesList({ token, onOpen, user, isAdmin, basePath = '
                 setCayAcadYear(val);
                 if (val !== 'ALL') setActiveYear(val);
               }}
-              style={{ width: '100%', height: 38, padding: '7px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff', fontWeight: 600, color: '#0f172a' }}
+              style={{ width: '100%', height: 40, padding: '7px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff', fontWeight: 600, color: '#0f172a' }}
             >
               <option value="ALL">All Academic Years</option>
-              {getDropdownOptions().map(opt => (
+              {(getDropdownOptions?.() || []).map(opt => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </select>
           </div>
 
-          {/* Semester Selector */}
+          {/* Semester Selector (Cascaded from Sub-Branch / Program) */}
           <div>
             <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
               Semester
@@ -812,25 +1360,17 @@ export default function CoursesList({ token, onOpen, user, isAdmin, basePath = '
             <select
               value={caySemester}
               onChange={(e) => setCaySemester(e.target.value)}
-              style={{ width: '100%', height: 38, padding: '7px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff', fontWeight: 500, color: '#0f172a' }}
+              style={{ width: '100%', height: 40, padding: '7px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff', fontWeight: 500, color: '#0f172a' }}
             >
               <option value="ALL">All Semesters</option>
-              <optgroup label="First Year (FY)">
-                <option value="SEM1">FY – Semester 1</option>
-                <option value="SEM2">FY – Semester 2</option>
-              </optgroup>
-              <optgroup label="Second Year (SY)">
-                <option value="SEM3">SY – Semester 3</option>
-                <option value="SEM4">SY – Semester 4</option>
-              </optgroup>
-              <optgroup label="Third Year (TY)">
-                <option value="SEM5">TY – Semester 5</option>
-                <option value="SEM6">TY – Semester 6</option>
-              </optgroup>
-              <optgroup label="Final Year (B.Tech)">
-                <option value="SEM7">Final Year – Semester 7</option>
-                <option value="SEM8">Final Year – Semester 8</option>
-              </optgroup>
+              {availableSemesters.map(semNum => {
+                const yearLabel = semNum <= 2 ? 'First Year' : semNum <= 4 ? 'Second Year' : semNum <= 6 ? 'Third Year' : 'Final Year';
+                return (
+                  <option key={semNum} value={`SEM${semNum}`}>
+                    {yearLabel} – Semester {semNum}
+                  </option>
+                );
+              })}
             </select>
           </div>
 
@@ -845,7 +1385,7 @@ export default function CoursesList({ token, onOpen, user, isAdmin, basePath = '
                 value={courseSearch}
                 onChange={e => setCourseSearch(e.target.value)}
                 placeholder="Search course name, code, faculty..."
-                style={{ width: '100%', height: 38, padding: '7px 12px', paddingRight: 28, borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff', color: '#0f172a' }}
+                style={{ width: '100%', height: 40, padding: '7px 12px', paddingRight: 28, borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff', color: '#0f172a' }}
               />
               {courseSearch && (
                 <button
@@ -858,284 +1398,18 @@ export default function CoursesList({ token, onOpen, user, isAdmin, basePath = '
         </div>
       </div>
 
-      {/* ── Institutional Delegation & Access Control Panel ── */}
-      {isAdmin && (
-        <div className="card" style={{ borderLeft: '4px solid #2563eb' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
-            <div>
-              <h2 style={{ margin: 0, fontSize: 15, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
-                🛡️ CO-PO Access Control &amp; Departmental Delegation
-                <span style={{ fontSize: 11, padding: '2px 9px', borderRadius: 16, background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', fontWeight: 700 }}>
-                  Active Delegations: {delegations.length}
-                </span>
-              </h2>
-              <div style={{ fontSize: 12.5, color: '#64748b', marginTop: 3 }}>
-                Global Superadmin holds supreme institutional rights. Managing rights can be granted to HODs and designated department faculty.
-              </div>
-            </div>
-            <button 
-              className="btn small"
-              onClick={() => {
-                setDelegationForm(prev => ({ ...prev, department: selectedDept !== 'ALL' ? selectedDept : 'Mechanical Engineering' }));
-                setShowDelegationModal(true);
-              }}
-              style={{ background: '#2563eb', color: '#fff', display: 'inline-flex', alignItems: 'center', gap: 6 }}
-            >
-              + Grant Departmental Rights
-            </button>
-          </div>
-
-          <div className="tablewrap" style={{ marginTop: 8 }}>
-            <table className="data" style={{ fontSize: 12.5 }}>
-              <thead>
-                <tr>
-                  <th className="left">Administrator / Faculty Delegate</th>
-                  <th className="left">Department Scope</th>
-                  <th style={{ width: 140 }}>Role Authority</th>
-                  <th className="left">Assigned Rights</th>
-                  <th style={{ width: 90 }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {/* Default Primary Superadmin */}
-                <tr style={{ background: '#f8fafc' }}>
-                  <td className="left">
-                    <div style={{ fontWeight: 600, color: '#0f172a' }}>Institutional Super Administrator</div>
-                    <div className="muted" style={{ fontSize: 11 }}>superadmin@coeptech.ac.in</div>
-                  </td>
-                  <td className="left">
-                    <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 4, background: '#f1f5f9', fontWeight: 600, color: '#334155' }}>
-                      Institutional-Wide (All Departments)
-                    </span>
-                  </td>
-                  <td>
-                    <span className="role-badge admin">Superadmin</span>
-                  </td>
-                  <td className="left" style={{ color: '#2563eb', fontWeight: 600 }}>
-                    Global CO-PO Administrator (Full Unrestricted Access)
-                  </td>
-                  <td>
-                    <span style={{ fontSize: 11, color: '#94a3b8', fontStyle: 'italic' }}>Primary</span>
-                  </td>
-                </tr>
-
-                {/* Additional Delegations */}
-                {delegations
-                  .filter(d => d.email !== 'superadmin@coeptech.ac.in')
-                  .filter(d => selectedDept === 'ALL' || d.department === selectedDept || d.department === 'All Departments')
-                  .map(d => (
-                    <tr key={d.id || d.email}>
-                      <td className="left">
-                        <div style={{ fontWeight: 600, color: '#1e293b' }}>{d.name}</div>
-                        <div className="muted" style={{ fontSize: 11 }}>{d.email}</div>
-                      </td>
-                      <td className="left">
-                        <span style={{ fontSize: 11, padding: '2px 6px', borderRadius: 4, background: '#f0fdf4', color: '#166534', fontWeight: 600 }}>
-                          {d.department || 'Mechanical Engineering'}
-                        </span>
-                      </td>
-                      <td>
-                        <span className="role-badge owner">
-                          {d.role || 'HOD_DELEGATE'}
-                        </span>
-                      </td>
-                      <td className="left" style={{ fontSize: 12, color: '#475569' }}>
-                        {d.permissions || 'Full Department Attainment & Faculty Allocation'}
-                      </td>
-                      <td>
-                        <button 
-                          className="btn danger small" 
-                          onClick={() => handleRevokeDelegation(d.email)}
-                        >
-                          Revoke
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* ── Faculty Directory Filtered Dynamically by Department ── */}
-      {isAdmin && (
-        <div className="card">
-          <div className="rowflex" style={{ marginBottom: 12 }}>
-            <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#0f172a' }}>
-              Faculty &amp; User Directory {selectedDept !== 'ALL' ? `(${selectedDept})` : '(All Departments)'}
-            </h2>
-            <div className="spacer"></div>
-            <span className="muted" style={{ fontSize: 12, color: '#64748b' }}>{filteredFacultyUsers.length} in directory</span>
-          </div>
-          <div className="tablewrap" style={{ marginTop: 10 }}>
-            <table className="data">
-              <thead>
-                <tr>
-                  <th className="left">Name</th>
-                  <th style={{ width: 130 }}>Role</th>
-                  <th style={{ width: 110 }}>Added</th>
-                  <th className="left">Assigned Courses</th>
-                  <th style={{ width: 150 }}></th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredFacultyUsers.map((u) => (
-                  <React.Fragment key={u.id || u.email}>
-                    <tr>
-                      <td className="left">
-                        <div style={{ fontWeight: 600, color: '#1e293b' }}>
-                          {u.name || u.email}
-                          {u.email === user?.email && <span className="muted" style={{ fontSize: 10.5 }}> (you)</span>}
-                        </div>
-                        <div className="muted" style={{ fontSize: 11 }}>{u.email}</div>
-                        {u.department && (
-                          <span style={{ fontSize: 10.5, padding: '1px 6px', borderRadius: 4, background: '#f1f5f9', color: '#475569', display: 'inline-block', marginTop: 3 }}>
-                            {u.department}
-                          </span>
-                        )}
-                      </td>
-                      <td>
-                        <select defaultValue={u.role || 'faculty'} style={{ margin: 0, height: 34, fontSize: 12 }}>
-                          <option value="faculty">Faculty</option>
-                          <option value="admin">Admin</option>
-                        </select>
-                      </td>
-                      <td className="mono muted" style={{ fontSize: 12 }}>{u.createdAt ? new Date(u.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]}</td>
-                      <td className="left">
-                          {(!u.courseAccesses || u.courseAccesses.length === 0) ? (
-                              <span className="muted" style={{ fontSize: 11 }}>None</span>
-                          ) : (
-                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                                  {u.courseAccesses.map(access => {
-                                      const courseObj = courses.find(c => c.id === access.courseId);
-                                      const cName = courseObj?.name;
-                                      const cCode = courseObj?.code || courseObj?.courseId;
-                                      const displayLabel = cName ? (cCode ? `${cName} (${cCode})` : cName) : (cCode || access.courseId);
-                                      return (
-                                          <span key={access.courseId} className="role-badge" style={{ display: 'flex', alignItems: 'center', gap: 4, background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: 10.5, padding: '2px 8px' }}>
-                                              {displayLabel}
-                                              <button 
-                                                  onClick={() => handleRevokeCourse(u.id, access.courseId)}
-                                                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--red)', padding: 0, marginLeft: 4, fontSize: 11 }}
-                                              >✕</button>
-                                          </span>
-                                      )
-                                  })}
-                              </div>
-                          )}
-                      </td>
-                      <td>
-                        <div className="rowflex" style={{ gap: 6, justifyContent: 'flex-end' }}>
-                          {u.role !== 'admin' && (
-                            <button className="btn ghost small" onClick={() => {
-                                setAssignCourseUser(u);
-                                setCourseSearchQuery('');
-                            }}>Assign Course</button>
-                          )}
-                          <button className="btn danger small" onClick={() => handleDeleteUser(u.id)}>✕</button>
-                        </div>
-                      </td>
-                    </tr>
-                  </React.Fragment>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="rowflex" style={{ marginTop: 14, gap: 10 }}>
-            <input type="text" placeholder="Full name" style={{ flex: 1, minWidth: 140, height: 38 }} value={newUserName} onChange={e => setNewUserName(e.target.value)} />
-            <input type="email" placeholder="Email ID" style={{ flex: 1, minWidth: 160, height: 38 }} value={newUserEmail} onChange={e => setNewUserEmail(e.target.value)} />
-            <select value={newUserRole} onChange={e => setNewUserRole(e.target.value)} style={{ width: 130, height: 38 }}>
-              <option value="faculty">Faculty</option>
-              <option value="admin">Admin</option>
-            </select>
-            <button className="btn" onClick={handleAddUser} disabled={addingUser} style={{ height: 38 }}>
-              {addingUser ? 'Adding...' : '+ Add Faculty'}
-            </button>
-          </div>
-          <div className="hint" style={{ marginTop: 8 }}>Add department colleagues here before they sign in, so a role is waiting for them. Assign courses using the "Assign Course" button.</div>
-        </div>
-      )}
-
       {/* ── Single Dynamic Course Table (Replacing hardcoded CAY / CAYm1 / CAYm2 static accordions) ── */}
       {renderCourseTable(
-        `Courses — ${selectedDept === 'ALL' ? 'All Departments' : selectedDept} ${selectedProgram !== 'ALL' ? `(${selectedProgram})` : ''} ${cayAcadYear !== 'ALL' ? `[${cayAcadYear}]` : '[All Academic Years]'}`, 
+        `Courses — ${selectedDept === 'ALL' ? 'All Departments' : selectedDept} ${selectedProgram !== 'ALL' ? `(${selectedProgram})` : ''} ${cayAcadYear !== 'ALL' ? `[${cayAcadYear}]` : '[All Academic Years]'}`,
         unifiedFilteredCourses
       )}
 
-      {/* Assign Course Modal */}
-      {assignCourseUser && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <div style={{ background: 'white', padding: '24px', borderRadius: '8px', width: '450px', maxWidth: '90%', boxShadow: '0 10px 25px rgba(0,0,0,0.1)' }}>
-                <h2 style={{ marginTop: 0, borderBottom: 'none' }}>Assign Course Access</h2>
-                <div style={{ background: '#f8f9fa', padding: '12px', borderRadius: '6px', marginBottom: '16px' }}>
-                    <div style={{ fontSize: '14px', fontWeight: '600' }}>Faculty Name: {assignCourseUser.name || 'N/A'}</div>
-                    <div style={{ fontSize: '13px', color: 'var(--muted)' }}>Faculty Email: {assignCourseUser.email}</div>
-                </div>
-
-                <form onSubmit={handleAssignCourse}>
-                    <div className="field" style={{ marginBottom: '24px' }}>
-                        <label>Search and Select Course</label>
-                        <input 
-                            type="text" 
-                            placeholder="Type course name or code..." 
-                            value={courseSearchQuery}
-                            onChange={e => setCourseSearchQuery(e.target.value)}
-                            style={{ marginBottom: '8px', padding: '6px 8px', fontSize: 13 }}
-                        />
-                        <select 
-                            value={selectedCourseToAssign}
-                            onChange={e => setSelectedCourseToAssign(e.target.value)}
-                            required
-                            style={{ height: 'auto', maxHeight: '160px', width: '100%' }}
-                            size={5}
-                        >
-                            <option value="" disabled>-- Select a Department Curriculum Course --</option>
-                            {courses
-                                .filter(c => !assignCourseUser.courseAccesses?.find(a => a.courseId === c.id))
-                                .filter(c => {
-                                    if (!selectedDept || selectedDept === 'ALL') return true;
-                                    const cDept = (c.department || '').toLowerCase();
-                                    const sDept = selectedDept.toLowerCase();
-                                    return !c.department || cDept.includes(sDept) || sDept.includes(cDept);
-                                })
-                                .filter(c => {
-                                    if (!courseSearchQuery) return true;
-                                    const q = courseSearchQuery.toLowerCase();
-                                    return (c.name && c.name.toLowerCase().includes(q)) || 
-                                           (c.code && c.code.toLowerCase().includes(q)) || 
-                                           (c.courseId && c.courseId.toLowerCase().includes(q));
-                                })
-                                .map(c => {
-                                    const cName = c.name;
-                                    const cCode = c.code || c.courseId;
-                                    const displayLabel = `${cName} (${cCode}) — Sem ${c.semester || c.selectedSemester || 'V'} [${c.department || selectedDept}]`;
-                                    return (
-                                        <option key={c.id || c.courseId} value={c.id || c.courseId} style={{ padding: '6px' }}>{displayLabel}</option>
-                                    );
-                                })}
-                        </select>
-                    </div>
-                    <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-                        <button type="button" className="btn" onClick={() => {
-                            setAssignCourseUser(null);
-                            setSelectedCourseToAssign('');
-                            setCourseSearchQuery('');
-                        }}>Cancel</button>
-                        <button type="submit" className="btn teal">Grant Access</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-      )}
-
-      {/* ── Add Course Modal (Faculty self-assignment from CAY catalog) ── */}
+      {/* ── Add / Assign Course Modal (Cascading Workflow & Catalog Browser) ── */}
       {showAddCourseModal && (
         <div
           style={{
             position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-            backgroundColor: 'rgba(10, 15, 30, 0.65)',
+            backgroundColor: 'rgba(15, 23, 42, 0.65)',
             backdropFilter: 'blur(4px)',
             zIndex: 1000,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -1144,260 +1418,383 @@ export default function CoursesList({ token, onOpen, user, isAdmin, basePath = '
           onClick={(e) => { if (e.target === e.currentTarget) setShowAddCourseModal(false); }}
         >
           <div style={{
-            background: 'var(--bg-card, #fff)',
-            borderRadius: '14px',
-            width: '620px',
+            background: '#ffffff',
+            borderRadius: '16px',
+            width: '680px',
             maxWidth: '96vw',
-            maxHeight: '88vh',
+            maxHeight: '90vh',
             display: 'flex',
             flexDirection: 'column',
-            boxShadow: '0 24px 64px rgba(0,0,0,0.22), 0 4px 16px rgba(0,0,0,0.12)',
-            border: '1px solid var(--border-color, #e2e8f0)',
+            boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.25)',
+            border: '1px solid #e2e8f0',
             overflow: 'hidden'
           }}>
 
             {/* Modal Header */}
             <div style={{
               padding: '20px 24px 16px',
-              borderBottom: '1px solid var(--border-color, #e2e8f0)',
-              display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12
+              borderBottom: '1px solid #e2e8f0',
+              display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12,
+              background: '#f8fafc'
             }}>
               <div>
-                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--navy, #1e3a5f)' }}>
-                  Add a Course to Your Dashboard
+                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#0f172a', letterSpacing: '-0.01em' }}>
+                  Course Assignment &amp; Catalog
                 </h2>
-                <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--muted, #64748b)' }}>
-                  Browse the Current Academic Year (2026–27) catalog and claim a course.
+                <p style={{ margin: '3px 0 0', fontSize: 12.5, color: '#64748b' }}>
+                  Assign curriculum courses to department faculty or self-assign from the active CAY catalog.
                 </p>
               </div>
               <button
                 onClick={() => setShowAddCourseModal(false)}
                 style={{
                   background: 'none', border: 'none', cursor: 'pointer',
-                  color: 'var(--muted, #64748b)', fontSize: 20, lineHeight: 1,
-                  padding: '2px 6px', borderRadius: 6,
-                  transition: 'background 0.15s'
+                  color: '#94a3b8', fontSize: 20, lineHeight: 1, padding: 4
                 }}
                 title="Close"
-                onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-alt, #f1f5f9)'}
-                onMouseLeave={e => e.currentTarget.style.background = 'none'}
               >✕</button>
             </div>
 
-            {/* Search Bar */}
-            <div style={{ padding: '14px 24px 10px', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
-              <div style={{ position: 'relative' }}>
-                <svg
-                  width="15" height="15"
-                  viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-                  style={{
-                    position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
-                    color: 'var(--muted, #64748b)', pointerEvents: 'none'
-                  }}
-                >
-                  <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
-                </svg>
-                <input
-                  autoFocus
-                  type="text"
-                  placeholder="Search by course name, code, ID or semester…"
-                  value={addCourseSearch}
-                  onChange={e => setAddCourseSearch(e.target.value)}
-                  style={{
-                    width: '100%', boxSizing: 'border-box',
-                    padding: '9px 12px 9px 36px',
-                    border: '1.5px solid var(--border-color, #cbd5e1)',
-                    borderRadius: 8, fontSize: 13.5,
-                    color: 'var(--text, #1e293b)',
-                    background: 'var(--bg-input, #f8fafc)',
-                    outline: 'none',
-                    transition: 'border-color 0.15s'
-                  }}
-                  onFocus={e => e.target.style.borderColor = 'var(--teal, #0d9488)'}
-                  onBlur={e => e.target.style.borderColor = 'var(--border-color, #cbd5e1)'}
-                />
-              </div>
+            {/* Workflow Mode Tabs */}
+            <div style={{ display: 'flex', borderBottom: '1px solid #e2e8f0', padding: '0 24px', background: '#f8fafc' }}>
+              <button
+                onClick={() => setAddCourseMode('cascading')}
+                style={{
+                  all: 'unset',
+                  cursor: 'pointer',
+                  padding: '12px 16px',
+                  fontSize: 13,
+                  fontWeight: addCourseMode === 'cascading' ? 700 : 500,
+                  color: addCourseMode === 'cascading' ? '#2563eb' : '#64748b',
+                  borderBottom: `2px solid ${addCourseMode === 'cascading' ? '#2563eb' : 'transparent'}`,
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                Cascading Assignment (Dept → Program → Sem → Subject → Faculty)
+              </button>
+              <button
+                onClick={() => setAddCourseMode('catalog')}
+                style={{
+                  all: 'unset',
+                  cursor: 'pointer',
+                  padding: '12px 16px',
+                  fontSize: 13,
+                  fontWeight: addCourseMode === 'catalog' ? 700 : 500,
+                  color: addCourseMode === 'catalog' ? '#2563eb' : '#64748b',
+                  borderBottom: `2px solid ${addCourseMode === 'catalog' ? '#2563eb' : 'transparent'}`,
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                Browse 2026–27 Catalog
+              </button>
             </div>
 
-            {/* Catalog List */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: '8px 24px 16px' }}>
-              {addCourseLoading ? (
-                <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--muted)' }}>
-                  <div style={{
-                    width: 32, height: 32, border: '3px solid var(--border-color)',
-                    borderTopColor: 'var(--teal)', borderRadius: '50%',
-                    animation: 'spin 0.8s linear infinite',
-                    margin: '0 auto 12px'
-                  }} />
-                  Loading course catalog…
-                </div>
-              ) : (() => {
-                const q = addCourseSearch.trim().toLowerCase();
-                const filtered = catalogCourses.filter(c =>
-                  !q ||
-                  (c.name && c.name.toLowerCase().includes(q)) ||
-                  (c.code && c.code.toLowerCase().includes(q)) ||
-                  (c.courseId && c.courseId.toLowerCase().includes(q)) ||
-                  (c.semester && c.semester.toLowerCase().includes(q))
-                );
-
-                if (filtered.length === 0) {
-                  return (
-                    <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--muted)' }}>
-                      <div style={{ fontSize: 32, marginBottom: 10 }}>🔍</div>
-                      {q
-                        ? `No courses match "${addCourseSearch}". Try a different name or code.`
-                        : 'No courses in the 2026–27 catalog yet. Ask your Admin to add courses.'}
-                    </div>
-                  );
-                }
-
-                return filtered.map(c => {
-                  // Check if current user already owns this course
-                  const alreadyOwned = c.courseAccesses?.some(a => a.userId === user?.id);
-                  // Display assigned faculty info
-                  const assignedFaculty = c.facultyName || c.faculty?.name ||
-                    c.courseAccesses?.find(a => a.accessLevel === 'owner')?.user?.name ||
-                    null;
-                  const isAssigning = addCourseAssigning === c.id;
-
-                  return (
-                    <div
-                      key={c.id || c.courseId}
-                      style={{
-                        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                        gap: 14,
-                        padding: '12px 14px',
-                        marginTop: 8,
-                        borderRadius: 10,
-                        border: `1.5px solid ${alreadyOwned ? 'rgba(13,148,136,0.3)' : 'var(--border-color, #e2e8f0)'}`,
-                        background: alreadyOwned ? 'rgba(13,148,136,0.04)' : 'var(--bg-card, #fff)',
-                        transition: 'border-color 0.15s, box-shadow 0.15s'
+            {/* Modal Body: Cascading Workflow Mode */}
+            {addCourseMode === 'cascading' && (
+              <form onSubmit={handleCascadingAssign} style={{ flex: 1, overflowY: 'auto', padding: '20px 24px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 14 }}>
+                  {/* Step 1: Department */}
+                  <div>
+                    <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 6, textTransform: 'uppercase' }}>
+                      1. Department Scope *
+                    </label>
+                    <select
+                      value={cascadingDept}
+                      onChange={e => {
+                        setCascadingDept(e.target.value);
+                        setCascadingCourseId('');
                       }}
+                      style={{ width: '100%' }}
+                      required
                     >
-                      {/* Course Info */}
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontWeight: 600, fontSize: 13.5, color: 'var(--navy, #1e3a5f)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {c.name}
-                        </div>
-                        <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 3, display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                          {c.code && (
-                            <span style={{ fontFamily: 'monospace', background: 'rgba(30,58,138,0.07)', padding: '1px 5px', borderRadius: 4, fontWeight: 600 }}>
-                              {c.code}
-                            </span>
-                          )}
-                          <span>AY: {c.academicYear || '2026–27'}</span>
-                          {c.semester && <span>Sem: {c.semester}</span>}
-                          {c.credits && <span>{c.credits} cr</span>}
-                        </div>
-                        <div style={{ marginTop: 5, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          {alreadyOwned ? (
-                            <span style={{
-                              fontSize: 10.5, padding: '2px 8px', borderRadius: 20,
-                              background: 'rgba(13,148,136,0.12)', color: 'var(--teal, #0d9488)',
-                              fontWeight: 700, border: '1px solid rgba(13,148,136,0.25)'
-                            }}>✓ Already on your dashboard</span>
-                          ) : (
-                            <span style={{
-                              fontSize: 10.5, padding: '2px 8px', borderRadius: 20,
-                              background: assignedFaculty
-                                ? 'rgba(234,179,8,0.1)'
-                                : 'rgba(100,116,139,0.08)',
-                              color: assignedFaculty ? '#92400e' : 'var(--muted)',
-                              border: `1px solid ${assignedFaculty ? 'rgba(234,179,8,0.25)' : 'var(--border-color)'}`
-                            }}>
-                              Faculty: {assignedFaculty || 'Unassigned'}
-                            </span>
-                          )}
-                          {c.courseType && (
-                            <span style={{
-                              fontSize: 10.5, padding: '2px 8px', borderRadius: 20,
-                              background: 'rgba(30,58,138,0.07)', color: 'var(--navy)',
-                              border: '1px solid rgba(30,58,138,0.12)'
-                            }}>{c.courseType}</span>
-                          )}
-                        </div>
-                      </div>
+                      {DEPARTMENTS.map(d => (
+                        <option key={d} value={d}>{d}</option>
+                      ))}
+                    </select>
+                  </div>
 
-                      {/* Action Button */}
-                      <div style={{ flexShrink: 0 }}>
-                        {alreadyOwned ? (
-                          <span style={{ fontSize: 20, color: 'var(--teal, #0d9488)' }}>✓</span>
-                        ) : (
-                          <button
-                            className="btn teal small"
-                            disabled={!!addCourseAssigning}
-                            onClick={() => handleSelfAssign(c.id, c.name)}
-                            style={{
-                              minWidth: 120,
-                              opacity: addCourseAssigning && !isAssigning ? 0.6 : 1,
-                              display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'center'
-                            }}
-                          >
-                            {isAssigning ? (
-                              <>
-                                <div style={{
-                                  width: 12, height: 12,
-                                  border: '2px solid rgba(255,255,255,0.4)',
-                                  borderTopColor: '#fff',
-                                  borderRadius: '50%',
-                                  animation: 'spin 0.7s linear infinite'
-                                }} />
-                                Adding…
-                              </>
-                            ) : '✚ Add to My Courses'}
-                          </button>
-                        )}
+                  {/* Step 2: Sub-Branch / Program */}
+                  <div>
+                    <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 6, textTransform: 'uppercase' }}>
+                      2. Sub-Branch / Program *
+                    </label>
+                    <select
+                      value={cascadingProgram}
+                      onChange={e => {
+                        const nextProg = e.target.value;
+                        setCascadingProgram(nextProg);
+                        const validSems = getProgramSemesterNumbers(nextProg, cascadingProgramsList);
+                        const currSem = getSemNumber(cascadingSem);
+                        if (cascadingSem !== 'ALL' && (!currSem || !validSems.includes(currSem))) {
+                          setCascadingSem('ALL');
+                        }
+                        setCascadingCourseId('');
+                      }}
+                      style={{ width: '100%' }}
+                    >
+                      <option value="ALL">All Sub-Branches</option>
+                      {cascadingProgramsList.map(p => (
+                        <option key={p.id || p.code || p.name} value={p.name}>
+                          {p.name} ({p.code || p.degreeLevel || 'UG'})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 14 }}>
+                  {/* Step 3: Semester */}
+                  <div>
+                    <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 6, textTransform: 'uppercase' }}>
+                      3. Target Semester *
+                    </label>
+                    <select
+                      value={cascadingSem}
+                      onChange={e => {
+                        setCascadingSem(e.target.value);
+                        setCascadingCourseId('');
+                      }}
+                      style={{ width: '100%' }}
+                    >
+                      <option value="ALL">All Semesters</option>
+                      {getProgramSemesterNumbers(cascadingProgram, cascadingProgramsList).map(semNum => (
+                        <option key={semNum} value={`SEM${semNum}`}>
+                          Semester {semNum}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Step 4: Subject / Course Selection from Curriculum */}
+                  <div>
+                    <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 6, textTransform: 'uppercase' }}>
+                      4. Curriculum Subject / Course *
+                    </label>
+                    <select
+                      value={cascadingCourseId}
+                      onChange={e => setCascadingCourseId(e.target.value)}
+                      style={{ width: '100%' }}
+                      required
+                    >
+                      <option value="">-- Select Subject / Course --</option>
+                      {(Array.isArray(courses) ? courses : [])
+                        .filter(c => {
+                          if (!c) return false;
+                          if (cascadingDept && cascadingDept !== 'ALL') {
+                            const cd = (c.department || '').toLowerCase();
+                            const sd = cascadingDept.toLowerCase();
+                            if (c.department && !cd.includes(sd) && !sd.includes(cd)) return false;
+                          }
+                          if (cascadingProgram && cascadingProgram !== 'ALL') {
+                            const normStr = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+                            const pNorm = normStr(cascadingProgram);
+                            const cpNorm = normStr(c.programName || c.programmeName || c.branch || '');
+                            if (cpNorm !== pNorm) return false;
+                          }
+                          if (cascadingSem && cascadingSem !== 'ALL') {
+                            const targetNum = getSemNumber(cascadingSem);
+                            const courseNum = Number(c.semesterNumber) || getSemNumber(c.semester || c.selectedSemester || '');
+                            if (targetNum && courseNum !== targetNum) return false;
+                          }
+                          return true;
+                        })
+                        .map(c => (
+                          <option key={c.id || c.courseId} value={c.id || c.courseId}>
+                            {c.name} ({c.code || c.courseId}) — {c.semester || `Sem ${c.semesterNumber || 1}`}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Step 5: Faculty Selection from Department Directory */}
+                <div style={{ marginBottom: 16 }}>
+                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 6, textTransform: 'uppercase' }}>
+                    5. Assign to Department Faculty Member *
+                  </label>
+                  <select
+                    value={cascadingFacultyId}
+                    onChange={e => setCascadingFacultyId(e.target.value)}
+                    style={{ width: '100%' }}
+                    required
+                  >
+                    <option value="">-- Select Faculty from {cascadingDept} --</option>
+                    {filteredFacultyUsers.map((u, idx) => (
+                      <option key={u.id || u.email || idx} value={u.id}>
+                        {u.name || u.email} ({u.email})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Auto-populated Course Details Summary Card */}
+                {cascadingCourseId && (() => {
+                  const c = (Array.isArray(courses) ? courses : []).find(item => item && (item.id === cascadingCourseId || item.courseId === cascadingCourseId));
+                  if (!c) return null;
+                  return (
+                    <div style={{ background: '#f8fafc', padding: '14px 16px', borderRadius: 10, border: '1px solid #e2e8f0', marginBottom: 18 }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: '#2563eb', textTransform: 'uppercase', marginBottom: 6 }}>
+                        ✓ Auto-Populated Curriculum Details
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 13, color: '#0f172a' }}>
+                        <span><strong>Code:</strong> {c.code || 'TBD'}</span>
+                        <span>•</span>
+                        <span><strong>Credits:</strong> {c.credits || 3} cr</span>
+                        <span>•</span>
+                        <span><strong>Category:</strong> {c.courseType || c.category || 'PCC'}</span>
+                        <span>•</span>
+                        <span><strong>Contact (L-T-P-S):</strong> {`${c.lectureHrs || 3}-${c.tutorialHrs || 0}-${c.practicalHrs || 0}-${c.selfStudyHrs || 0}`} hrs/wk</span>
                       </div>
                     </div>
                   );
-                });
-              })()}
-            </div>
+                })()}
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 10 }}>
+                  <button type="button" className="btn ghost" onClick={() => setShowAddCourseModal(false)}>
+                    Cancel
+                  </button>
+                  <button type="submit" className="btn" disabled={cascadingAssigning}>
+                    {cascadingAssigning ? 'Mapping Course...' : '✓ Confirm & Map Course to Faculty'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* Modal Body: Quick Catalog Claim Mode */}
+            {addCourseMode === 'catalog' && (
+              <>
+                <div style={{ padding: '14px 24px 10px', borderBottom: '1px solid #e2e8f0' }}>
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      autoFocus
+                      type="text"
+                      placeholder="Search by course name, code, ID or semester…"
+                      value={addCourseSearch}
+                      onChange={e => setAddCourseSearch(e.target.value)}
+                      style={{ width: '100%', padding: '9px 12px', borderRadius: 8, fontSize: 13.5 }}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ flex: 1, overflowY: 'auto', padding: '8px 24px 16px' }}>
+                  {addCourseLoading ? (
+                    <div style={{ textAlign: 'center', padding: '40px 0', color: '#64748b' }}>
+                      Loading course catalog…
+                    </div>
+                  ) : (() => {
+                    const q = addCourseSearch.trim().toLowerCase();
+                    const filtered = catalogCourses.filter(c =>
+                      !q ||
+                      (c.name && c.name.toLowerCase().includes(q)) ||
+                      (c.code && c.code.toLowerCase().includes(q)) ||
+                      (c.courseId && c.courseId.toLowerCase().includes(q)) ||
+                      (c.semester && c.semester.toLowerCase().includes(q))
+                    );
+
+                    if (filtered.length === 0) {
+                      return (
+                        <div style={{ textAlign: 'center', padding: '40px 0', color: '#64748b' }}>
+                          <div style={{ fontSize: 32, marginBottom: 10 }}>🔍</div>
+                          {q ? `No courses match "${addCourseSearch}".` : 'No courses in the 2026–27 catalog yet.'}
+                        </div>
+                      );
+                    }
+
+                    return filtered.map(c => {
+                      const accesses = Array.isArray(c.courseAccesses) ? c.courseAccesses : (Array.isArray(c.courseAccess) ? c.courseAccess : []);
+                      const alreadyOwned = accesses.some(a => a.userId === user?.id);
+                      const isAssigning = addCourseAssigning === c.id;
+
+                      return (
+                        <div
+                          key={c.id || c.courseId}
+                          style={{
+                            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                            gap: 14, padding: '12px 14px', marginTop: 8, borderRadius: 10,
+                            border: `1.5px solid ${alreadyOwned ? '#a7f3d0' : '#e2e8f0'}`,
+                            background: alreadyOwned ? '#ecfdf5' : '#ffffff'
+                          }}
+                        >
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontWeight: 700, fontSize: 13.5, color: '#0f172a' }}>
+                              {c.name}
+                            </div>
+                            <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 2, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                              {c.code && <span style={{ fontFamily: 'monospace', fontWeight: 600, color: '#2563eb' }}>{c.code}</span>}
+                              <span>AY: {c.academicYear || '2026–27'}</span>
+                              {c.semester && <span>Sem: {c.semester}</span>}
+                              {c.credits && <span>{c.credits} cr</span>}
+                            </div>
+                          </div>
+                          <div>
+                            {alreadyOwned ? (
+                              <span style={{ fontSize: 11.5, fontWeight: 700, color: '#059669', background: '#d1fae5', padding: '3px 9px', borderRadius: 12 }}>
+                                ✓ Assigned
+                              </span>
+                            ) : (
+                              <button
+                                className="btn small"
+                                disabled={!!addCourseAssigning}
+                                onClick={() => handleSelfAssign(c.id, c.name)}
+                              >
+                                {isAssigning ? 'Adding…' : '+ Add to My Courses'}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    });
+                  })()}
+                </div>
+              </>
+            )}
 
             {/* Modal Footer */}
             <div style={{
               padding: '12px 24px',
-              borderTop: '1px solid var(--border-color, #e2e8f0)',
-              display: 'flex', justifyContent: 'space-between', alignItems: 'center'
+              borderTop: '1px solid #e2e8f0',
+              display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+              background: '#f8fafc'
             }}>
-              <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+              <span style={{ fontSize: 11.5, color: '#64748b' }}>
                 {addCourseLoading ? 'Loading…' : `${catalogCourses.length} course${catalogCourses.length !== 1 ? 's' : ''} in CAY 2026–27 catalog`}
               </span>
-              <button
-                className="btn"
-                onClick={() => setShowAddCourseModal(false)}
-              >Cancel</button>
+              <button className="btn ghost" onClick={() => setShowAddCourseModal(false)}>
+                Cancel
+              </button>
             </div>
           </div>
-
-          {/* Inline keyframe for spinner */}
-          <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
         </div>
       )}
 
-      {/* ── CO-PO Managing Rights & Delegation Modal ── */}
+      {/* ── Manage Delegations Modal (CO-PO Access Control & Departmental Delegation) ── */}
       {showDelegationModal && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.65)',
-          backdropFilter: 'blur(4px)',
-          zIndex: 1000,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          padding: '16px'
-        }}>
+        <div
+          style={{
+            position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.65)',
+            backdropFilter: 'blur(4px)',
+            zIndex: 1000,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            padding: '16px'
+          }}
+          onClick={(e) => { if (e.target === e.currentTarget) setShowDelegationModal(false); }}
+        >
           <div style={{
             background: '#ffffff',
-            borderRadius: '12px',
-            width: '560px',
-            maxWidth: '95%',
-            boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)',
+            borderRadius: '14px',
+            width: '760px',
+            maxWidth: '96vw',
+            maxHeight: '90vh',
+            display: 'flex',
+            flexDirection: 'column',
+            boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.25)',
             overflow: 'hidden',
             border: '1px solid #cbd5e1'
           }}>
             {/* Modal Header */}
             <div style={{
-              padding: '16px 20px',
+              padding: '18px 24px',
               borderBottom: '1px solid #e2e8f0',
               background: '#f8fafc',
               display: 'flex',
@@ -1405,121 +1802,191 @@ export default function CoursesList({ token, onOpen, user, isAdmin, basePath = '
               justifyContent: 'space-between'
             }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: 16, color: '#0f172a', fontWeight: 700 }}>
-                  🛡️ Grant Departmental CO-PO Rights
+                <h3 style={{ margin: 0, fontSize: 17, color: '#0f172a', fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  🛡️ Manage CO-PO Delegations
+                  <span style={{ fontSize: 11, padding: '2px 9px', borderRadius: 16, background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', fontWeight: 700 }}>
+                    {delegations.length} Active
+                  </span>
                 </h3>
-                <p style={{ margin: '2px 0 0', fontSize: 12, color: '#64748b' }}>
-                  Delegate full outcome attainment management authority to HODs or departmental faculty.
+                <p style={{ margin: '3px 0 0', fontSize: 12, color: '#64748b' }}>
+                  Review active departmental CO-PO delegates and grant managing authority to HODs or departmental coordinators.
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => setShowDelegationModal(false)}
-                style={{ background: 'none', border: 'none', fontSize: 18, color: '#94a3b8', cursor: 'pointer' }}
+                style={{ background: 'none', border: 'none', fontSize: 19, color: '#94a3b8', cursor: 'pointer', padding: 4 }}
+                title="Close"
               >✕</button>
             </div>
 
-            {/* Modal Body */}
-            <form onSubmit={handleAddDelegation} style={{ padding: '20px' }}>
-              <div style={{ marginBottom: 14 }}>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#334155', marginBottom: 4 }}>
-                  Target Department *
-                </label>
-                <select
-                  value={delegationForm.department}
-                  onChange={e => setDelegationForm({ ...delegationForm, department: e.target.value })}
-                  style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
-                  required
-                >
-                  {DEPARTMENTS.map(d => (
-                    <option key={d} value={d}>{d}</option>
-                  ))}
-                  <option value="All Departments">All Departments (Institutional Super-Delegate)</option>
-                </select>
-              </div>
-
-              <div style={{ marginBottom: 14 }}>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#334155', marginBottom: 4 }}>
-                  Faculty / HOD Full Name *
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Dr. Ramesh K. Joshi"
-                  value={delegationForm.name}
-                  onChange={e => setDelegationForm({ ...delegationForm, name: e.target.value })}
-                  style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
-                  required
-                />
-              </div>
-
-              <div style={{ marginBottom: 14 }}>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#334155', marginBottom: 4 }}>
-                  Institutional Email Address *
-                </label>
-                <input
-                  type="email"
-                  placeholder="e.g. rkj.mech@coeptech.ac.in"
-                  value={delegationForm.email}
-                  onChange={e => setDelegationForm({ ...delegationForm, email: e.target.value })}
-                  style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
-                  required
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 14 }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#334155', marginBottom: 4 }}>
-                    Delegation Role
-                  </label>
-                  <select
-                    value={delegationForm.role}
-                    onChange={e => setDelegationForm({ ...delegationForm, role: e.target.value })}
-                    style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
-                  >
-                    <option value="HOD_DELEGATE">Head of Department (HOD)</option>
-                    <option value="DEPARTMENT_COORDINATOR">Department CO-PO Coordinator</option>
-                    <option value="ACADEMIC_COMMITTEE">Academic Committee Lead</option>
-                  </select>
+            {/* Modal Scrollable Body */}
+            <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px' }}>
+              {/* Active Delegations Table */}
+              <div style={{ marginBottom: 22 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#334155', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 10 }}>
+                  Active Departmental Delegations {loadingDelegations && '(Refreshing...)'}
                 </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#334155', marginBottom: 4 }}>
-                    Access Level
-                  </label>
-                  <select
-                    value={delegationForm.permissions}
-                    onChange={e => setDelegationForm({ ...delegationForm, permissions: e.target.value })}
-                    style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
-                  >
-                    <option value="Full Department Attainment & Faculty Allocation">Full Managing Rights & Course Allocation</option>
-                    <option value="Department Attainment Review & Approval">Review & Approval Only</option>
-                  </select>
+                <div className="tablewrap" style={{ border: '1px solid #e2e8f0', borderRadius: 10, overflow: 'hidden' }}>
+                  <table className="data" style={{ fontSize: 12.5, margin: 0 }}>
+                    <thead>
+                      <tr>
+                        <th className="left">Delegate / Admin</th>
+                        <th className="left">Department Scope</th>
+                        <th>Role</th>
+                        <th className="left">Rights</th>
+                        <th style={{ width: 90 }}>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr style={{ background: '#f8fafc' }}>
+                        <td className="left">
+                          <div style={{ fontWeight: 600, color: '#0f172a' }}>Institutional Super Administrator</div>
+                          <div className="muted" style={{ fontSize: 11 }}>superadmin@coeptech.ac.in</div>
+                        </td>
+                        <td className="left">All Departments</td>
+                        <td><span className="role-badge admin">Superadmin</span></td>
+                        <td className="left" style={{ color: '#2563eb', fontWeight: 600 }}>Global Unrestricted Access</td>
+                        <td><span style={{ fontSize: 11, color: '#94a3b8', fontStyle: 'italic' }}>Primary</span></td>
+                      </tr>
+                      {delegations
+                        .filter(d => d.email !== 'superadmin@coeptech.ac.in')
+                        .map(d => (
+                          <tr key={d.id || d.email}>
+                            <td className="left">
+                              <div style={{ fontWeight: 600, color: '#1e293b' }}>{d.name}</div>
+                              <div className="muted" style={{ fontSize: 11 }}>{d.email}</div>
+                            </td>
+                            <td className="left">
+                              <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 4, background: '#f0fdf4', color: '#166534', fontWeight: 600 }}>
+                                {d.department || 'Mechanical Engineering'}
+                              </span>
+                            </td>
+                            <td>
+                              <span className="role-badge owner">{d.role || 'HOD_DELEGATE'}</span>
+                            </td>
+                            <td className="left" style={{ fontSize: 11.5, color: '#475569' }}>
+                              {d.permissions || 'Full Department Attainment & Faculty Allocation'}
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                className="btn danger small"
+                                onClick={() => handleRevokeDelegation(d.id, d.email)}
+                              >
+                                Revoke
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
 
-              <div style={{ background: '#f0f9ff', padding: '10px 12px', borderRadius: 6, border: '1px solid #bae6fd', fontSize: 11.5, color: '#0369a1', marginBottom: 16 }}>
-                ℹ️ <strong>Superadmin Authority Note:</strong> The default global administrator <code>superadmin@coeptech.ac.in</code> retains overriding authority across all institutional departments at all times.
-              </div>
+              {/* Grant New Delegation Form */}
+              <form onSubmit={handleAddDelegation} style={{ background: '#f8fafc', padding: '18px 20px', borderRadius: 12, border: '1px solid #e2e8f0' }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: '#0f172a', marginBottom: 14 }}>
+                  + Grant New Departmental CO-PO Rights
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#334155', marginBottom: 4 }}>
+                      Target Department *
+                    </label>
+                    <select
+                      value={delegationForm.department}
+                      onChange={e => setDelegationForm({ ...delegationForm, department: e.target.value })}
+                      style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, background: '#fff' }}
+                      required
+                    >
+                      {DEPARTMENTS.map(d => (
+                        <option key={d} value={d}>{d}</option>
+                      ))}
+                      <option value="All Departments">All Departments (Institutional Super-Delegate)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#334155', marginBottom: 4 }}>
+                      Faculty / HOD Full Name *
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Dr. Ramesh K. Joshi"
+                      value={delegationForm.name}
+                      onChange={e => setDelegationForm({ ...delegationForm, name: e.target.value })}
+                      style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, background: '#fff' }}
+                      required
+                    />
+                  </div>
+                </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => setShowDelegationModal(false)}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn"
-                  disabled={savingDelegation}
-                  style={{ background: '#0284c7', borderColor: '#0284c7', color: '#fff' }}
-                >
-                  {savingDelegation ? 'Granting...' : 'Confirm & Grant Delegation'}
-                </button>
-              </div>
-            </form>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, marginBottom: 14 }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#334155', marginBottom: 4 }}>
+                      Institutional Email *
+                    </label>
+                    <input
+                      type="email"
+                      placeholder="e.g. rkj.mech@coeptech.ac.in"
+                      value={delegationForm.email}
+                      onChange={e => setDelegationForm({ ...delegationForm, email: e.target.value })}
+                      style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, background: '#fff' }}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#334155', marginBottom: 4 }}>
+                      Delegation Role
+                    </label>
+                    <select
+                      value={delegationForm.role}
+                      onChange={e => setDelegationForm({ ...delegationForm, role: e.target.value })}
+                      style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, background: '#fff' }}
+                    >
+                      <option value="HOD_DELEGATE">Head of Department (HOD)</option>
+                      <option value="DEPARTMENT_COORDINATOR">Department CO-PO Coordinator</option>
+                      <option value="ACADEMIC_COMMITTEE">Academic Committee Lead</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#334155', marginBottom: 4 }}>
+                      Access Level
+                    </label>
+                    <select
+                      value={delegationForm.permissions}
+                      onChange={e => setDelegationForm({ ...delegationForm, permissions: e.target.value })}
+                      style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, background: '#fff' }}
+                    >
+                      <option value="Full Department Attainment & Faculty Allocation">Full Managing Rights & Course Allocation</option>
+                      <option value="Department Attainment Review & Approval">Review & Approval Only</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    onClick={() => setShowDelegationModal(false)}
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn"
+                    disabled={savingDelegation}
+                    style={{ background: '#0284c7', borderColor: '#0284c7', color: '#fff' }}
+                  >
+                    {savingDelegation ? 'Granting...' : 'Confirm & Grant Delegation'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       )}
+
     </div>
   );
 }

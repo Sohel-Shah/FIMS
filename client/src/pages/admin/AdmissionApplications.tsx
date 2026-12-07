@@ -16,12 +16,14 @@ import {
   School as SchoolIcon,
   Person as PersonIcon,
   Assignment as AssignmentIcon,
-  Close as CloseIcon
+  Close as CloseIcon,
+  CloudUpload as UploadIcon
 } from '@mui/icons-material';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../store/store';
 import { useAcademicYears } from '../../utils/academicYear';
+import StudentBulkUploadModal from '../../components/StudentBulkUploadModal';
 
 const DEPARTMENTS = [
   "All Departments",
@@ -63,6 +65,7 @@ const AdmissionApplications: React.FC = () => {
   const [admitApp, setAdmitApp] = useState<any>(null);
   const [rejectApp, setRejectApp] = useState<any>(null);
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [bulkUploadOpen, setBulkUploadOpen] = useState(false);
   const [reviewTab, setReviewTab] = useState(0);
 
   // Admit form state
@@ -224,7 +227,15 @@ const AdmissionApplications: React.FC = () => {
           </Typography>
         </Box>
 
-        <Stack direction="row" spacing={1.5}>
+        <Stack direction="row" spacing={1.5} flexWrap="wrap">
+          <Button
+            variant="contained"
+            startIcon={<UploadIcon />}
+            onClick={() => setBulkUploadOpen(true)}
+            sx={{ bgcolor: '#fef08a', color: '#0a4d68', fontWeight: 800, '&:hover': { bgcolor: '#fde047' } }}
+          >
+            Bulk Excel Admission Upload
+          </Button>
           <Button
             variant="contained"
             startIcon={<QrCodeIcon />}
@@ -888,6 +899,13 @@ const AdmissionApplications: React.FC = () => {
           </DialogActions>
         </Dialog>
       )}
+
+      {/* Bulk Excel Upload Modal */}
+      <StudentBulkUploadModal
+        open={bulkUploadOpen}
+        onClose={() => setBulkUploadOpen(false)}
+        onSuccess={loadApplications}
+      />
     </Container>
   );
 };

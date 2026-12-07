@@ -19,6 +19,8 @@ import AcademicPlanner from '../faculty/copo/studio/components/AcademicPlanner';
 import { ToastProvider } from '../faculty/copo/studio/context/ToastContext';
 // @ts-ignore
 import { AcademicYearProvider } from '../faculty/copo/studio/context/AcademicYearContext';
+// @ts-ignore
+import ErrorBoundary from '../faculty/copo/studio/components/ErrorBoundary';
 import '../faculty/copo/studio/index.css';
 
 interface Plan {
@@ -168,24 +170,42 @@ const CurriculumOversight = () => {
         {/* Tab 1: Master Curriculum & Academic Planner */}
         {topTab === 'planner' && (
           <Box sx={{ bgcolor: '#ffffff', borderRadius: 3, border: '1px solid #e2e8f0', p: { xs: 2, md: 3 }, boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.05)' }}>
-            <ToastProvider>
-              <AcademicYearProvider token={token || undefined}>
-                <AcademicPlanner token={token || undefined} user={user} basePath="/admin/curriculum-oversight" />
-              </AcademicYearProvider>
-            </ToastProvider>
+            <ErrorBoundary>
+              <ToastProvider>
+                <AcademicYearProvider token={token || undefined}>
+                  <AcademicPlanner token={token || undefined} user={user} basePath="/admin/curriculum-oversight" />
+                </AcademicYearProvider>
+              </ToastProvider>
+            </ErrorBoundary>
           </Box>
         )}
 
         {/* Tab 2: Department Curriculum Plans & Approvals */}
         {topTab === 'plans' && (
           <Box sx={{ bgcolor: '#ffffff', borderRadius: 3, border: '1px solid #e2e8f0', p: { xs: 2.5, md: 3.5 }, boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.05)' }}>
-            <Box sx={{ mb: 2.5 }}>
-              <Typography variant="h6" sx={{ fontWeight: 700, color: '#0f172a', fontSize: '1.05rem' }}>
-                Department Curriculum Submissions for Approval
+            <Box sx={{ mb: 3 }}>
+              <Typography variant="h6" sx={{ fontWeight: 800, color: '#0f172a', fontSize: '1.1rem', letterSpacing: '-0.01em' }}>
+                Department Curriculum Submissions &amp; Formal Approvals
               </Typography>
-              <Typography variant="body2" sx={{ color: '#64748b', fontSize: '0.85rem', mt: 0.25 }}>
-                Review and formally approve semester curriculum packages submitted by individual department HODs.
+              <Typography variant="body2" sx={{ color: '#64748b', fontSize: '0.875rem', mt: 0.5 }}>
+                Review and formally authorize semester curriculum packages submitted by individual department HODs across the institution.
               </Typography>
+            </Box>
+
+            {/* Approval Metric Ribbon */}
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 2, mb: 3 }}>
+              <Box sx={{ bgcolor: '#f8fafc', p: 2, borderRadius: 2.5, border: '1px solid #e2e8f0', borderLeft: '4px solid #2563eb' }}>
+                <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Total Submissions</Typography>
+                <Typography variant="h5" sx={{ fontWeight: 800, color: '#0f172a', mt: 0.5 }}>{plans.length}</Typography>
+              </Box>
+              <Box sx={{ bgcolor: '#f8fafc', p: 2, borderRadius: 2.5, border: '1px solid #e2e8f0', borderLeft: '4px solid #059669' }}>
+                <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Approved Packages</Typography>
+                <Typography variant="h5" sx={{ fontWeight: 800, color: '#059669', mt: 0.5 }}>{plans.filter(p => p.status === 'Approved').length}</Typography>
+              </Box>
+              <Box sx={{ bgcolor: '#f8fafc', p: 2, borderRadius: 2.5, border: '1px solid #e2e8f0', borderLeft: '4px solid #d97706' }}>
+                <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Pending Review</Typography>
+                <Typography variant="h5" sx={{ fontWeight: 800, color: '#d97706', mt: 0.5 }}>{plans.filter(p => p.status !== 'Approved').length}</Typography>
+              </Box>
             </Box>
 
             <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2.5, borderColor: '#e2e8f0', boxShadow: '0 1px 2px 0 rgba(0,0,0,0.02)' }}>

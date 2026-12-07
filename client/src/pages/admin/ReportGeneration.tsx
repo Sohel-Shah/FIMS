@@ -78,7 +78,8 @@ const STANDARD_FACULTY_DESIGNATIONS = [
   "Chief Warden / Hostel Manager",
   "Librarian",
   "Storekeeper",
-  "Clerk"
+  "Clerk",
+  "Peon"
 ];
 
 
@@ -1278,6 +1279,8 @@ export const ReportGeneration = () => {
       {activeTab === 'faculty' && facultySubTab === 'custom' && (
         <CustomReportBuilder
           facultyList={facultyList}
+          loadingFaculty={loadingFaculty}
+          onFetchFacultyData={fetchFaculty}
           availableDepartments={availableDepartments}
           viewableAcademicYears={getViewableAcademicYears()}
           onExportDataReady={setActiveExportData}

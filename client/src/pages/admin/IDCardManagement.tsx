@@ -92,7 +92,7 @@ export const IDCardManagement: React.FC = () => {
           // Filter teaching faculty
           const teaching = allProfiles.filter((p) => {
             const des = (p.designation || '').toLowerCase();
-            return !des.includes('lab assistant') && !des.includes('clerk') && !des.includes('storekeeper') && !des.includes('non-teaching');
+            return !des.includes('lab assistant') && !des.includes('clerk') && !des.includes('storekeeper') && !des.includes('peon') && !des.includes('non-teaching');
           });
           setFaculty(teaching);
         } else {
@@ -101,7 +101,7 @@ export const IDCardManagement: React.FC = () => {
             const des = (p.designation || '').toLowerCase();
             const dept = (p.department || '').toLowerCase();
             return des.includes('lab assistant') || des.includes('clerk') || des.includes('assistant') ||
-                   des.includes('storekeeper') || des.includes('non-teaching') || dept.includes('establishment') ||
+                   des.includes('storekeeper') || des.includes('peon') || des.includes('non-teaching') || dept.includes('establishment') ||
                    dept.includes('library') || dept.includes('estate') || dept.includes('hostel');
           });
 

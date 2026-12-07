@@ -14,8 +14,12 @@ import {
   NavigateNext as NextIcon,
   Layers as DualSideIcon,
   Description as A4Icon,
-  Badge as BadgeIcon
+  Badge as BadgeIcon,
+  EditNote as EditNoteIcon,
+  CheckCircle as VerifiedIcon,
+  InfoOutlined as InfoIcon
 } from '@mui/icons-material';
+import { TextField, Grid } from '@mui/material';
 import { IDCardFront } from './IDCardFront';
 import { IDCardBack } from './IDCardBack';
 import { normalizePerson, type IDCardPersonData, type IDCardRole } from './types';
@@ -48,6 +52,8 @@ export const IDCardModal: React.FC<IDCardModalProps> = ({
   const [previewSide, setPreviewSide] = useState<'both' | 'front' | 'back'>('both');
   const [zoom, setZoom] = useState<number>(1.25);
   const [currentIndex, setCurrentIndex] = useState<number>(0);
+  const [isReviewOpen, setIsReviewOpen] = useState<boolean>(false);
+  const [customCardData, setCustomCardData] = useState<Record<string, Partial<IDCardPersonData>>>({});
 
   // Normalize person or list of persons
   const normalizedList: IDCardPersonData[] = React.useMemo(() => {
@@ -60,7 +66,26 @@ export const IDCardModal: React.FC<IDCardModalProps> = ({
     return [];
   }, [person, persons, role]);
 
-  const currentPerson = normalizedList[currentIndex] || normalizedList[0];
+  const basePerson = normalizedList[currentIndex] || normalizedList[0];
+  const currentPerson: IDCardPersonData = React.useMemo(() => {
+    if (!basePerson) return basePerson;
+    const personKey = basePerson.id || basePerson.idNumber;
+    const overrides = customCardData[personKey] || {};
+    return { ...basePerson, ...overrides };
+  }, [basePerson, customCardData]);
+
+  const handleUpdateActiveField = (field: keyof IDCardPersonData, value: string) => {
+    if (!basePerson) return;
+    const personKey = basePerson.id || basePerson.idNumber;
+    setCustomCardData((prev) => ({
+      ...prev,
+      [personKey]: {
+        ...(prev[personKey] || {}),
+        [field]: value
+      }
+    }));
+  };
+
   const isBatch = normalizedList.length > 1;
 
   const handlePrint = () => {
@@ -438,9 +463,29 @@ export const IDCardModal: React.FC<IDCardModalProps> = ({
             <Typography variant="caption" sx={{ color: '#94a3b8' }}>
               Target: <strong>CR80 Plastic Card (PVC)</strong> • 300+ DPI Vector Output
             </Typography>
+            <Chip
+              icon={<VerifiedIcon sx={{ fontSize: '14px !important', color: '#10b981 !important' }} />}
+              label="Verified Records Only"
+              size="small"
+              sx={{ bgcolor: 'rgba(16,185,129,0.12)', color: '#34d399', fontWeight: 600, fontSize: '0.72rem' }}
+            />
           </Box>
 
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <Button
+              variant="outlined"
+              startIcon={<EditNoteIcon />}
+              onClick={() => setIsReviewOpen(true)}
+              sx={{
+                color: '#38bdf8',
+                borderColor: '#0284c7',
+                fontWeight: 700,
+                textTransform: 'none',
+                '&:hover': { bgcolor: 'rgba(2,132,199,0.12)', borderColor: '#38bdf8' }
+              }}
+            >
+              Review &amp; Verify Details
+            </Button>
             <Button onClick={onClose} sx={{ color: '#cbd5e1', fontWeight: 600, textTransform: 'none' }}>
               Close
             </Button>
@@ -471,6 +516,214 @@ export const IDCardModal: React.FC<IDCardModalProps> = ({
                 : 'Print on A4 Sheet'}
             </Button>
           </Box>
+        </DialogActions>
+      </Dialog>
+
+      {/* ─── REVIEW & VERIFY ID CARD DETAILS MODAL ─── */}
+      <Dialog
+        open={isReviewOpen}
+        onClose={() => setIsReviewOpen(false)}
+        maxWidth="md"
+        fullWidth
+        PaperProps={{
+          sx: {
+            bgcolor: '#1e293b',
+            color: '#f8fafc',
+            borderRadius: 3,
+            boxShadow: '0 24px 48px rgba(0,0,0,0.5)'
+          }
+        }}
+      >
+        <DialogTitle
+          sx={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            borderBottom: '1px solid #334155',
+            pb: 2
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <BadgeIcon sx={{ color: '#38bdf8' }} />
+            <Box>
+              <Typography variant="h6" fontWeight="bold">
+                Review &amp; Verify ID Card Information
+              </Typography>
+              <Typography variant="caption" sx={{ color: '#94a3b8' }}>
+                Strict Rule: Use only verified records. Leave fields blank if unavailable or unverified. Never invent fake data.
+              </Typography>
+            </Box>
+          </Box>
+          <IconButton onClick={() => setIsReviewOpen(false)} sx={{ color: '#94a3b8' }} size="small">
+            <CloseIcon />
+          </IconButton>
+        </DialogTitle>
+
+        <DialogContent sx={{ py: 3 }}>
+          <Box sx={{ mb: 2.5, p: 2, bgcolor: '#0f172a', borderRadius: 2, border: '1px solid #334155' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
+              <InfoIcon sx={{ color: '#38bdf8', fontSize: 18 }} />
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#38bdf8' }}>
+                Official Verification Policy
+              </Typography>
+            </Box>
+            <Typography variant="body2" sx={{ color: '#cbd5e1', fontSize: '0.82rem' }}>
+              Only verified student details from the institute directory are printed. If a field like blood group, identification mark, or contact number is unverified, it is automatically kept blank. Admins may review and update details below prior to card generation.
+            </Typography>
+          </Box>
+
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                fullWidth
+                size="small"
+                label="Student Full Name"
+                value={currentPerson.name || ''}
+                onChange={(e) => handleUpdateActiveField('name', e.target.value)}
+                sx={{
+                  '& .MuiInputBase-root': { color: 'white', bgcolor: '#0f172a' },
+                  '& .MuiInputLabel-root': { color: '#94a3b8' }
+                }}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                fullWidth
+                size="small"
+                label="PRN / Roll Number"
+                value={currentPerson.idNumber || ''}
+                onChange={(e) => handleUpdateActiveField('idNumber', e.target.value)}
+                sx={{
+                  '& .MuiInputBase-root': { color: 'white', bgcolor: '#0f172a' },
+                  '& .MuiInputLabel-root': { color: '#94a3b8' }
+                }}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                fullWidth
+                size="small"
+                label="Department"
+                value={currentPerson.department || ''}
+                onChange={(e) => handleUpdateActiveField('department', e.target.value)}
+                sx={{
+                  '& .MuiInputBase-root': { color: 'white', bgcolor: '#0f172a' },
+                  '& .MuiInputLabel-root': { color: '#94a3b8' }
+                }}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                fullWidth
+                size="small"
+                label="Programme & Year"
+                value={currentPerson.roleLabel || ''}
+                onChange={(e) => handleUpdateActiveField('roleLabel', e.target.value)}
+                sx={{
+                  '& .MuiInputBase-root': { color: 'white', bgcolor: '#0f172a' },
+                  '& .MuiInputLabel-root': { color: '#94a3b8' }
+                }}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                fullWidth
+                size="small"
+                label="Date of Birth (YYYY/MM/DD)"
+                value={currentPerson.dob || ''}
+                onChange={(e) => handleUpdateActiveField('dob', e.target.value)}
+                helperText="Leave blank if unverified"
+                FormHelperTextProps={{ sx: { color: '#64748b' } }}
+                sx={{
+                  '& .MuiInputBase-root': { color: 'white', bgcolor: '#0f172a' },
+                  '& .MuiInputLabel-root': { color: '#94a3b8' }
+                }}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                fullWidth
+                size="small"
+                label="Blood Group"
+                value={currentPerson.bloodGroup || ''}
+                onChange={(e) => handleUpdateActiveField('bloodGroup', e.target.value)}
+                helperText="Leave blank if unverified"
+                FormHelperTextProps={{ sx: { color: '#64748b' } }}
+                sx={{
+                  '& .MuiInputBase-root': { color: 'white', bgcolor: '#0f172a' },
+                  '& .MuiInputLabel-root': { color: '#94a3b8' }
+                }}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                fullWidth
+                size="small"
+                label="Contact Number"
+                value={currentPerson.contactNo || ''}
+                onChange={(e) => handleUpdateActiveField('contactNo', e.target.value)}
+                sx={{
+                  '& .MuiInputBase-root': { color: 'white', bgcolor: '#0f172a' },
+                  '& .MuiInputLabel-root': { color: '#94a3b8' }
+                }}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                fullWidth
+                size="small"
+                label="Emergency Contact"
+                value={currentPerson.emergencyContact || ''}
+                onChange={(e) => handleUpdateActiveField('emergencyContact', e.target.value)}
+                sx={{
+                  '& .MuiInputBase-root': { color: 'white', bgcolor: '#0f172a' },
+                  '& .MuiInputLabel-root': { color: '#94a3b8' }
+                }}
+              />
+            </Grid>
+            <Grid size={{ xs: 12 }}>
+              <TextField
+                fullWidth
+                size="small"
+                label="Identification Mark"
+                value={currentPerson.identificationMark || ''}
+                onChange={(e) => handleUpdateActiveField('identificationMark', e.target.value)}
+                helperText="Leave blank if none verified"
+                FormHelperTextProps={{ sx: { color: '#64748b' } }}
+                sx={{
+                  '& .MuiInputBase-root': { color: 'white', bgcolor: '#0f172a' },
+                  '& .MuiInputLabel-root': { color: '#94a3b8' }
+                }}
+              />
+            </Grid>
+            <Grid size={{ xs: 12 }}>
+              <TextField
+                fullWidth
+                size="small"
+                multiline
+                rows={2}
+                label="Permanent Address"
+                value={currentPerson.address || ''}
+                onChange={(e) => handleUpdateActiveField('address', e.target.value)}
+                helperText="Leave blank if unverified"
+                FormHelperTextProps={{ sx: { color: '#64748b' } }}
+                sx={{
+                  '& .MuiInputBase-root': { color: 'white', bgcolor: '#0f172a' },
+                  '& .MuiInputLabel-root': { color: '#94a3b8' }
+                }}
+              />
+            </Grid>
+          </Grid>
+        </DialogContent>
+
+        <DialogActions sx={{ p: 2.5, borderTop: '1px solid #334155' }}>
+          <Button
+            variant="contained"
+            onClick={() => setIsReviewOpen(false)}
+            sx={{ bgcolor: '#0284c7', color: 'white', fontWeight: 700, px: 3 }}
+          >
+            Done &amp; Update Card Preview
+          </Button>
         </DialogActions>
       </Dialog>
 

@@ -429,7 +429,7 @@ const SuperAdminDashboard = () => {
                                                     {uniSummary?.totalEnrolledStudents ?? 0}
                                                 </Typography>
                                                 <Chip
-                                                    label="Across All Degrees & Years"
+                                                    label={`Active CAY (${uniSummary?.activeAcademicYear || stats?.activeAcademicYear || '2026-2027'})`}
                                                     size="small"
                                                     sx={{ bgcolor: '#f3e8ff', color: '#6b21a8', fontWeight: 700, fontSize: '0.72rem' }}
                                                 />
@@ -778,7 +778,7 @@ const SuperAdminDashboard = () => {
                                                         gap: 1.2,
                                                         mb: 1.5
                                                     }}>
-                                                        {/* Faculty Pill */}
+                                                        {/* Staff Pill */}
                                                         <Box sx={{
                                                             bgcolor: '#ffffff',
                                                             p: 1.2,
@@ -787,10 +787,10 @@ const SuperAdminDashboard = () => {
                                                             boxShadow: '0 2px 6px rgba(0, 0, 0, 0.12)'
                                                         }}>
                                                             <Typography variant="h6" fontWeight="800" sx={{ color: '#0f172a', lineHeight: 1.1 }}>
-                                                                {dept.totalFaculty}
+                                                                {dept.totalStaff ?? dept.totalFaculty ?? 0}
                                                             </Typography>
                                                             <Typography variant="caption" sx={{ color: '#64748b', fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase' }}>
-                                                                Faculty
+                                                                Total Staff
                                                             </Typography>
                                                         </Box>
 
@@ -1132,14 +1132,14 @@ const SuperAdminDashboard = () => {
                                                     <PeopleIcon fontSize="small" />
                                                 </Avatar>
                                                 <Typography variant="body2" color="text.secondary" fontWeight="600">
-                                                    Total Teaching Faculty
+                                                    Total Staff
                                                 </Typography>
                                             </Box>
                                             <Typography variant="h4" fontWeight="800" sx={{ color: '#0d1b4c' }}>
-                                                {deptDetail?.totalFaculty ?? 0}
+                                                {deptDetail?.totalStaff ?? ((deptDetail?.regularFaculty ?? 0) + (deptDetail?.contractFaculty ?? 0) + (deptDetail?.nonTeachingStaff ?? 0))}
                                             </Typography>
                                             <Typography variant="caption" color="text.secondary">
-                                                {deptDetail?.phds ?? 0} Ph.D. Holders • {deptDetail?.professors ?? 0} Professors
+                                                {(deptDetail?.regularFaculty ?? 0) + (deptDetail?.contractFaculty ?? 0)} Teaching • {deptDetail?.nonTeachingStaff ?? 0} Non-Teaching • {deptDetail?.phds ?? 0} Ph.D.
                                             </Typography>
                                         </Card>
                                     </Grid>

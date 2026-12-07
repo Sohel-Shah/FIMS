@@ -20,7 +20,11 @@ import AssessmentIcon from '@mui/icons-material/Assessment';
 import ClearIcon from '@mui/icons-material/Clear';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import VisibilityIcon from '@mui/icons-material/Visibility';
+import CloudUploadIcon from '@mui/icons-material/CloudUpload';
+import FileDownloadIcon from '@mui/icons-material/FileDownload';
+import RateReviewIcon from '@mui/icons-material/RateReview';
 import axios from 'axios';
+import * as XLSX from 'xlsx';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import type { RootState } from '../../store/store';
@@ -28,6 +32,8 @@ import StudentAcademicsDialog from './StudentAcademicsDialog';
 import StudentDetailDrawer from '../../components/StudentDetailDrawer';
 import StudentAdmissionOptionsModal from '../../components/StudentAdmissionOptionsModal';
 import ChangePasswordDialog from '../../components/ChangePasswordDialog';
+import StudentBulkUploadModal from '../../components/StudentBulkUploadModal';
+import StudentChangeRequestsDialog from '../../components/StudentChangeRequestsDialog';
 import {
   getBranchLabel,
   groupStudents,
@@ -55,9 +61,10 @@ const STATUS_OPTIONS = ["All Statuses", "Active", "Inactive", "Graduated", "Term
 const FORM_STATUS_OPTIONS = ["Active", "Graduated", "Dropped", "Migrated"];
 
 const formatDivisionBadge = (division?: string | null) => {
-  if (!division) return '-';
+  if (!division) return '—';
   const d = division.trim();
-  if (d.toUpperCase().startsWith('DIV')) return d;
+  if (!d || d === '-' || d === '—') return '—';
+  if (d.toUpperCase().startsWith('DIV')) return d.replace(/^div/i, 'Div');
   return `Div ${d}`;
 };
 
@@ -96,6 +103,10 @@ const StudentDirectory = () => {
   // Admission Options modal state
   const [admissionOptionsOpen, setAdmissionOptionsOpen] = useState(false);
 
+  // Bulk Upload & Change Requests modal states
+  const [bulkUploadOpen, setBulkUploadOpen] = useState(false);
+  const [changeRequestsOpen, setChangeRequestsOpen] = useState(false);
+
   // Full Profile Drawer state
   const [selectedProfileStudentId, setSelectedProfileStudentId] = useState<string | null>(null);
 
@@ -121,11 +132,19 @@ const StudentDirectory = () => {
 
   const initialForm = {
     email: '', prn: '', firstName: '', middleName: '', lastName: '',
-    gender: '', contactNo: '', personalEmail: '',
-    department: 'Computer Engineering', program: '', admissionYear: getAcademicYears()[0],
+    gender: '', dob: '', contactNo: '', personalEmail: '',
+    department: 'Mechanical Engineering', program: '', admissionYear: getAcademicYears()[0],
     currentYear: 'First Year', division: 'Div I', semester: '1',
     admissionType: 'Regular', status: 'Active', dateOfAdmission: '',
-    facultyAdvisorId: ''
+    facultyAdvisorId: '',
+    nameDevnagari: '', motherName: '', bloodGroup: '', abcId: '', antiRaggingRefNo: '',
+    category: 'Open', caste: '', religion: 'Hindu', seatType: 'GOPEN', quota: 'CAP', annualIncome: '',
+    nationality: 'Indian', region: 'Urban', maritalStatus: 'Unmarried',
+    address: '', addressTaluka: '', addressDistrict: '', addressState: 'Maharashtra', addressPin: '',
+    guardianName: '', guardianContact: '',
+    entranceExamName: 'MHT-CET', entranceExamScore: '', entranceRank: '',
+    birthPlaceCity: '', birthPlaceState: 'Maharashtra', motherTongue: 'Marathi', identificationMark: '',
+    dateOfLeaving: ''
   };
   const [formData, setFormData] = useState(initialForm);
 
@@ -268,13 +287,42 @@ const StudentDirectory = () => {
     setFormData({
       email: row.user?.email || '',
       prn: row.prn || '', firstName: row.firstName || '', middleName: row.middleName || '', lastName: row.lastName || '',
-      gender: row.gender || '', contactNo: row.contactNo || '', personalEmail: row.personalEmail || '',
-      department: row.department || 'Computer Engineering', program: row.program || '',
+      gender: row.gender || '', dob: row.dob ? row.dob.split('T')[0] : '', contactNo: row.contactNo || '', personalEmail: row.personalEmail || '',
+      department: row.department || 'Mechanical Engineering', program: row.program || '',
       admissionYear: row.admissionYear || getAcademicYears()[0], currentYear: row.currentYear || 'First Year',
-      division: row.division || 'A', semester: row.semester ? String(row.semester) : '1',
+      division: row.division || 'Div I', semester: row.semester ? String(row.semester) : '1',
       admissionType: row.admissionType || 'Regular', status: row.status || 'Active',
       dateOfAdmission: row.dateOfAdmission ? row.dateOfAdmission.split('T')[0] : '',
-      facultyAdvisorId: row.facultyAdvisorId || ''
+      facultyAdvisorId: row.facultyAdvisorId || '',
+      nameDevnagari: row.nameDevnagari || '',
+      motherName: row.motherName || '',
+      bloodGroup: row.bloodGroup || '',
+      abcId: row.abcId || '',
+      antiRaggingRefNo: row.antiRaggingRefNo || '',
+      category: row.category || 'Open',
+      caste: row.caste || '',
+      religion: row.religion || 'Hindu',
+      seatType: row.seatType || 'GOPEN',
+      quota: row.quota || 'CAP',
+      annualIncome: row.annualIncome ? String(row.annualIncome) : '',
+      nationality: row.nationality || 'Indian',
+      region: row.region || 'Urban',
+      maritalStatus: row.maritalStatus || 'Unmarried',
+      address: row.address || '',
+      addressTaluka: row.addressTaluka || '',
+      addressDistrict: row.addressDistrict || '',
+      addressState: row.addressState || 'Maharashtra',
+      addressPin: row.addressPin || '',
+      guardianName: row.guardianName || '',
+      guardianContact: row.guardianContact || '',
+      entranceExamName: row.entranceExamName || 'MHT-CET',
+      entranceExamScore: row.entranceExamScore != null ? String(row.entranceExamScore) : '',
+      entranceRank: row.entranceRank != null ? String(row.entranceRank) : '',
+      birthPlaceCity: row.birthPlaceCity || '',
+      birthPlaceState: row.birthPlaceState || 'Maharashtra',
+      motherTongue: row.motherTongue || 'Marathi',
+      identificationMark: row.identificationMark || '',
+      dateOfLeaving: row.dateOfLeaving ? row.dateOfLeaving.split('T')[0] : ''
     });
     setOpen(true);
   };
@@ -282,13 +330,70 @@ const StudentDirectory = () => {
   const handleOpenPasswordReset = (student: any) => {
     setPasswordTargetStudent({
       id: student.id,
+      studentId: student.id,
+      prn: student.prn,
       userId: student.userId || student.user?.id,
       name: `${student.firstName} ${student.lastName}`,
       email: student.user?.email || student.personalEmail,
       department: student.department,
-      empId: student.prn
+      empId: student.prn,
+      role: 'STUDENT'
     });
     setPasswordDialogOpen(true);
+  };
+
+  const handleExportToExcel = () => {
+    if (!filteredStudents || filteredStudents.length === 0) {
+      alert('No students to export.');
+      return;
+    }
+    const exportRows = filteredStudents.map((s) => ({
+      "PRN": s.prn,
+      "First Name": s.firstName,
+      "Middle Name": s.middleName || "",
+      "Last Name": s.lastName,
+      "Name in Devnagari": s.nameDevnagari || "",
+      "Mother Name": s.motherName || "",
+      "Gender": s.gender || "",
+      "Date of Birth": s.dob ? new Date(s.dob).toLocaleDateString() : "",
+      "Blood Group": s.bloodGroup || "",
+      "Contact Number": s.contactNo || "",
+      "Personal Email": s.personalEmail || "",
+      "Login Email": s.user?.email || "",
+      "Department": s.department || "",
+      "Program": s.program || "",
+      "Admission Year": s.admissionYear || "",
+      "Current Year": s.currentYear || "",
+      "Division": s.division || "",
+      "Semester": s.semester || "",
+      "Admission Type": s.admissionType || "",
+      "Quota": s.quota || "",
+      "Category": s.category || "",
+      "Caste": s.caste || "",
+      "Religion": s.religion || "",
+      "Seat Type": s.seatType || "",
+      "Annual Income": s.annualIncome || "",
+      "Permanent Address": s.address || "",
+      "Taluka": s.addressTaluka || "",
+      "District": s.addressDistrict || "",
+      "State": s.addressState || "",
+      "PIN": s.addressPin || "",
+      "Guardian Name": s.guardianName || "",
+      "Guardian Contact": s.guardianContact || "",
+      "Entrance Exam": s.entranceExamName || "",
+      "Entrance Score": s.entranceExamScore != null ? s.entranceExamScore : "",
+      "Entrance Rank": s.entranceRank != null ? s.entranceRank : "",
+      "ABC ID": s.abcId || "",
+      "Anti Ragging Ref": s.antiRaggingRefNo || "",
+      "Identification Mark": s.identificationMark || "",
+      "Status": s.status || "Active",
+      "Faculty Advisor": s.facultyAdvisor ? `${s.facultyAdvisor.firstName} ${s.facultyAdvisor.lastName}` : "Unassigned"
+    }));
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(exportRows);
+    XLSX.utils.book_append_sheet(wb, ws, "Students");
+    XLSX.writeFile(wb, `COEP_Students_${selectedDept.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.xlsx`);
   };
 
   const resetForm = () => {
@@ -455,12 +560,70 @@ const StudentDirectory = () => {
 
         <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', flexWrap: 'wrap' }}>
           <Chip
+            label={`Academic Year: ${selectedAcademicYear}`}
+            variant="outlined"
+            sx={{
+              fontWeight: 700,
+              height: 36,
+              px: 1,
+              bgcolor: '#fff7ed',
+              borderColor: '#fed7aa',
+              color: '#9a3412'
+            }}
+          />
+          <Chip
             label={`${filteredStudents.length} Students Found`}
             color="primary"
             variant="outlined"
             sx={{ fontWeight: 'bold', height: 36, px: 1 }}
           />
 
+          <Button
+            variant="outlined"
+            color="secondary"
+            startIcon={<RateReviewIcon />}
+            onClick={() => setChangeRequestsOpen(true)}
+            sx={{
+              height: 40,
+              textTransform: 'none',
+              fontWeight: 700,
+              borderRadius: 1.5
+            }}
+          >
+            Change Requests
+          </Button>
+
+          <Button
+            variant="outlined"
+            color="success"
+            startIcon={<FileDownloadIcon />}
+            onClick={handleExportToExcel}
+            sx={{
+              height: 40,
+              textTransform: 'none',
+              fontWeight: 600,
+              borderRadius: 1.5
+            }}
+          >
+            Export to Excel
+          </Button>
+
+          <Button
+            variant="contained"
+            color="secondary"
+            startIcon={<CloudUploadIcon />}
+            onClick={() => setBulkUploadOpen(true)}
+            sx={{
+              height: 40,
+              textTransform: 'none',
+              fontWeight: 700,
+              borderRadius: 1.5,
+              bgcolor: '#088395',
+              '&:hover': { bgcolor: '#0a4d68' }
+            }}
+          >
+            Bulk Excel Upload
+          </Button>
 
           <Button
             variant="outlined"
@@ -758,7 +921,7 @@ const StudentDirectory = () => {
               <TableCell><strong>Name</strong></TableCell>
               <TableCell><strong>Department / Program</strong></TableCell>
               <TableCell><strong>Year</strong></TableCell>
-              <TableCell><strong>Division</strong></TableCell>
+              <TableCell><strong>DIV</strong></TableCell>
               <TableCell><strong>Admission</strong></TableCell>
               <TableCell><strong>Status</strong></TableCell>
               <TableCell><strong>Faculty Advisor</strong></TableCell>
@@ -825,7 +988,7 @@ const StudentDirectory = () => {
                           sx={{ fontSize: '0.75rem', height: 24, fontWeight: 500, borderColor: '#94a3b8', color: '#1e293b' }}
                         />
                       ) : (
-                        <Typography variant="caption" color="text.secondary">-</Typography>
+                        <Typography variant="caption" color="text.secondary">—</Typography>
                       )}
                     </TableCell>
 
@@ -848,8 +1011,8 @@ const StudentDirectory = () => {
                           row.status === 'Active'
                             ? 'success'
                             : row.status === 'Graduated'
-                            ? 'info'
-                            : 'default'
+                              ? 'info'
+                              : 'default'
                         }
                         variant="outlined"
                         sx={{ fontSize: '0.75rem', height: 22, fontWeight: 600 }}
@@ -1256,6 +1419,276 @@ const StudentDirectory = () => {
                 ))}
               </TextField>
             </Grid>
+
+            {/* Official Admission & Demographic Details */}
+            <Grid size={{ xs: 12 }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#0a4d68', mt: 1, borderTop: '1px solid #e2e8f0', pt: 1.5 }}>
+                Official Admission, Identity & Demographic Details
+              </Typography>
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <TextField
+                label="Full Name in Devnagari (Marathi)"
+                fullWidth
+                name="nameDevnagari"
+                value={formData.nameDevnagari}
+                onChange={handleChange}
+                placeholder="उदा. राहुल प्रकाश पाटील"
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <TextField
+                label="Mother's Name"
+                fullWidth
+                name="motherName"
+                value={formData.motherName}
+                onChange={handleChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <TextField
+                label="Date of Birth"
+                type="date"
+                fullWidth
+                name="dob"
+                value={formData.dob}
+                onChange={handleChange}
+                InputLabelProps={{ shrink: true }}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 3 }}>
+              <TextField
+                select
+                label="Blood Group"
+                fullWidth
+                name="bloodGroup"
+                value={formData.bloodGroup}
+                onChange={handleChange}
+              >
+                <MenuItem value="">Select</MenuItem>
+                {["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((bg) => (
+                  <MenuItem key={bg} value={bg}>{bg}</MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 3 }}>
+              <TextField
+                label="Mother Tongue"
+                fullWidth
+                name="motherTongue"
+                value={formData.motherTongue}
+                onChange={handleChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 3 }}>
+              <TextField
+                label="Birthplace City"
+                fullWidth
+                name="birthPlaceCity"
+                value={formData.birthPlaceCity}
+                onChange={handleChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 3 }}>
+              <TextField
+                label="Birthplace State"
+                fullWidth
+                name="birthPlaceState"
+                value={formData.birthPlaceState}
+                onChange={handleChange}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 3 }}>
+              <TextField
+                select
+                label="Category"
+                fullWidth
+                name="category"
+                value={formData.category}
+                onChange={handleChange}
+              >
+                {["Open", "OBC", "SC", "ST", "EWS", "VJNT", "NT-A", "NT-B", "NT-C", "NT-D", "SBC", "SEBC"].map((c) => (
+                  <MenuItem key={c} value={c}>{c}</MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 3 }}>
+              <TextField
+                label="Caste / Sub-caste"
+                fullWidth
+                name="caste"
+                value={formData.caste}
+                onChange={handleChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 3 }}>
+              <TextField
+                label="Religion"
+                fullWidth
+                name="religion"
+                value={formData.religion}
+                onChange={handleChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 3 }}>
+              <TextField
+                label="Seat Type"
+                fullWidth
+                name="seatType"
+                value={formData.seatType}
+                onChange={handleChange}
+                placeholder="e.g. GOPEN, GOBC, TFWS"
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <TextField
+                label="Quota"
+                fullWidth
+                name="quota"
+                value={formData.quota}
+                onChange={handleChange}
+                placeholder="CAP, Management, Supernumerary"
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <TextField
+                label="Annual Family Income (₹)"
+                fullWidth
+                name="annualIncome"
+                value={formData.annualIncome}
+                onChange={handleChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <TextField
+                label="Identification Mark"
+                fullWidth
+                name="identificationMark"
+                value={formData.identificationMark}
+                onChange={handleChange}
+              />
+            </Grid>
+
+            {/* Address & Guardian Contact */}
+            <Grid size={{ xs: 12 }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#0a4d68', mt: 1, borderTop: '1px solid #e2e8f0', pt: 1.5 }}>
+                Permanent Address & Guardian Information
+              </Typography>
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                label="Permanent Address"
+                fullWidth
+                name="address"
+                value={formData.address}
+                onChange={handleChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 2 }}>
+              <TextField
+                label="Taluka"
+                fullWidth
+                name="addressTaluka"
+                value={formData.addressTaluka}
+                onChange={handleChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 2 }}>
+              <TextField
+                label="District"
+                fullWidth
+                name="addressDistrict"
+                value={formData.addressDistrict}
+                onChange={handleChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 2 }}>
+              <TextField
+                label="PIN Code"
+                fullWidth
+                name="addressPin"
+                value={formData.addressPin}
+                onChange={handleChange}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                label="Guardian / Parent Name"
+                fullWidth
+                name="guardianName"
+                value={formData.guardianName}
+                onChange={handleChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                label="Guardian / Parent Contact"
+                fullWidth
+                name="guardianContact"
+                value={formData.guardianContact}
+                onChange={handleChange}
+              />
+            </Grid>
+
+            {/* Entrance Exam & Regulatory Identifiers */}
+            <Grid size={{ xs: 12 }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#0a4d68', mt: 1, borderTop: '1px solid #e2e8f0', pt: 1.5 }}>
+                Entrance Exam & Regulatory Identifiers
+              </Typography>
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <TextField
+                label="Entrance Exam Name"
+                fullWidth
+                name="entranceExamName"
+                value={formData.entranceExamName}
+                onChange={handleChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <TextField
+                label="Entrance Exam Score"
+                fullWidth
+                name="entranceExamScore"
+                value={formData.entranceExamScore}
+                onChange={handleChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 4 }}>
+              <TextField
+                label="State / All India Rank"
+                fullWidth
+                name="entranceRank"
+                value={formData.entranceRank}
+                onChange={handleChange}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                label="Academic Bank of Credits (ABC ID)"
+                fullWidth
+                name="abcId"
+                value={formData.abcId}
+                onChange={handleChange}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                label="Anti-Ragging Reference Number"
+                fullWidth
+                name="antiRaggingRefNo"
+                value={formData.antiRaggingRefNo}
+                onChange={handleChange}
+              />
+            </Grid>
           </Grid>
         </DialogContent>
         <DialogActions sx={{ p: 2.5 }}>
@@ -1301,6 +1734,20 @@ const StudentDirectory = () => {
         open={Boolean(selectedProfileStudentId)}
         studentId={selectedProfileStudentId}
         onClose={() => setSelectedProfileStudentId(null)}
+      />
+
+      {/* BULK EXCEL UPLOAD MODAL */}
+      <StudentBulkUploadModal
+        open={bulkUploadOpen}
+        onClose={() => setBulkUploadOpen(false)}
+        onSuccess={fetchStudents}
+      />
+
+      {/* STUDENT PROFILE CORRECTION & CHANGE REQUESTS DIALOG */}
+      <StudentChangeRequestsDialog
+        open={changeRequestsOpen}
+        onClose={() => setChangeRequestsOpen(false)}
+        onUpdate={fetchStudents}
       />
 
 

@@ -1513,32 +1513,89 @@ export const getDepartmentSummary = async (req: AuthRequest, res: Response) => {
       const d = (p.designation || '').toLowerCase();
       return (
         d.includes('non-teaching') ||
+        d.includes('non teaching') ||
         d.includes('lab assistant') ||
+        d.includes('laboratory assistant') ||
         d.includes('technical') ||
         d.includes('system admin') ||
         d.includes('librar') ||
         d.includes('infra') ||
+        d.includes('storekeeper') ||
+        d.includes('store keeper') ||
         d.includes('clerk') ||
+        d.includes('cleark') ||
         d.includes('attendant') ||
         d.includes('peon') ||
+        d.includes('helper') ||
         (!d.includes('professor') && ['Administration', 'Library Services', 'Estate Office'].includes(p.department))
       );
     };
 
-    // 1. Fetch all data in parallel
-    const [allProfiles, allStudents, allLabs, allPrograms, allHodAuthorities] = await Promise.all([
+    // Resolve active CAY from Central Academic Year Management (fallback to date-based CAY)
+    let activeCay = getCurrentAcademicYear();
+    try {
+      const activeYearRec = await prisma.academicYear.findFirst({
+        where: { isActive: true },
+        select: { year: true }
+      });
+      if (activeYearRec?.year) activeCay = activeYearRec.year;
+    } catch { }
+
+    const cayMatch = String(activeCay || '').match(/(\d{4})/);
+    const cayStartYear = cayMatch ? parseInt(cayMatch[1], 10) : new Date().getFullYear();
+    const cayYearStart = new Date(`${cayStartYear}-06-01`);
+    const cayYearEnd = new Date(`${cayStartYear + 1}-05-31`);
+
+    // 1. Fetch CAY-scoped faculty, students, labs, programs, and HOD authorities in parallel
+    const [rawProfiles, rawStudents, rawLabs, allPrograms, allHodAuthorities] = await Promise.all([
       prisma.facultyProfile.findMany({
-        include: { qualifications: true },
+        where: {
+          AND: [
+            { dateOfJoining: { lte: cayYearEnd } },
+            {
+              OR: [
+                { dateOfLeaving: null },
+                { dateOfLeaving: { gte: cayYearStart } }
+              ]
+            }
+          ]
+        },
+        include: {
+          qualifications: true,
+          user: { select: { email: true } },
+          _count: {
+            select: {
+              publications: true,
+              projects: true,
+              patents: true,
+              events: true,
+              awards: true
+            }
+          }
+        },
         orderBy: [{ isHOD: 'desc' }, { firstName: 'asc' }]
       }),
       prisma.studentProfile.findMany({
-        select: { id: true, department: true, program: true, currentYear: true, status: true }
+        where: {
+          status: { notIn: ['Dropped', 'Terminated', 'Migrated', 'Graduated'] }
+        },
+        select: {
+          id: true,
+          prn: true,
+          department: true,
+          program: true,
+          admissionYear: true,
+          admissionType: true,
+          currentYear: true,
+          status: true
+        }
       }),
       prisma.laboratory.findMany({
         select: {
           id: true,
           name: true,
           department: true,
+          academicYear: true,
           link: true,
           _count: { select: { equipment: true } }
         },
@@ -1558,12 +1615,130 @@ export const getDepartmentSummary = async (req: AuthRequest, res: Response) => {
       })
     ]);
 
-    // 2. University Summary Numbers
+    // Deduplicate faculty profiles identically to Faculty Directory (preferring real institutional email/empId)
+    const isGeneratedEmail = (email?: string) => {
+      const e = String(email || '').trim().toLowerCase();
+      return !e || /^emp-\d+/i.test(e) || e.endsWith('@fims.local');
+    };
+    const isGeneratedEmpId = (empId?: string) => {
+      const id = String(empId || '').trim();
+      return !id || /^EMP-\d+/i.test(id);
+    };
+    const scoreProfile = (p: any) => {
+      let score = 0;
+      if (!isGeneratedEmail(p.user?.email)) score += 10;
+      if (!isGeneratedEmpId(p.empId)) score += 5;
+      if (p.photoUrl) score += 3;
+      if (p.isHOD) score += 2;
+      if (p._count) {
+        score += Object.values(p._count).reduce((sum: number, v: any) => sum + (Number(v) || 0), 0);
+      }
+      return score;
+    };
+
+    const allProfiles: any[] = [];
+    const byNameDept = new Map<string, number[]>();
+    const byEmail = new Map<string, number>();
+    const byEmpId = new Map<string, number>();
+
+    for (const prof of rawProfiles) {
+      if (!prof) continue;
+      const normName = `${prof.firstName || ''} ${prof.lastName || ''}`.trim().toLowerCase().replace(/\s+/g, ' ');
+      const normDept = String(prof.department || '').trim().toLowerCase();
+      const normEmail = String(prof.user?.email || '').trim().toLowerCase();
+      const normEmpId = String(prof.empId || '').trim().toUpperCase();
+
+      let dupIdx: number | undefined;
+      if (normEmail && byEmail.has(normEmail)) {
+        dupIdx = byEmail.get(normEmail);
+      } else if (normEmpId && !isGeneratedEmpId(normEmpId) && byEmpId.has(normEmpId)) {
+        dupIdx = byEmpId.get(normEmpId);
+      } else if (normName) {
+        const nameDeptKey = `${normName}::${normDept}`;
+        const candidates = byNameDept.get(nameDeptKey) || [];
+        for (const idx of candidates) {
+          const existing = allProfiles[idx];
+          const bothRealDistinctEmails =
+            !isGeneratedEmail(existing.user?.email) &&
+            !isGeneratedEmail(prof.user?.email) &&
+            String(existing.user?.email || '').trim().toLowerCase() !== normEmail;
+          const bothRealDistinctEmpIds =
+            !isGeneratedEmpId(existing.empId) &&
+            !isGeneratedEmpId(prof.empId) &&
+            String(existing.empId || '').trim().toUpperCase() !== normEmpId;
+          if (!bothRealDistinctEmails && !bothRealDistinctEmpIds) {
+            dupIdx = idx;
+            break;
+          }
+        }
+      }
+
+      if (dupIdx !== undefined) {
+        if (scoreProfile(prof) > scoreProfile(allProfiles[dupIdx])) {
+          allProfiles[dupIdx] = prof;
+        }
+        continue;
+      }
+
+      const newIdx = allProfiles.length;
+      allProfiles.push(prof);
+      if (normEmail) byEmail.set(normEmail, newIdx);
+      if (normEmpId && !isGeneratedEmpId(normEmpId)) byEmpId.set(normEmpId, newIdx);
+      if (normName) {
+        const nameDeptKey = `${normName}::${normDept}`;
+        byNameDept.set(nameDeptKey, [...(byNameDept.get(nameDeptKey) || []), newIdx]);
+      }
+    }
+
+    // Filter students strictly to active CAY and deduplicate by PRN
+    const seenStudentPrns = new Set<string>();
+    const allStudents = rawStudents.filter((s: any) => {
+      const prnKey = String(s.prn || s.id || '').trim().toLowerCase();
+      if (prnKey) {
+        if (seenStudentPrns.has(prnKey)) return false;
+        seenStudentPrns.add(prnKey);
+      }
+      if (s.admissionYear) {
+        const yearLabel = computeYearLabel(s.admissionYear, s.admissionType, activeCay);
+        if (yearLabel === 'Not Yet Admitted' || yearLabel === 'Graduated') {
+          return false;
+        }
+        const progLower = String(s.program || '').toLowerCase();
+        const isPg = progLower.includes('m.tech') || progLower.includes('mtech') || progLower.includes('master');
+        if (isPg) {
+          const admitMatch = String(s.admissionYear).match(/(\d{4})/);
+          if (admitMatch) {
+            const elapsed = cayStartYear - parseInt(admitMatch[1], 10);
+            if (elapsed < 0 || elapsed >= 2) return false;
+          }
+        }
+      }
+      return true;
+    });
+
+    // Filter labs strictly to active CAY (or unset academicYear) and deduplicate by name + department
+    const seenLabKeys = new Set<string>();
+    const allLabs = rawLabs.filter((l: any) => {
+      if (l.academicYear) {
+        const labMatch = String(l.academicYear).match(/(\d{4})/);
+        if (labMatch && parseInt(labMatch[1], 10) !== cayStartYear) {
+          return false;
+        }
+      }
+      const key = `${String(l.department || '').trim().toLowerCase()}::${String(l.name || '').trim().toLowerCase()}`;
+      if (seenLabKeys.has(key)) return false;
+      seenLabKeys.add(key);
+      return true;
+    });
+
+    // 2. University Summary Numbers (CAY, deduplicated, mutually exclusive Regular/Contractual/Non-Teaching)
     const totalDepartments = ALL_DEPARTMENTS.length;
-    const totalFaculty = allProfiles.length;
-    const totalRegularFaculty = allProfiles.filter(p => p.natureOfAssociation === 'Regular').length;
-    const totalContractFaculty = allProfiles.filter(p => p.natureOfAssociation !== 'Regular').length;
     const totalNonTeachingStaff = allProfiles.filter(isNonTeaching).length;
+    const teachingProfiles = allProfiles.filter(p => !isNonTeaching(p));
+    const totalRegularFaculty = teachingProfiles.filter(p => p.natureOfAssociation === 'Regular').length;
+    const totalContractFaculty = teachingProfiles.filter(p => p.natureOfAssociation !== 'Regular').length;
+    const totalFaculty = totalRegularFaculty + totalContractFaculty;
+    const totalStaff = totalRegularFaculty + totalContractFaculty + totalNonTeachingStaff;
     const totalEnrolledStudents = allStudents.length;
     const totalLabs = allLabs.length;
 
@@ -1629,19 +1804,26 @@ export const getDepartmentSummary = async (req: AuthRequest, res: Response) => {
       };
     };
 
-    // 3. Compute per-department cards summary
+    // 3. Compute per-department cards summary (CAY & deduplicated)
     const departmentCards = ALL_DEPARTMENTS.map(deptName => {
       const deptProfiles = allProfiles.filter(p => p.department?.toLowerCase() === deptName.toLowerCase());
       const deptStudents = allStudents.filter(s => s.department?.toLowerCase() === deptName.toLowerCase());
       const deptLabs = allLabs.filter(l => l.department?.toLowerCase() === deptName.toLowerCase());
       const deptBranches = allPrograms.filter(pr => pr.department?.toLowerCase() === deptName.toLowerCase());
 
+      const deptNonTeaching = deptProfiles.filter(isNonTeaching).length;
+      const deptTeaching = deptProfiles.filter(p => !isNonTeaching(p));
+      const deptRegular = deptTeaching.filter(p => p.natureOfAssociation === 'Regular').length;
+      const deptContract = deptTeaching.filter(p => p.natureOfAssociation !== 'Regular').length;
+      const deptTotalStaff = deptRegular + deptContract + deptNonTeaching;
+
       return {
         name: deptName,
-        totalFaculty: deptProfiles.length,
-        regularFaculty: deptProfiles.filter(p => p.natureOfAssociation === 'Regular').length,
-        contractFaculty: deptProfiles.filter(p => p.natureOfAssociation !== 'Regular').length,
-        nonTeachingStaff: deptProfiles.filter(isNonTeaching).length,
+        totalFaculty: deptRegular + deptContract,
+        totalStaff: deptTotalStaff,
+        regularFaculty: deptRegular,
+        contractFaculty: deptContract,
+        nonTeachingStaff: deptNonTeaching,
         totalStudents: deptStudents.length,
         totalLabs: deptLabs.length,
         totalBranches: deptBranches.length,
@@ -1675,10 +1857,14 @@ export const getDepartmentSummary = async (req: AuthRequest, res: Response) => {
     activeProfiles.forEach(p => {
       if (isNonTeaching(p)) {
         nonTeaching++;
+      } else {
+        if (p.natureOfAssociation === 'Regular') regular++;
+        else contract++;
       }
+
       const hq = (p.highestQualification || '').toLowerCase();
       const hasPhdInHighest = hq.includes('ph') || hq.includes('doc');
-      const hasPhdInList = (p.qualifications || []).some(q =>
+      const hasPhdInList = (p.qualifications || []).some((q: any) =>
         q.degree && (q.degree.toLowerCase().includes('ph') || q.degree.toLowerCase().includes('doc'))
       );
       if (hasPhdInHighest || hasPhdInList) phds++;
@@ -1687,9 +1873,6 @@ export const getDepartmentSummary = async (req: AuthRequest, res: Response) => {
       if (desig.includes('associate professor')) associateProfs++;
       else if (desig.includes('assistant professor')) assistantProfs++;
       else if (desig.includes('professor') && !desig.includes('assistant') && !desig.includes('associate')) professors++;
-
-      if (p.natureOfAssociation === 'Regular') regular++;
-      else contract++;
     });
 
     // Compute student breakdown per branch for active department
@@ -1727,10 +1910,13 @@ export const getDepartmentSummary = async (req: AuthRequest, res: Response) => {
 
     const stats = {
       department: selectedDept,
-      // University Summary (always included for header or overview)
+      activeAcademicYear: activeCay,
+      // University Summary (always included for header or overview, scoped to CAY)
       universitySummary: {
+        activeAcademicYear: activeCay,
         totalDepartments,
         totalFaculty,
+        totalStaff,
         totalRegularFaculty,
         totalContractFaculty,
         totalNonTeachingStaff,
@@ -1741,9 +1927,11 @@ export const getDepartmentSummary = async (req: AuthRequest, res: Response) => {
       departmentCards,
       // Department Detail metrics
       departmentDetail: {
+        activeAcademicYear: activeCay,
         name: selectedDept,
         hod: getHodInfo(selectedDept, activeProfiles),
-        totalFaculty: activeProfiles.length,
+        totalStaff: regular + contract + nonTeaching,
+        totalFaculty: regular + contract,
         regularFaculty: regular,
         contractFaculty: contract,
         nonTeachingStaff: nonTeaching,
@@ -1920,20 +2108,48 @@ export const getFacultySelfReportData = async (req: AuthRequest, res: Response) 
       faculty: {
         id: profile.id,
         empId: profile.empId,
+        misNo: profile.misNo,
         firstName: profile.firstName,
         middleName: profile.middleName,
         lastName: profile.lastName,
+        spouseName: profile.spouseName,
+        motherName: profile.motherName,
+        gender: profile.gender,
+        caste: profile.caste,
+        maritalStatus: profile.maritalStatus,
+        bloodGroup: profile.bloodGroup,
+        dob: profile.dob,
         department: profile.department,
         designation: profile.designation,
+        areaOfSpecialization: profile.areaOfSpecialization,
         highestQualification: profile.highestQualification,
+        highestQualYear: profile.highestQualYear,
+        initialDateOfJoining: profile.initialDateOfJoining,
         dateOfJoining: profile.dateOfJoining,
+        dateOfJoiningDepartment: profile.dateOfJoiningDepartment,
+        dateOfRetirement: profile.dateOfRetirement,
+        promotionDate: profile.promotionDate,
+        dateDesignatedAsProfessor: profile.dateDesignatedAsProfessor,
+        designationAtJoining: profile.designationAtJoining,
+        payScale: profile.payScale,
+        aicteId: profile.aicteId,
+        dteId: profile.dteId,
+        gpfNo: profile.gpfNo,
+        passportNo: profile.passportNo,
+        epicNo: profile.epicNo,
+        aadharNo: profile.aadharNo,
         panNo: profile.panNo,
         apaarId: profile.apaarId,
         universityEmail: profile.universityEmail || profile.user?.email,
+        gmailAccount: profile.gmailAccount,
+        intercomNo: profile.intercomNo,
         contactNo: profile.contactNo,
         presentAddress: profile.presentAddress,
+        permanentAddress: profile.permanentAddress,
         natureOfAssociation: profile.natureOfAssociation,
-        currentlyAssociated: profile.currentlyAssociated
+        contractType: profile.contractType,
+        currentlyAssociated: profile.currentlyAssociated,
+        dateOfLeaving: profile.dateOfLeaving
       },
       counts: profile._count,
       data: {

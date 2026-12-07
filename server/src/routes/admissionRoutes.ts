@@ -10,6 +10,11 @@ import {
   getSeatMatrix, upsertSeatMatrixRow, deleteSeatMatrixRow,
   getCategoryReport
 } from "../controllers/admissionController";
+import {
+  downloadDemoExcelTemplate,
+  validateStudentExcel,
+  bulkImportStudents
+} from "../controllers/studentController";
 
 const router = Router();
 
@@ -48,5 +53,10 @@ router.post("/seat-matrix", upsertSeatMatrixRow);
 router.delete("/seat-matrix/:id", deleteSeatMatrixRow);
 
 router.get("/reports/category", getCategoryReport);
+
+// Bulk Admission Upload & Template
+router.get("/template/excel", downloadDemoExcelTemplate);
+router.post("/bulk-validate", upload.single("file"), validateStudentExcel);
+router.post("/bulk-import", upload.single("file"), bulkImportStudents);
 
 export default router;

@@ -28,7 +28,7 @@ router.get("/me", protect, async (req: AuthRequest, res: Response) => {
 // OR allows ADMIN/SUPERADMIN to reset any user's password directly (using targetUserId or facultyId)
 router.put("/change-password", protect, async (req: AuthRequest, res: Response) => {
   try {
-    const { currentPassword, newPassword, targetUserId, facultyId } = req.body;
+    const { currentPassword, newPassword, targetUserId, facultyId, studentId, prn } = req.body;
 
     if (!newPassword || newPassword.length < 6) {
       return res.status(400).json({ message: "New password must be at least 6 characters long" });
@@ -37,7 +37,7 @@ router.put("/change-password", protect, async (req: AuthRequest, res: Response) 
     const isElevated = req.user?.role === "SUPERADMIN" || req.user?.role === "ADMIN";
 
     // 1. Admin/Superadmin updating someone else's password
-    if (isElevated && (targetUserId || facultyId)) {
+    if (isElevated && (targetUserId || facultyId || studentId || prn)) {
       let userToUpdateId = targetUserId;
 
       if (!userToUpdateId && facultyId) {
@@ -49,6 +49,22 @@ router.put("/change-password", protect, async (req: AuthRequest, res: Response) 
           return res.status(404).json({ message: "Faculty profile not found" });
         }
         userToUpdateId = profile.userId;
+      }
+
+      if (!userToUpdateId && (studentId || prn)) {
+        const student = await prisma.studentProfile.findFirst({
+          where: {
+            OR: [
+              ...(studentId ? [{ id: studentId }] : []),
+              ...(prn ? [{ prn: String(prn) }] : [])
+            ]
+          },
+          select: { userId: true }
+        });
+        if (!student) {
+          return res.status(404).json({ message: "Student profile not found" });
+        }
+        userToUpdateId = student.userId;
       }
 
       const targetUser = await prisma.user.findUnique({
@@ -110,7 +126,7 @@ router.put("/:id/password", protect, authorize("ADMIN", "SUPERADMIN"), async (re
       return res.status(400).json({ message: "New password must be at least 6 characters long" });
     }
 
-    // Try finding by userId first, then by facultyProfile id
+    // Try finding by userId first, then by facultyProfile id, then by studentProfile id or prn
     let user = await prisma.user.findUnique({ where: { id } });
     if (!user) {
       const profile = await prisma.facultyProfile.findUnique({
@@ -119,6 +135,17 @@ router.put("/:id/password", protect, authorize("ADMIN", "SUPERADMIN"), async (re
       });
       if (profile && profile.user) {
         user = profile.user;
+      }
+    }
+    if (!user) {
+      const student = await prisma.studentProfile.findFirst({
+        where: {
+          OR: [{ id }, { prn: id }]
+        },
+        include: { user: true }
+      });
+      if (student && student.user) {
+        user = student.user;
       }
     }
 

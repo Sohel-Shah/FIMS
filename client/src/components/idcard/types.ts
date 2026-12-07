@@ -20,16 +20,16 @@ export interface IDCardPersonData {
 }
 
 export const formatDateSlash = (dateInput?: string | Date | null): string => {
-  if (!dateInput) return '—';
+  if (!dateInput) return '';
   try {
     const d = new Date(dateInput);
-    if (isNaN(d.getTime())) return String(dateInput);
+    if (isNaN(d.getTime())) return '';
     const yyyy = d.getFullYear();
     const mm = String(d.getMonth() + 1).padStart(2, '0');
     const dd = String(d.getDate()).padStart(2, '0');
     return `${yyyy}/${mm}/${dd}`;
   } catch {
-    return String(dateInput);
+    return '';
   }
 };
 
@@ -52,40 +52,38 @@ export const normalizeStudentToIDCard = (student: any): IDCardPersonData => {
     student.lastName || app.lastName || ''
   ].filter(Boolean);
 
-  const fullName = nameParts.join(' ').trim() || student.name || 'Student Name';
+  const fullName = nameParts.join(' ').trim() || student.name || '';
 
-  // Construct structured address
+  // Construct structured address using only verified student records
   const addrParts = [
     student.address || app.permanentAddress || app.address,
     student.addressTaluka || app.addressTaluka,
     student.addressDistrict || app.addressDistrict || app.district,
-    student.addressState || app.addressState || 'Maharashtra',
+    student.addressState || app.addressState,
     student.addressPin || app.addressPin
   ].filter(Boolean);
 
-  const address = addrParts.length > 0
-    ? addrParts.join(', ')
-    : 'Shivajinagar, Pune 411005, Maharashtra.';
+  const address = addrParts.length > 0 ? addrParts.join(', ') : '';
 
   // Post / Role
-  const degree = student.program || 'B.Tech';
+  const degree = student.program || '';
   const year = student.currentYear ? `(${student.currentYear})` : '';
   const roleLabel = `${degree} Student ${year}`.trim();
 
   return {
     id: student.id || student.prn || '',
     name: fullName,
-    idNumber: student.prn || app.applicationNo || 'N/A',
+    idNumber: student.prn || app.applicationNo || '',
     roleLabel,
-    department: student.department || app.department || 'Engineering',
-    photoUrl: student.photoUrl || app.photoUrl,
+    department: student.department || app.department || '',
+    photoUrl: student.photoUrl || app.photoUrl || undefined,
     address,
     dob: formatDateSlash(student.dob || app.dob),
-    bloodGroup: student.bloodGroup || app.bloodGroup || 'O+',
-    identificationMark: student.identificationMark || app.identificationMark || '-',
-    contactNo: student.contactNo || app.candidateMobile || student.user?.email || '-',
-    email: student.user?.email || student.email || student.personalEmail || app.candidateEmail || 'student@coeptech.ac.in',
-    emergencyContact: student.guardianContact || app.parentMobile || student.contactNo || '020 - 2550 7009',
+    bloodGroup: student.bloodGroup || app.bloodGroup || '',
+    identificationMark: student.identificationMark || app.identificationMark || '',
+    contactNo: student.contactNo || app.candidateMobile || '',
+    email: student.user?.email || student.personalEmail || app.candidateEmail || '',
+    emergencyContact: student.guardianContact || app.parentMobile || '',
     roleType: 'student'
   };
 };

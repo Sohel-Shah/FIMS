@@ -70,10 +70,11 @@ export const IDCardBack: React.FC<IDCardBackProps> = ({ person, scale = 1 }) => 
               fontWeight: 500,
               color: '#111827',
               lineHeight: 1.22,
-              mt: '0.4mm'
+              mt: '0.4mm',
+              minHeight: '3.5mm'
             }}
           >
-            {person.address || 'COEP Technological University, Shivajinagar, Pune 411005, Maharashtra.'}
+            {person.address || ''}
           </Typography>
         </Box>
 
@@ -100,7 +101,7 @@ export const IDCardBack: React.FC<IDCardBackProps> = ({ person, scale = 1 }) => 
               lineHeight: 1.15
             }}
           >
-            {person.identificationMark || '-'}
+            {person.identificationMark || ''}
           </Typography>
         </Box>
 
@@ -128,7 +129,7 @@ export const IDCardBack: React.FC<IDCardBackProps> = ({ person, scale = 1 }) => 
                 lineHeight: 1.15
               }}
             >
-              {person.dob || '—'}
+              {person.dob || ''}
             </Typography>
           </Box>
 
@@ -154,7 +155,7 @@ export const IDCardBack: React.FC<IDCardBackProps> = ({ person, scale = 1 }) => 
                 lineHeight: 1.15
               }}
             >
-              {person.bloodGroup || '—'}
+              {person.bloodGroup || ''}
             </Typography>
           </Box>
         </Box>
@@ -182,7 +183,7 @@ export const IDCardBack: React.FC<IDCardBackProps> = ({ person, scale = 1 }) => 
               lineHeight: 1.15
             }}
           >
-            {person.contactNo || '—'}
+            {person.contactNo || ''}
           </Typography>
         </Box>
 
@@ -209,7 +210,7 @@ export const IDCardBack: React.FC<IDCardBackProps> = ({ person, scale = 1 }) => 
               lineHeight: 1.15
             }}
           >
-            {person.email || '—'}
+            {person.email || ''}
           </Typography>
         </Box>
 
@@ -236,7 +237,7 @@ export const IDCardBack: React.FC<IDCardBackProps> = ({ person, scale = 1 }) => 
               lineHeight: 1.15
             }}
           >
-            {person.emergencyContact || '—'}
+            {person.emergencyContact || ''}
           </Typography>
         </Box>
       </Box>

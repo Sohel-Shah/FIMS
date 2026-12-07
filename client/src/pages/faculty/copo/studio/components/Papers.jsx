@@ -1,16 +1,25 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 
 export default function Papers({ st, dispatch }) {
     const tabs = (st?.exams || []).length > 0 
         ? st.exams.map(e => e.title || e.name || e.type) 
         : ['T1', 'T2', 'T3', 'MSE', 'ESE'];
-    const [activeTab, setActiveTab] = useState(() => {
+    const resolveSelectedTab = () => {
+        if (st?.selectedExamId !== undefined && st?.selectedExamId !== null) {
+            const byId = (st?.exams || []).find(e => String(e.id) === String(st.selectedExamId));
+            if (byId) return byId.title || byId.name || byId.type;
+        }
         if (!st?.selectedExamType) return 'T1';
         if (st.selectedExamType === "Internal") return "T1";
         if (st.selectedExamType === "Mid Semester") return "T3";
         if (st.selectedExamType === "End Semester") return "T2";
         return st.selectedExamType;
-    });
+    };
+    const [activeTab, setActiveTab] = useState(resolveSelectedTab);
+    useEffect(() => {
+        setActiveTab(resolveSelectedTab());
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [st?.selectedExamId, st?.selectedExamType]);
     const [hoveredTab, setHoveredTab] = useState(null);
 
     // Get current paper for active tab or create default

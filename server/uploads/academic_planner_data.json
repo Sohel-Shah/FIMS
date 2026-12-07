@@ -2,139 +2,7 @@
   "department": "Mechanical Engineering",
   "programs": [
     {
-      "id": "6pjfisx4",
-      "code": "MTECH-AUTO",
-      "name": "MTech - Automotive Engineering",
-      "type": "PG2",
-      "degree": "MTech",
-      "major": "Automotive Systems & EV Technology",
-      "minor": "",
-      "totalTarget": 80,
-      "semMin": 18,
-      "semMax": 24,
-      "divisions": 1,
-      "semesters": [
-        {
-          "sem": 1,
-          "courses": []
-        },
-        {
-          "sem": 2,
-          "courses": []
-        },
-        {
-          "sem": 3,
-          "courses": []
-        },
-        {
-          "sem": 4,
-          "courses": []
-        }
-      ]
-    },
-    {
-      "id": "ahs7jpxk",
-      "code": "MTECH-DES",
-      "name": "MTech - Design Engineering",
-      "type": "PG2",
-      "degree": "MTech",
-      "major": "Machine Design & FEA",
-      "minor": "",
-      "totalTarget": 80,
-      "semMin": 18,
-      "semMax": 24,
-      "divisions": 1,
-      "semesters": [
-        {
-          "sem": 1,
-          "courses": []
-        },
-        {
-          "sem": 2,
-          "courses": []
-        },
-        {
-          "sem": 3,
-          "courses": []
-        },
-        {
-          "sem": 4,
-          "courses": []
-        }
-      ]
-    },
-    {
-      "id": "9isnhhsv",
-      "code": "MTECH-THM",
-      "name": "MTech - Thermal Engineering",
-      "type": "PG2",
-      "degree": "MTech",
-      "major": "Thermodynamics & CFD",
-      "minor": "",
-      "totalTarget": 80,
-      "semMin": 18,
-      "semMax": 24,
-      "divisions": 1,
-      "semesters": [
-        {
-          "sem": 1,
-          "courses": []
-        },
-        {
-          "sem": 2,
-          "courses": []
-        },
-        {
-          "sem": 3,
-          "courses": []
-        },
-        {
-          "sem": 4,
-          "courses": []
-        }
-      ]
-    },
-    {
-      "id": "ukwxmzai",
-      "code": "PHD-MECH",
-      "name": "PhD in Mechanical Engineering",
-      "type": "UG4",
-      "degree": "PhD",
-      "major": "Advanced Research",
-      "minor": "",
-      "totalTarget": 160,
-      "semMin": 20,
-      "semMax": 26,
-      "divisions": 1,
-      "semesters": [
-        {
-          "sem": 1,
-          "courses": []
-        },
-        {
-          "sem": 2,
-          "courses": []
-        },
-        {
-          "sem": 3,
-          "courses": []
-        },
-        {
-          "sem": 4,
-          "courses": []
-        },
-        {
-          "sem": 5,
-          "courses": []
-        },
-        {
-          "sem": 6,
-          "courses": []
-        }
-      ]
-    },
-    {
-      "id": "n1rot4bw",
+      "id": "BTECH-MECH",
       "code": "BTECH-MECH",
       "name": "BTech Mechanical Engineering",
       "type": "UG4",
@@ -144,7 +12,7 @@
       "totalTarget": 160,
       "semMin": 20,
       "semMax": 26,
-      "divisions": 1,
+      "divisions": 2,
       "semesters": [
         {
           "sem": 1,
@@ -156,7 +24,174 @@
         },
         {
           "sem": 3,
-          "courses": []
+          "courses": [
+            {
+              "id": "gfv2fd2z",
+              "title": "Engineering  Thermodynamics",
+              "code": "ME-24001",
+              "category": "PCC",
+              "L": 3,
+              "T": 1,
+              "P": 0,
+              "S": 0,
+              "credits": 4,
+              "electiveSlot": "",
+              "optionsCount": 3,
+              "syllabusFile": null,
+              "isBasket": false,
+              "subCourses": []
+            },
+            {
+              "id": "gd44hnoq",
+              "title": "Solid Mechanics",
+              "code": "ME-24002",
+              "category": "PCC",
+              "L": 2,
+              "T": 0,
+              "P": 0,
+              "S": 1,
+              "credits": 2,
+              "electiveSlot": "",
+              "optionsCount": 3,
+              "syllabusFile": null,
+              "isBasket": false,
+              "subCourses": []
+            },
+            {
+              "id": "cpr0kh46",
+              "title": "Machine Drawing & Geometric Modeling",
+              "code": "ME-24003",
+              "category": "PCC",
+              "L": 1,
+              "T": 0,
+              "P": 2,
+              "S": 1,
+              "credits": 2,
+              "electiveSlot": "",
+              "optionsCount": 3,
+              "syllabusFile": null,
+              "isBasket": false,
+              "subCourses": []
+            },
+            {
+              "id": "tjt0uvks",
+              "title": "Manufacturing  Technology",
+              "code": "ME-24004",
+              "category": "PCC",
+              "L": 2,
+              "T": 0,
+              "P": 2,
+              "S": 1,
+              "credits": 3,
+              "electiveSlot": "",
+              "optionsCount": 3,
+              "syllabusFile": null,
+              "isBasket": false,
+              "subCourses": []
+            },
+            {
+              "id": "6zs2ij2z",
+              "title": "Open Elective – I",
+              "code": "OE – I",
+              "category": "OE",
+              "L": 2,
+              "T": 1,
+              "P": 0,
+              "S": 0,
+              "credits": 2,
+              "electiveSlot": "",
+              "optionsCount": 1,
+              "syllabusFile": null,
+              "isBasket": true,
+              "subCourses": [
+                {
+                  "id": "bwt5e1o3",
+                  "title": "Computer Aided 3D Geometric Modelling",
+                  "code": "OE – I-OPT1",
+                  "category": "OE",
+                  "L": 1,
+                  "T": 0,
+                  "P": 2,
+                  "S": 3,
+                  "credits": 2
+                }
+              ]
+            },
+            {
+              "id": "7pkdt55f",
+              "title": "Indian language  Sanskrit\\Pali",
+              "code": "HS-24003",
+              "category": "AEC",
+              "L": 2,
+              "T": 0,
+              "P": 0,
+              "S": 0,
+              "credits": 2,
+              "electiveSlot": "",
+              "optionsCount": 3,
+              "syllabusFile": null,
+              "isBasket": false,
+              "subCourses": []
+            },
+            {
+              "id": "u7u3537y",
+              "title": "Constitution of India and Universal Human Value",
+              "code": "AS-24003",
+              "category": "VEC",
+              "L": 1,
+              "T": 0,
+              "P": 0,
+              "S": 0,
+              "credits": 1,
+              "electiveSlot": "",
+              "optionsCount": 3,
+              "syllabusFile": null,
+              "isBasket": false,
+              "subCourses": []
+            },
+            {
+              "id": "1t1uua3u",
+              "title": "Mathematics",
+              "code": "BSC-1",
+              "category": "BSC",
+              "L": 3,
+              "T": 0,
+              "P": 0,
+              "S": 1,
+              "credits": 3,
+              "electiveSlot": "",
+              "optionsCount": 3,
+              "syllabusFile": null,
+              "isBasket": false,
+              "subCourses": [],
+              "assignments": [
+                {
+                  "facultyId": "0f25e808-2d0c-44bc-8bbd-a6f3415f6b12",
+                  "facultyName": "Ajay Bhattu",
+                  "L": 3,
+                  "T": 0,
+                  "P": 0,
+                  "total": 3
+                }
+              ]
+            },
+            {
+              "id": "g8nitfwy",
+              "title": "Principles of Entrepreneurship",
+              "code": "HS-24001",
+              "category": "HSMC",
+              "L": 2,
+              "T": 0,
+              "P": 0,
+              "S": 1,
+              "credits": 2,
+              "electiveSlot": "",
+              "optionsCount": 3,
+              "syllabusFile": null,
+              "isBasket": false,
+              "subCourses": []
+            }
+          ]
         },
         {
           "sem": 4,
@@ -181,7 +216,7 @@
       ]
     },
     {
-      "id": "sgje3852",
+      "id": "BTECH-RAI",
       "code": "BTECH-RAI",
       "name": "BTech Robotics & AI (R&AI)",
       "type": "UG4",
@@ -226,797 +261,1235 @@
           "courses": []
         }
       ]
+    },
+    {
+      "id": "MTECH-DES",
+      "code": "MTECH-DES",
+      "name": "MTech - Design Engineering",
+      "type": "PG2",
+      "degree": "MTech",
+      "major": "Machine Design & FEA",
+      "minor": "",
+      "totalTarget": 80,
+      "semMin": 18,
+      "semMax": 24,
+      "divisions": 1,
+      "semesters": [
+        {
+          "sem": 1,
+          "courses": []
+        },
+        {
+          "sem": 2,
+          "courses": []
+        },
+        {
+          "sem": 3,
+          "courses": []
+        },
+        {
+          "sem": 4,
+          "courses": []
+        }
+      ]
+    },
+    {
+      "id": "MTECH-THM",
+      "code": "MTECH-THM",
+      "name": "MTech - Thermal Engineering",
+      "type": "PG2",
+      "degree": "MTech",
+      "major": "Thermodynamics & CFD",
+      "minor": "",
+      "totalTarget": 80,
+      "semMin": 18,
+      "semMax": 24,
+      "divisions": 1,
+      "semesters": [
+        {
+          "sem": 1,
+          "courses": []
+        },
+        {
+          "sem": 2,
+          "courses": []
+        },
+        {
+          "sem": 3,
+          "courses": []
+        },
+        {
+          "sem": 4,
+          "courses": []
+        }
+      ]
+    },
+    {
+      "id": "MTECH-AUTO",
+      "code": "MTECH-AUTO",
+      "name": "MTech - Automotive Engineering",
+      "type": "PG2",
+      "degree": "MTech",
+      "major": "Automotive Systems & EV Technology",
+      "minor": "",
+      "totalTarget": 80,
+      "semMin": 18,
+      "semMax": 24,
+      "divisions": 1,
+      "semesters": [
+        {
+          "sem": 1,
+          "courses": [
+            {
+              "id": "027agadm",
+              "title": "Computational Methods in Engineering",
+              "code": "PSMC- MAT 25001",
+              "category": "PSMC",
+              "L": 3,
+              "T": 1,
+              "P": 0,
+              "S": 1,
+              "credits": 4,
+              "electiveSlot": "",
+              "optionsCount": 3,
+              "isBasket": false,
+              "subCourses": [],
+              "assignments": [
+                {
+                  "facultyId": "0f25e808-2d0c-44bc-8bbd-a6f3415f6b12",
+                  "facultyName": "Ajay Bhattu",
+                  "L": 3,
+                  "T": 1,
+                  "P": 0,
+                  "total": 4
+                },
+                {
+                  "facultyId": "eac4ec93-2cbd-44ac-8add-e5a445500be0",
+                  "facultyName": "Akshay Desai",
+                  "L": 3,
+                  "T": 2,
+                  "P": 0,
+                  "total": 5
+                }
+              ],
+              "syllabusFile": {
+                "fileName": "syllabus-Submission_of_Department-wise_MDM_Presentation-1796115232109.pdf",
+                "originalName": "Submission of Department-wise MDM Presentation.pdf",
+                "mimeType": "application/pdf",
+                "size": 265121,
+                "url": "/uploads/syllabi/syllabus-Submission_of_Department-wise_MDM_Presentation-1796115232109.pdf",
+                "uploadedAt": "2026-12-01T08:53:52.116Z",
+                "uploadedFrom": "curriculum-builder"
+              }
+            },
+            {
+              "id": "2moxlfgz",
+              "title": "Automotive Engineering Systems",
+              "code": "PSBC -MAT 25001",
+              "category": "PSBC",
+              "L": 2,
+              "T": 0,
+              "P": 2,
+              "S": 1,
+              "credits": 3,
+              "electiveSlot": "",
+              "optionsCount": 3,
+              "isBasket": false,
+              "subCourses": []
+            },
+            {
+              "id": "7shstz52",
+              "title": "Automotive Fuels & Emission",
+              "code": "PCC-II MAT-25002",
+              "category": "PCC",
+              "L": 3,
+              "T": 0,
+              "P": 0,
+              "S": 1,
+              "credits": 3,
+              "electiveSlot": "",
+              "optionsCount": 3,
+              "isBasket": false,
+              "subCourses": [],
+              "assignments": [
+                {
+                  "facultyId": "4fb31a3a-2410-402b-8c60-1ba76b2d7a39",
+                  "facultyName": "Anshul Jain",
+                  "L": 3,
+                  "T": 1,
+                  "P": 0,
+                  "total": 4
+                }
+              ]
+            },
+            {
+              "id": "a8e4nwkq",
+              "title": "Automotive Lab-I",
+              "code": "LC-I MAT-25001",
+              "category": "LC",
+              "L": 0,
+              "T": 0,
+              "P": 4,
+              "S": 0,
+              "credits": 2,
+              "electiveSlot": "",
+              "optionsCount": 3,
+              "isBasket": false,
+              "subCourses": []
+            },
+            {
+              "id": "9uxooynk",
+              "title": "Automotive Noise Vibration Harness",
+              "code": " PCC-III MAT-25002",
+              "category": "PCC",
+              "L": 3,
+              "T": 0,
+              "P": 0,
+              "S": 1,
+              "credits": 3,
+              "electiveSlot": "",
+              "optionsCount": 3,
+              "isBasket": false,
+              "subCourses": [],
+              "assignments": [
+                {
+                  "facultyId": "645c1adf-ffba-47ff-9227-579e67702440",
+                  "facultyName": "Chinmay Desai",
+                  "L": 3,
+                  "T": 0,
+                  "P": 0,
+                  "total": 3
+                }
+              ]
+            },
+            {
+              "id": "ypn6da2f",
+              "title": "Vehicle Dynamics",
+              "code": "I PCC-I MAT-25001",
+              "category": "PCC",
+              "L": 3,
+              "T": 1,
+              "P": 0,
+              "S": 1,
+              "credits": 4,
+              "electiveSlot": "",
+              "optionsCount": 3,
+              "isBasket": false,
+              "subCourses": [],
+              "assignments": [
+                {
+                  "facultyId": "e3e63b0a-d43c-426f-8219-59cab90462d8",
+                  "facultyName": "Nagesh Chougule",
+                  "L": 3,
+                  "T": 1,
+                  "P": 0,
+                  "total": 4
+                },
+                {
+                  "facultyId": "0f25e808-2d0c-44bc-8bbd-a6f3415f6b12",
+                  "facultyName": "Ajay Bhattu",
+                  "L": 3,
+                  "T": 1,
+                  "P": 0,
+                  "total": 4
+                }
+              ]
+            },
+            {
+              "id": "1f8tp9vc",
+              "title": "Programme Specific Elective Course-1",
+              "code": "PEC I",
+              "category": "PEC",
+              "L": 3,
+              "T": 0,
+              "P": 0,
+              "S": 1,
+              "credits": 3,
+              "electiveSlot": "PEC-1",
+              "optionsCount": 5,
+              "isBasket": true,
+              "subCourses": [
+                {
+                  "id": "32kg09qh",
+                  "title": "Combustion Engineering",
+                  "code": "PEC-I MAT(DE) 25001",
+                  "category": "PEC",
+                  "L": 3,
+                  "T": 0,
+                  "P": 0,
+                  "S": 1,
+                  "credits": 3
+                },
+                {
+                  "id": "3ahrojah",
+                  "title": "Hybrid and Electric vehicles",
+                  "code": "PEC I-OPT2",
+                  "category": "PEC",
+                  "L": 3,
+                  "T": 0,
+                  "P": 0,
+                  "S": 1,
+                  "credits": 3
+                },
+                {
+                  "id": "72o6rwrc",
+                  "title": "Option 3",
+                  "code": "PEC I-OPT3",
+                  "category": "PEC",
+                  "L": 3,
+                  "T": 0,
+                  "P": 0,
+                  "S": 1,
+                  "credits": 3
+                },
+                {
+                  "id": "hnt3r7ek",
+                  "title": "Option 4",
+                  "code": "PEC I-OPT4",
+                  "category": "PEC",
+                  "L": 3,
+                  "T": 0,
+                  "P": 0,
+                  "S": 1,
+                  "credits": 3
+                },
+                {
+                  "id": "q26kn7p7",
+                  "title": "Option 5",
+                  "code": "PEC I-OPT5",
+                  "category": "PEC",
+                  "L": 3,
+                  "T": 0,
+                  "P": 0,
+                  "S": 1,
+                  "credits": 3
+                },
+                {
+                  "id": "v5gd31xu",
+                  "title": "Option 6",
+                  "code": "PEC I-OPT6",
+                  "category": "PEC",
+                  "L": 3,
+                  "T": 0,
+                  "P": 0,
+                  "S": 1,
+                  "credits": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sem": 2,
+          "courses": []
+        },
+        {
+          "sem": 3,
+          "courses": []
+        },
+        {
+          "sem": 4,
+          "courses": []
+        }
+      ]
+    },
+    {
+      "id": "PHD-MECH",
+      "code": "PHD-MECH",
+      "name": "PhD in Mechanical Engineering",
+      "type": "PhD",
+      "degree": "PhD",
+      "major": "Advanced Research",
+      "minor": "",
+      "totalTarget": 54,
+      "semMin": 12,
+      "semMax": 18,
+      "divisions": 1,
+      "semesters": [
+        {
+          "sem": 1,
+          "courses": []
+        },
+        {
+          "sem": 2,
+          "courses": []
+        },
+        {
+          "sem": 3,
+          "courses": []
+        },
+        {
+          "sem": 4,
+          "courses": []
+        },
+        {
+          "sem": 5,
+          "courses": []
+        },
+        {
+          "sem": 6,
+          "courses": []
+        }
+      ]
     }
   ],
   "faculty": [
     {
-      "id": "e4425d8d-4fb8-43fe-9308-4a4293800681",
-      "empId": "APM",
-      "name": "Abhijit Patange",
-      "email": "apm.mech@fims.local",
-      "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "fa58d528-fa1b-4513-804c-efd2706e56db",
-      "empId": "ASM",
-      "name": "Abhishek Soni",
-      "email": "abhisheks.mech@coieptech.ac.in",
-      "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "be1e0913-a1b8-4a3b-9305-db084e4a5c88",
+      "id": "0f25e808-2d0c-44bc-8bbd-a6f3415f6b12",
       "empId": "APB",
       "name": "Ajay Bhattu",
       "email": "bhattuajay.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
       "designation": "Associate Professor",
-      "specialization": "—",
+      "specialization": "Vibration & Acoustics",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2003-11-13T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "ecc3ba85-9120-4f2d-bf9a-e02e4c7cd7ad",
+      "id": "eac4ec93-2cbd-44ac-8add-e5a445500be0",
       "empId": "ADM",
       "name": "Akshay Desai",
       "email": "asd.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Adjunct Faculty",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2025-07-01T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "6d5ff92b-8550-460f-88a7-5bdcac0a3485",
+      "id": "dd7508cd-7c6a-4492-ab1d-2aa13864d7b5",
       "empId": "AJM2",
       "name": "Alok Joshi",
       "email": "joshia.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Professor of Practice",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2025-07-31T18:30:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "919afe90-c789-4c18-a307-fa9bd3c57a61",
-      "empId": "AGM2",
-      "name": "Amey Gokhale",
-      "email": "agg.mech@coeptech.ac.in",
-      "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "a89bcc76-92d8-468d-9ec2-4a49ecb002fd",
-      "empId": "EMP-1791195325305-3916",
-      "name": "Aniket Shinde",
-      "email": "emp-1791195325305-3916.mech@fims.local",
-      "department": "Mechanical Engineering",
-      "designation": "Lab Assistant",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "f9044c40-79b0-4776-917e-4a031e0b5dca",
+      "id": "4fb31a3a-2410-402b-8c60-1ba76b2d7a39",
       "empId": "AJM",
       "name": "Anshul Jain",
       "email": "aaj.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Assistant professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2025-07-04T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "9f96b616-3dcb-4f0f-b4f9-2c0fcaa1fc3e",
-      "empId": "AGM",
-      "name": "Archana Gupta",
-      "email": "apg.mech@coeptech.ac.in",
+      "id": "be032c6d-4f61-448e-be39-8e9fc3e7e8f8",
+      "empId": "puranikb.mech",
+      "name": "Bhalchandra Puranik",
+      "email": "puranikb.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Professor of Practice",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2026-07-01T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "35cda484-3fd7-46cd-99b2-b2cc673cadc6",
+      "id": "4004f8e3-e8e3-4fe7-af13-6c17713f9579",
       "empId": "BYM",
       "name": "Bhateshwar Yogesh",
       "email": "bym.mech@fims.local",
       "department": "Mechanical Engineering",
       "designation": "Assistant Professor",
-      "specialization": "—",
+      "specialization": "Automotive Electronics and electric vehicle",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2008-04-16T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "46f2c0d5-72aa-4620-9f4d-f1730a5297dc",
+      "id": "8df2f1dc-bfc3-4174-84e7-33f7339cea98",
       "empId": "CSM",
       "name": "Chandrashekhar Sewatkar",
       "email": "cms.mech@coep.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Faculty",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2000-01-01T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "8cb8775a-7f41-414a-a935-64aa3f777cf1",
+      "id": "645c1adf-ffba-47ff-9227-579e67702440",
       "empId": "CDM",
       "name": "Chinmay Desai",
       "email": "cvd.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
       "designation": "Assistant Professor",
-      "specialization": "—",
+      "specialization": "Design",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2024-07-18T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "79507545-a304-4b82-b14e-38e64fdcf92c",
-      "empId": "EMP-1791195324923-4793",
+      "id": "ef2f309f-01df-44fd-86a4-f088e3dbed70",
+      "empId": "mahapatrad.mech",
       "name": "Debasish Mahapatra",
-      "email": "emp-1791195324923-4793.mech@fims.local",
+      "email": "mahapatrad.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
       "designation": "Assistant Professor",
-      "specialization": "—",
+      "specialization": "Thermal Engineering",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2026-07-08T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "b6afb89f-459c-4165-bff6-c278a83ffdcb",
+      "id": "fbca0642-0c32-437c-87d3-3df3c85df688",
       "empId": "DKM2",
       "name": "Devendra Kamble",
       "email": "dlk.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Tenure Assistant Professor",
+      "designation": "Adjunct Faculty",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2025-07-02T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "661f4e60-ba75-48c2-b494-b24851010d12",
-      "empId": "DKM",
-      "name": "Devi Saran Kumar",
-      "email": "pk.mech@coeptech.ac.in",
-      "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "b629cc10-62e9-49c7-a8b8-a1016f3fded1",
-      "empId": "GSM",
-      "name": "Gawai N M s.",
-      "email": "gsm.mech@fims.local",
-      "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "d3b94dae-6ed9-4b98-9643-ab8a6c09ee6b",
+      "id": "419c7d9d-dc35-4b4c-b9aa-994224fcb25b",
       "empId": "HPS",
       "name": "Hanumant Shinde",
       "email": "hps.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
       "designation": "Assistant Professor",
-      "specialization": "—",
+      "specialization": "Design Engineering, materials",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2011-05-21T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "6fec8888-8abd-4358-a658-4ae6666f2c2d",
-      "empId": "HGM",
-      "name": "Harshad Gaikwad",
-      "email": "hsg.mech@coeptech.ac.in",
-      "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "a7208bf4-753d-4a0f-82b9-73b41c8d6e30",
-      "empId": "JDM",
-      "name": "J Doshi",
-      "email": "jdm.mech@fims.local",
-      "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "f57996ef-73f0-4780-b8af-9b2e3e4e2e54",
-      "empId": "KVM",
-      "name": "K C Vora",
-      "email": "kvm.mech@fims.local",
-      "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "3ad977bd-bba0-45d3-9334-b328958c14ab",
+      "id": "2c71176a-1a50-4b5f-92fb-fd65cf2267ad",
       "empId": "KWM",
-      "name": "K P Wani",
+      "name": "K Wani",
       "email": "kwm.mech@fims.local",
       "department": "Mechanical Engineering",
       "designation": "Assistant Professor",
-      "specialization": "—",
+      "specialization": "NVH",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2011-01-03T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "5d170aee-3aa5-405b-ab1e-4ebaaa00a350",
-      "empId": "KDM",
-      "name": "Kumar Dhananjay",
-      "email": "kdm.mech@fims.local",
-      "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "7544574c-3484-4cfb-95da-1cd4951121a4",
-      "empId": "EMP-1791195326803-7998",
-      "name": "Kunal Hotkar",
-      "email": "emp-1791195326803-7998.mech@fims.local",
-      "department": "Mechanical Engineering",
-      "designation": "Lab Assistant",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "7a8bb050-6ab5-41f9-8807-cc37fe9355de",
+      "id": "7d6cde4a-91e0-4ec0-b037-97b032591d7b",
       "empId": "MKM",
       "name": "M G Karnik",
       "email": "mkm.mech@fims.local",
       "department": "Mechanical Engineering",
       "designation": "Assistant Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2020-01-01T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "a764d18c-d141-4e21-bb89-b4441f96d597",
+      "id": "8e2becc3-e0ff-4a52-bbc9-e5201f7efb7c",
       "empId": "MKM2",
       "name": "Mahadev Kumbhar",
       "email": "mbk.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Adjunct Faculty",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2024-07-10T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "64a3f1a2-3ace-4473-b2a0-a3fb8dbf345e",
+      "id": "e57306e3-d39f-458b-be93-ba16acdbeb4a",
       "empId": "MJS",
       "name": "Mahendra Sable",
       "email": "mjs.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2020-10-08T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "b49cb8f9-7af5-46e9-b1fd-ddfd25e5ad49",
-      "empId": "MMM",
-      "name": "Maheshkumar Mangnale",
-      "email": "mvm.mech@coeptech.ac.in",
-      "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "16acc464-c729-44b9-9b90-f87134b02c02",
-      "empId": "EMP-1791195324173-7334",
+      "id": "5d37acad-11c7-41e6-a9bc-07096c4cf610",
+      "empId": "EMP-1790165644126-1313",
       "name": "Manish Attal",
-      "email": "emp-1791195324173-7334.mech@fims.local",
+      "email": "emp-1790165644126-1313.mech@fims.local",
       "department": "Mechanical Engineering",
       "designation": "Assistant Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2026-09-23T12:14:04.196Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "d350685f-a47e-4a84-bbec-3ca457231f8c",
+      "id": "b45ee639-83cc-4354-a676-a386d25ba4d7",
+      "empId": "mha.mech",
+      "name": "Manish Attal",
+      "email": "mha.mech@coeptech.ac.in",
+      "department": "Mechanical Engineering",
+      "designation": "Tenure Assistant Professor",
+      "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2026-06-30T18:30:00.000Z",
+      "dateOfLeaving": null,
+      "maxLoad": 16
+    },
+    {
+      "id": "977ae26f-d0fc-400b-92a8-0c3109a64a41",
+      "empId": "EMP-1790165559443-6186",
+      "name": "Manish Attal",
+      "email": "emp-1790165559443-6186.mech@fims.local",
+      "department": "Mechanical Engineering",
+      "designation": "Assistant Professor",
+      "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2026-09-23T12:12:39.519Z",
+      "dateOfLeaving": null,
+      "maxLoad": 16
+    },
+    {
+      "id": "09412524-2b64-47d6-b893-4c9a33de6f8b",
       "empId": "MYM",
       "name": "Manisha Yadav",
       "email": "mhy.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
       "designation": "Assistant Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2021-08-20T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "bf26cbfb-6390-4cca-83ce-f2e784a3d09a",
-      "empId": "EMP-1791195324548-7324",
+      "id": "af605be6-7f87-4d6e-aee5-659cad611e65",
+      "empId": "EMP-1790165644197-3667",
       "name": "Manoj Gokhale",
-      "email": "emp-1791195324548-7324.mech@fims.local",
+      "email": "emp-1790165644197-3667.mech@fims.local",
       "department": "Mechanical Engineering",
       "designation": "Assistant Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2026-09-23T12:14:04.268Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "67e27b6d-4625-4d07-a15e-ee53de6e45e1",
+      "id": "e71f952f-9d15-4c86-a774-43ae7d5e8708",
+      "empId": "EMP-1790165559522-7141",
+      "name": "Manoj Gokhale",
+      "email": "emp-1790165559522-7141.mech@fims.local",
+      "department": "Mechanical Engineering",
+      "designation": "Assistant Professor",
+      "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2026-09-23T12:12:39.591Z",
+      "dateOfLeaving": null,
+      "maxLoad": 16
+    },
+    {
+      "id": "58530b64-6380-469e-8ee5-d6fbfce6387d",
+      "empId": "mpg.mech",
+      "name": "Manoj Gokhale",
+      "email": "mpg.mech@coeptech.ac.in",
+      "department": "Mechanical Engineering",
+      "designation": "Assistant Professor",
+      "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2026-06-30T18:30:00.000Z",
+      "dateOfLeaving": null,
+      "maxLoad": 16
+    },
+    {
+      "id": "ac61fd05-e889-457f-a6d3-054628b1b026",
       "empId": "MBM",
       "name": "Mayur Bhoite",
       "email": "mtb.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Adjunct Faculty",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2024-07-10T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "e83a91ab-f9be-47cd-b9ec-7e69366a5b97",
+      "id": "d0a904b2-b212-4eca-ba7d-80fbdcaef4d5",
       "empId": "MRN",
       "name": "Milankumar Nandgaonkar",
       "email": "mrn.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2003-11-04T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "1b60311e-9814-4af2-82f6-40da8995cd2f",
+      "id": "fe5a69ad-f215-49ef-b52a-45e03615d197",
       "empId": "MPK",
       "name": "Mohan Khond",
       "email": "mpk.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Associate Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2003-11-25T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "1b1c0cfb-9f6f-4959-8ba9-53e2c6337f15",
+      "id": "edef7d8e-7ae5-4612-a55c-e8780a3ffb0b",
       "empId": "MBB",
       "name": "Mohit Bhore",
       "email": "mbb.mech@fims.local",
       "department": "Mechanical Engineering",
       "designation": "Assistant Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2021-08-11T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "7fd59133-32b5-4c67-9ef6-745fd27173a2",
+      "id": "e3e63b0a-d43c-426f-8219-59cab90462d8",
       "empId": "NKC",
       "name": "Nagesh Chougule",
       "email": "nkc.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
       "designation": "Associate Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2004-03-18T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "3b71af23-b3db-43d1-b007-4ceb03e2f3c4",
+      "id": "afd6e606-e388-4f2d-b56f-e05e24adf2af",
       "empId": "NKM",
       "name": "Navnath Kalel",
       "email": "nak.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Adjunct Faculty",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2024-07-11T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "a202f94a-0556-4130-89a8-62ddae309462",
+      "id": "f14bdb4a-5505-414a-b92e-8d128313dd3c",
       "empId": "NPD",
       "name": "Navneet Dale",
       "email": "npd.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
       "designation": "Assistant Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "1999-10-19T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "2e3a5565-4cf5-4b8a-aa5c-be26e3e42171",
+      "id": "57745428-3f3e-4f00-8a79-dcc6febc3b66",
       "empId": "NDM",
       "name": "Nihal Dhote",
       "email": "ndd.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
       "designation": "Assistant Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "1999-10-29T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "b85c0f80-390c-4ef6-b9f0-d491e95bb4b7",
-      "empId": "NWM",
-      "name": "Nihar Walimbe",
-      "email": "nsw.mech@coeptech.ac.in",
-      "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "01fc80f9-5256-4b5f-b630-f79bd2b8b349",
+      "id": "cf49b104-414d-4dde-9e09-c4e3b27a73b9",
       "empId": "NSM",
       "name": "Niyaz Shikalgar",
       "email": "nds.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Adjunct Faculty",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2013-01-08T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "c9936789-5ae9-45ca-944d-ee04cce91785",
-      "empId": "PSM",
-      "name": "P P Suryawanshi",
-      "email": "psm.mech@fims.local",
-      "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "bae001e0-b6de-438a-ad46-b9ab6757a6dd",
-      "empId": "PWD",
-      "name": "P Deshmukh",
-      "email": "pwd.mech@fims.local",
-      "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "1c430c2f-376b-4c3a-b5bb-4f31b97522be",
+      "id": "378df3ed-fa54-4fdd-a437-7a57ee2f2e62",
       "empId": "PJM",
       "name": "Paparao Jami",
       "email": "jamip.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
       "designation": "Assistant Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2025-07-01T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "950a1ec8-ceaa-499f-bbdd-e6130b5366d9",
+      "id": "be7e557f-cf17-44e1-bdca-5cfb2fdc54a0",
       "empId": "PRD",
       "name": "Pradyumna Dhamangaonkar",
       "email": "prd.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Associate Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "1905-07-15T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "a379c23e-d7c2-49e4-bc1d-96e4da63fe8f",
+      "id": "88a72a3e-7543-4eb1-98a4-2ad8ff084960",
       "empId": "PSS",
       "name": "Prakash Shinde",
       "email": "pss.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
       "designation": "Assistant Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2009-04-16T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "adb8b4b7-1c06-4b3b-92ad-b6e62a5c3065",
-      "empId": "EMP-1791195321770-3420",
+      "id": "96876719-ca71-4dfd-99d3-4c61a2296f21",
+      "empId": "pdm.mech",
+      "name": "Prateek Malwe",
+      "email": "pdm.mech@coeptech.ac.in",
+      "department": "Mechanical Engineering",
+      "designation": "Assistant Professor",
+      "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2026-06-30T18:30:00.000Z",
+      "dateOfLeaving": null,
+      "maxLoad": 16
+    },
+    {
+      "id": "10d389ea-cd2e-435e-8fe1-7d499485920d",
+      "empId": "ppd.mech",
+      "name": "Prathamesh Deshpande",
+      "email": "ppd.mech@coeptech.ac.in",
+      "department": "Mechanical Engineering",
+      "designation": "Assistant Professor",
+      "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2025-09-01T18:30:00.000Z",
+      "dateOfLeaving": null,
+      "maxLoad": 16
+    },
+    {
+      "id": "6d6de3fc-b298-4f48-ae35-6082eb396abc",
+      "empId": "EMP-1790165559141-8121",
       "name": "Prathmesh Deshpande",
       "email": "ppd1.meta.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
       "designation": "Assistant Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2026-09-23T12:12:39.288Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "3948ef1f-397d-457a-ac73-b07ce696020f",
-      "empId": "EMP-1791195323425-3959",
+      "id": "8d5369de-4e38-4016-9c72-406b79ec5b42",
+      "empId": "EMP-1790165643965-1592",
       "name": "Pratik Malawe",
-      "email": "emp-1791195323425-3959.mech@fims.local",
+      "email": "emp-1790165643965-1592.mech@fims.local",
       "department": "Mechanical Engineering",
       "designation": "Assistant Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2026-09-23T12:14:04.050Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "12310a38-7ff3-4a96-bf28-883564306513",
+      "id": "b9e39b87-f256-4b0b-ae85-f7986db72890",
+      "empId": "EMP-1790165559298-6115",
+      "name": "Pratik Malawe",
+      "email": "emp-1790165559298-6115.mech@fims.local",
+      "department": "Mechanical Engineering",
+      "designation": "Assistant Professor",
+      "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2026-09-23T12:12:39.369Z",
+      "dateOfLeaving": null,
+      "maxLoad": 16
+    },
+    {
+      "id": "f6c0f65b-8bc5-437d-8ff5-1cf003953f6d",
       "empId": "PHS",
       "name": "Preetam Selmokar",
       "email": "pjm.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
       "designation": "Assistant Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2003-11-01T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "0f4e72a5-42ef-4a96-a808-6b6d52220efb",
+      "id": "649bc12d-6280-44fd-a61a-61759d1f4f9f",
       "empId": "RNL",
       "name": "Raju Ladhwe",
       "email": "rnl.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Associate Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2019-10-14T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "453e9bb8-944f-4eaa-8221-3e259dff75f1",
-      "empId": "RWM",
-      "name": "Ravi Warkhedkar",
-      "email": "rwm.mech@fims.local",
-      "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "867488a4-cc79-4453-8f69-7cf7d63d4fd3",
+      "id": "f4bd8b6f-9d2e-43ff-bbcf-2ca30232af0e",
       "empId": "RPM",
       "name": "Ravichandra Patil",
       "email": "rsp.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Adjunct Faculty",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2025-07-01T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "fcc51c69-11c4-418d-b0b1-f3f535ada97c",
-      "empId": "EMP-1791195323797-1252",
-      "name": "Rupali Sewane",
-      "email": "emp-1791195323797-1252.mech@fims.local",
-      "department": "Mechanical Engineering",
-      "designation": "Non-Teaching Staff",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "559cf2ee-f7cb-4adf-8348-ca865755aab4",
-      "empId": "STM",
-      "name": "S N Tapase",
-      "email": "stm.mech@fims.local",
+      "id": "6da98692-b89a-433b-8df5-db8124c2f745",
+      "empId": "rss.mech",
+      "name": "Rupali Kale",
+      "email": "rss.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
       "designation": "Assistant Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2026-06-30T18:30:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "5f4e08e1-30d6-4b33-9a8f-5189d2c1c6da",
+      "id": "580e3403-3689-4f02-85da-be98f42f8c20",
       "empId": "SDM",
       "name": "S Durgam",
       "email": "sdm.mech@fims.local",
       "department": "Mechanical Engineering",
       "designation": "Assistant Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2020-01-01T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "37a064c3-c152-4d06-b8f9-59e8907f5139",
-      "empId": "SPM",
-      "name": "S A Patil",
-      "email": "spm.mech@fims.local",
-      "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "45a70d56-d5f3-406d-acbe-2465e8f71a6b",
-      "empId": "SNS",
-      "name": "S N Sapali",
-      "email": "sns.mech@fims.local",
-      "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "82ecf022-4fc8-4f9a-a643-681366c8128b",
-      "empId": "SVL",
-      "name": "S Lahane",
-      "email": "svl.mech@fims.local",
-      "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "ac631c2f-868e-4c8c-bf5d-79d1be0de94b",
-      "empId": "SMK",
-      "name": "Sagar Kadam",
-      "email": "sak.mech@coeptech.ac.in",
-      "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "be2cbe33-11ac-45ca-a9df-bf89d7b25328",
+      "id": "376b4c5b-afff-4fbd-82ac-2e3a4def1a02",
       "empId": "SSM2",
       "name": "Sangeeta Mundra",
       "email": "ssm.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
       "designation": "Assistant Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2009-06-30T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "93c0c12b-64a4-48d8-9888-925fce22350a",
+      "id": "f65f0371-0925-4e37-a3a5-70cf3b851447",
       "empId": "SDP",
       "name": "Sanjay Patil",
       "email": "sap.mech@coep.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Faculty",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2000-01-01T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "5a553042-6109-4527-b81d-579bb761024e",
+      "id": "79268843-42d8-4d1e-9fcc-e83f063c8a17",
       "empId": "SDM2",
       "name": "Sanjay Deshpande",
       "email": "deshpandes.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Adjunct Faculty",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2025-07-01T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "eacc7e3f-abd7-4dd1-9526-f88136f6c739",
+      "id": "2401139d-6093-43af-9c82-9d9604c1cafa",
+      "empId": "DKM",
+      "name": "Santosh Kumar",
+      "email": "pk.mech@coeptech.ac.in",
+      "department": "Mechanical Engineering",
+      "designation": "Tenure Assistant Professor",
+      "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2023-07-31T00:00:00.000Z",
+      "dateOfLeaving": null,
+      "maxLoad": 16
+    },
+    {
+      "id": "2aa9b899-af98-4b6f-bca7-fa5e53940362",
       "empId": "SKM",
       "name": "Santosh Kumar",
       "email": "kumars.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
       "designation": "Assistant Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2025-07-01T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "7b043baa-e241-4863-8264-4e1f44251ce9",
+      "id": "df74a69f-ac34-43b0-bfed-bc5d5cdbbfbf",
       "empId": "SVW",
       "name": "Santoshkumar Wagh",
       "email": "svw.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Associate Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "1999-10-30T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "87d3c4b2-49f4-4a10-aac6-d504ebe54821",
+      "id": "b18e7fdd-8156-471e-a9b4-45fd47a6b1e5",
+      "empId": "sharmas.mech",
+      "name": "Saurabh Sharma",
+      "email": "sharmas.mech@coeptech.ac.in",
+      "department": "Mechanical Engineering",
+      "designation": "Tenure Assistant Professor",
+      "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2026-07-12T18:30:00.000Z",
+      "dateOfLeaving": null,
+      "maxLoad": 16
+    },
+    {
+      "id": "852e26c7-02cd-45e2-b1ea-09d7af73fcdc",
       "empId": "SOM",
       "name": "Shantipal Ohol",
       "email": "sso.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Associate Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2003-01-11T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "1e175626-2ff4-4316-92c5-808f398a584e",
+      "id": "176d9ade-6606-4221-8bf6-10d06b3926df",
       "empId": "SSB",
       "name": "Shivananda Bhavikatti",
       "email": "bhavikatti.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Associate Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2003-12-31T00:00:00.000Z",
+      "dateOfLeaving": "2026-07-31T00:00:00.000Z",
       "maxLoad": 16
     },
     {
-      "id": "66b81c25-3e5a-4b9e-8b9e-be95278afe32",
+      "id": "169291c8-b853-40f2-998d-4f26419dd097",
       "empId": "SBP",
       "name": "Shreekant Patil",
       "email": "sbp.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Associate Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2003-03-11T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "b9940218-0127-4757-bdfc-2875807ed55a",
+      "id": "5ef18c66-04fd-4631-a982-1c46da720937",
       "empId": "SSM",
       "name": "Suhas Mohite",
       "email": "mohitess.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
       "designation": "Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2020-10-15T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "7669d552-32cd-4edc-b3f0-5f3372eab1f8",
+      "id": "0e641dd4-2b4d-477f-a336-d1762fbd0104",
       "empId": "SSP",
       "name": "Sujit Pardeshi",
       "email": "ssp.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Associate Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "1999-10-21T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "c8476f73-fe1f-4876-bacd-d32d47ae832a",
+      "id": "aaf090e7-0bc1-41d2-961a-d16cc4af9af6",
       "empId": "SSM3",
       "name": "Swati Sachan",
       "email": "sachans.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
       "designation": "Assistant Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2025-07-01T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "d5d5aed6-072e-475e-8ff0-78200e1fc480",
+      "id": "b05671b8-1a9d-4bab-ba41-12af385f72d4",
       "empId": "TNM",
       "name": "Tejas Naik",
       "email": "tpn.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
       "designation": "Assistant Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2025-07-01T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "e2e7998a-3732-420d-b6ff-3148d19a5750",
+      "id": "cc94fbc4-34ae-4f39-a0c8-717271516e87",
       "empId": "UVP",
       "name": "Uday Pise",
       "email": "uvp.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Associate Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2021-08-13T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "af8195ba-06b2-4a86-a715-4b1472bea59a",
-      "empId": "EMP-1791195325683-8581",
-      "name": "Vaishnavi Thombre",
-      "email": "emp-1791195325683-8581.mech@fims.local",
-      "department": "Mechanical Engineering",
-      "designation": "Lab Assistant",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "1b83d708-e049-4998-a8e3-3fc82f27b110",
+      "id": "0ef5e541-0292-43d3-8913-cee51fa3c39c",
       "empId": "VAM",
       "name": "Vibhav Ambardekar",
       "email": "vsa.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Adjunct Faculty",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2025-07-01T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "0009bbd7-d3a9-41ed-8074-faf393d0028a",
+      "id": "6e4f643e-7060-4bc1-99db-2d4248c0ffd0",
       "empId": "VKH",
       "name": "Vikrant Haribhakta",
       "email": "vkh.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Associate Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2003-01-11T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "d10c28da-0866-4483-8437-83b753ce47cb",
-      "empId": "EMP-1791195326053-4042",
-      "name": "Vikrant Patil",
-      "email": "emp-1791195326053-4042.mech@fims.local",
-      "department": "Mechanical Engineering",
-      "designation": "Lab Assistant",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "c9c3782c-8d04-46b0-8784-82002128cfa9",
-      "empId": "VPM",
-      "name": "Vipin Palande",
-      "email": "vvp.mech@coeptech.ac.in",
-      "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
-      "specialization": "—",
-      "maxLoad": 16
-    },
-    {
-      "id": "c8972f07-d929-4d27-952c-ed5fa9a8ad85",
+      "id": "731659ea-5e14-4f89-a146-c310da537800",
       "empId": "VKT",
       "name": "Vipin Tripathi",
       "email": "vkt.mech@coep.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Associate Professor",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2000-01-01T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "7dd82138-64a0-4b35-959b-8a57e852aa33",
-      "empId": "VBM",
-      "name": "Vishal Bhalla",
-      "email": "vbm.mech@fims.local",
+      "id": "3929a9fb-64b6-4a95-9981-2f677ec65ffe",
+      "empId": "VPM",
+      "name": "Vipin Palande",
+      "email": "vvp.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Assistant Professor",
+      "designation": "Adjunct Faculty",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2024-07-10T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     },
     {
-      "id": "88435a53-e6c2-4928-a3ee-6dd491ffc4b0",
-      "empId": "EMP-1791195326433-3806",
-      "name": "Y Korekar",
-      "email": "emp-1791195326433-3806.mech@fims.local",
+      "id": "fac8a686-b016-4309-80e9-8c83dc57d852",
+      "empId": "yhk.mech",
+      "name": "Yogesh Kulkarni",
+      "email": "yhk.mech@coeptech.ac.in",
       "department": "Mechanical Engineering",
-      "designation": "Lab Assistant",
+      "designation": "Professor of Practice",
       "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2000-01-01T00:00:00.000Z",
+      "dateOfLeaving": null,
+      "maxLoad": 16
+    },
+    {
+      "id": "03b42fe2-bd74-402a-87f8-241a4a710741",
+      "empId": "EMP-1790165644269-9685",
+      "name": "zxc xsc",
+      "email": "emp-1790165644269-9685.mech@fims.local",
+      "department": "Mechanical Engineering",
+      "designation": "Assistant Professor",
+      "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2026-09-23T00:00:00.000Z",
+      "dateOfLeaving": null,
+      "maxLoad": 16
+    },
+    {
+      "id": "f03eee18-dd29-4d21-a5e6-addf9e5ef883",
+      "empId": "EMP-1790165559593-4376",
+      "name": "ZYX DEF",
+      "email": "emp-1790165559593-4376.mech@fims.local",
+      "department": "Mechanical Engineering",
+      "designation": "Assistant Professor",
+      "specialization": "—",
+      "academicYear": "2026-27",
+      "dateOfJoining": "2026-09-23T00:00:00.000Z",
+      "dateOfLeaving": null,
       "maxLoad": 16
     }
   ],
@@ -1062,8 +1535,8 @@
       "academicYear": "2026-27",
       "status": "Active",
       "effectiveDate": "2026-07-01",
-      "createdBy": "Dean Academics / Board of Studies",
-      "notes": "Approved autonomous curriculum aligned with NEP 2020 credit framework",
+      "createdBy": "Dean Academics / BoS",
+      "notes": "NEP 2020 autonomous credit framework curriculum",
       "isDefault": true
     },
     {
@@ -1203,7 +1676,3638 @@
         "points": 0,
         "minPct": 0
       }
+    ],
+    "prog_MTECH-AUTO": [
+      {
+        "category": "PCC",
+        "label": "Programme Core Courses",
+        "minCredits": 20
+      },
+      {
+        "category": "PEC",
+        "label": "Programme Elective Courses",
+        "minCredits": 9
+      },
+      {
+        "category": "OE",
+        "label": "Open Elective Courses",
+        "minCredits": 3
+      },
+      {
+        "category": "PSMC",
+        "label": "Program Specific Mathematics Course",
+        "minCredits": 4
+      },
+      {
+        "category": "PSBC",
+        "label": "Program Specific Bridge Course",
+        "minCredits": 3
+      },
+      {
+        "category": "LC",
+        "label": "Laboratory Course",
+        "minCredits": 4
+      },
+      {
+        "category": "MLC",
+        "label": "Mandatory Learning Course( research Methodology and Inteilectual property rights)",
+        "minCredits": 3
+      },
+      {
+        "category": "SLC",
+        "label": "Self-Learning Course",
+        "minCredits": 6
+      },
+      {
+        "category": "AEC",
+        "label": "Ability Enhancement course",
+        "minCredits": 2
+      },
+      {
+        "category": "ELC",
+        "label": "Experiential learning course (Dissertation, Mini project and Summer Internship).",
+        "minCredits": 25
+      },
+      {
+        "category": "CCA",
+        "label": "CO-Curricular & extra",
+        "minCredits": 1
+      }
+    ],
+    "prog_BTECH-MECH": [
+      {
+        "category": "BSC",
+        "label": "Basic Science Courses",
+        "minCredits": 14
+      },
+      {
+        "category": "ESC",
+        "label": "Engineering Science Courses",
+        "minCredits": 18
+      },
+      {
+        "category": "PCC",
+        "label": "Programme Core Courses",
+        "minCredits": 53
+      },
+      {
+        "category": "PEC",
+        "label": "Programme Elective Courses",
+        "minCredits": 19
+      },
+      {
+        "category": "OE",
+        "label": "Open Elective Courses",
+        "minCredits": 6
+      },
+      {
+        "category": "AEC",
+        "label": "Ability Enhancement Courses",
+        "minCredits": 4
+      },
+      {
+        "category": "MDM",
+        "label": "Multidisciplinary Minor",
+        "minCredits": 14
+      },
+      {
+        "category": "VSEC",
+        "label": "Vocational and Skill Enhancement Course",
+        "minCredits": 4
+      },
+      {
+        "category": "HSMC",
+        "label": "Humanities Social Science and Management",
+        "minCredits": 4
+      },
+      {
+        "category": "IKS",
+        "label": "Indian Knowledge System",
+        "minCredits": 2
+      },
+      {
+        "category": "VEC",
+        "label": "Value Education Course",
+        "minCredits": 2
+      },
+      {
+        "category": "RM",
+        "label": "Research Methodology",
+        "minCredits": 2
+      },
+      {
+        "category": "IT",
+        "label": "Internship / On job training",
+        "minCredits": 5
+      },
+      {
+        "category": "PW",
+        "label": "Project",
+        "minCredits": 9
+      },
+      {
+        "category": "CEA",
+        "label": "Community Engagement Activity (CEA)/Field Project",
+        "minCredits": 2
+      },
+      {
+        "category": "CCA",
+        "label": "Co-curricular & Extracurricular Activities",
+        "minCredits": 2
+      }
     ]
   },
-  "calendar": []
+  "calendar": [],
+  "departments": {
+    "Civil Engineering": {
+      "department": "Civil Engineering",
+      "programs": [
+        {
+          "id": "0790d411-cd15-48e0-8dad-5540824888b9",
+          "code": "MTECH-CM",
+          "name": "MTech - Construction Management",
+          "type": "PG2",
+          "degree": "MTech",
+          "major": "Project Infrastructure & BIM",
+          "minor": "",
+          "totalTarget": 80,
+          "semMin": 18,
+          "semMax": 24,
+          "divisions": 1,
+          "semesters": [
+            {
+              "sem": 1,
+              "courses": []
+            },
+            {
+              "sem": 2,
+              "courses": []
+            },
+            {
+              "sem": 3,
+              "courses": []
+            },
+            {
+              "sem": 4,
+              "courses": []
+            }
+          ]
+        },
+        {
+          "id": "fd99c24e-27a1-4e26-bc09-80e82a0c4818",
+          "code": "MTECH-STR",
+          "name": "MTech - Structural Engineering",
+          "type": "PG2",
+          "degree": "MTech",
+          "major": "Earthquake & Tall Structures",
+          "minor": "",
+          "totalTarget": 80,
+          "semMin": 18,
+          "semMax": 24,
+          "divisions": 1,
+          "semesters": [
+            {
+              "sem": 1,
+              "courses": []
+            },
+            {
+              "sem": 2,
+              "courses": []
+            },
+            {
+              "sem": 3,
+              "courses": []
+            },
+            {
+              "sem": 4,
+              "courses": []
+            }
+          ]
+        },
+        {
+          "id": "f8323409-f272-485a-8ce6-e540a7274ecb",
+          "code": "BTECH-CIVIL",
+          "name": "BTech Civil Engineering",
+          "type": "UG4",
+          "degree": "BTech",
+          "major": "Structures & Infrastructure",
+          "minor": "",
+          "totalTarget": 160,
+          "semMin": 20,
+          "semMax": 26,
+          "divisions": 2,
+          "semesters": [
+            {
+              "sem": 1,
+              "courses": []
+            },
+            {
+              "sem": 2,
+              "courses": []
+            },
+            {
+              "sem": 3,
+              "courses": []
+            },
+            {
+              "sem": 4,
+              "courses": []
+            },
+            {
+              "sem": 5,
+              "courses": []
+            },
+            {
+              "sem": 6,
+              "courses": []
+            },
+            {
+              "sem": 7,
+              "courses": []
+            },
+            {
+              "sem": 8,
+              "courses": []
+            }
+          ]
+        }
+      ],
+      "faculty": [
+        {
+          "id": "342a3a89-8230-4fb0-900c-27d804abb977",
+          "empId": "APM",
+          "name": "Abhijit Patange",
+          "email": "apm.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "3279b75d-e848-460b-abd8-4a4be5e05b55",
+          "empId": "ASM",
+          "name": "Abhishek Soni",
+          "email": "abhisheks.mech@coieptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "0f25e808-2d0c-44bc-8bbd-a6f3415f6b12",
+          "empId": "APB",
+          "name": "Ajay Bhattu",
+          "email": "bhattuajay.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "eac4ec93-2cbd-44ac-8add-e5a445500be0",
+          "empId": "ADM",
+          "name": "Akshay Desai",
+          "email": "asd.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "dd7508cd-7c6a-4492-ab1d-2aa13864d7b5",
+          "empId": "AJM2",
+          "name": "Alok Joshi",
+          "email": "joshia.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Professor of Practice",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "a100f6d4-f685-4578-9f57-de6ebdb2355d",
+          "empId": "AGM2",
+          "name": "Amey Gokhale",
+          "email": "agg.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "63ddf5f1-9ff4-48be-9f5b-a65ab5bb7dd3",
+          "empId": "EMP-1790165559666-1268",
+          "name": "Aniket Shinde",
+          "email": "emp-1790165559666-1268.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Lab Assistant",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "875cab11-b175-4a2c-926f-3c91facadead",
+          "empId": "EMP-1790165644339-8732",
+          "name": "Aniket Shinde",
+          "email": "emp-1790165644339-8732.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Lab Assistant",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "4fb31a3a-2410-402b-8c60-1ba76b2d7a39",
+          "empId": "AJM",
+          "name": "Anshul Jain",
+          "email": "aaj.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "a5ef039c-c57e-46b0-9ff1-429f66c37830",
+          "empId": "AGM",
+          "name": "Archana Gupta",
+          "email": "apg.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "be032c6d-4f61-448e-be39-8e9fc3e7e8f8",
+          "empId": "puranikb.mech",
+          "name": "Bhalchandra Puranik",
+          "email": "puranikb.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Professor of Practice",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "4004f8e3-e8e3-4fe7-af13-6c17713f9579",
+          "empId": "BYM",
+          "name": "Bhateshwar Yogesh",
+          "email": "bym.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "8df2f1dc-bfc3-4174-84e7-33f7339cea98",
+          "empId": "CSM",
+          "name": "Chandrashekhar Sewatkar",
+          "email": "cms.mech@coep.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Faculty",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "645c1adf-ffba-47ff-9227-579e67702440",
+          "empId": "CDM",
+          "name": "Chinmay Desai",
+          "email": "cvd.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "f03eee18-dd29-4d21-a5e6-addf9e5ef883",
+          "empId": "EMP-1790165559593-4376",
+          "name": "Debasish Mahapatra",
+          "email": "emp-1790165559593-4376.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "03b42fe2-bd74-402a-87f8-241a4a710741",
+          "empId": "EMP-1790165644269-9685",
+          "name": "Debasish Mahapatra",
+          "email": "emp-1790165644269-9685.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "ef2f309f-01df-44fd-86a4-f088e3dbed70",
+          "empId": "mahapatrad.mech",
+          "name": "Debasish Mahapatra",
+          "email": "mahapatrad.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "fbca0642-0c32-437c-87d3-3df3c85df688",
+          "empId": "DKM2",
+          "name": "Devendra Kamble",
+          "email": "dlk.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "45573343-8fa0-479c-9476-a27e879e57c7",
+          "empId": "GSM",
+          "name": "Gawai N M s.",
+          "email": "gsm.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "419c7d9d-dc35-4b4c-b9aa-994224fcb25b",
+          "empId": "HPS",
+          "name": "Hanumant Shinde",
+          "email": "hps.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "89660fba-5750-4cb1-b4bc-bab00b54b346",
+          "empId": "HGM",
+          "name": "Harshad Gaikwad",
+          "email": "hsg.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "1d84f98a-673f-44a0-b1ee-2d82d3619613",
+          "empId": "JDM",
+          "name": "J Doshi",
+          "email": "jdm.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "2c71176a-1a50-4b5f-92fb-fd65cf2267ad",
+          "empId": "KWM",
+          "name": "K P Wani",
+          "email": "kwm.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "fbf23a48-a296-411f-b519-9e05173e3699",
+          "empId": "KVM",
+          "name": "K C Vora",
+          "email": "kvm.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "2c919f0a-de35-498d-8320-c31aa3560190",
+          "empId": "KDM",
+          "name": "Kumar Dhananjay",
+          "email": "kdm.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "003290b5-2fbc-403f-862e-6596c4b24207",
+          "empId": "EMP-1790165644627-5694",
+          "name": "Kunal Hotkar",
+          "email": "emp-1790165644627-5694.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Lab Assistant",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "0be55787-12f8-4f04-bd9b-12d4b52ef4ee",
+          "empId": "EMP-1790165559959-6736",
+          "name": "Kunal Hotkar",
+          "email": "emp-1790165559959-6736.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Lab Assistant",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "7d6cde4a-91e0-4ec0-b037-97b032591d7b",
+          "empId": "MKM",
+          "name": "M G Karnik",
+          "email": "mkm.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "8e2becc3-e0ff-4a52-bbc9-e5201f7efb7c",
+          "empId": "MKM2",
+          "name": "Mahadev Kumbhar",
+          "email": "mbk.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "e57306e3-d39f-458b-be93-ba16acdbeb4a",
+          "empId": "MJS",
+          "name": "Mahendra Sable",
+          "email": "mjs.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "adb33000-8057-4941-a464-555db1c2b6a9",
+          "empId": "MMM",
+          "name": "Maheshkumar Mangnale",
+          "email": "mvm.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "977ae26f-d0fc-400b-92a8-0c3109a64a41",
+          "empId": "EMP-1790165559443-6186",
+          "name": "Manish Attal",
+          "email": "emp-1790165559443-6186.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "5d37acad-11c7-41e6-a9bc-07096c4cf610",
+          "empId": "EMP-1790165644126-1313",
+          "name": "Manish Attal",
+          "email": "emp-1790165644126-1313.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "b45ee639-83cc-4354-a676-a386d25ba4d7",
+          "empId": "mha.mech",
+          "name": "Manish Attal",
+          "email": "mha.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Tenure Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "09412524-2b64-47d6-b893-4c9a33de6f8b",
+          "empId": "MYM",
+          "name": "Manisha Yadav",
+          "email": "mhy.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "58530b64-6380-469e-8ee5-d6fbfce6387d",
+          "empId": "mpg.mech",
+          "name": "Manoj Gokhale",
+          "email": "mpg.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "e71f952f-9d15-4c86-a774-43ae7d5e8708",
+          "empId": "EMP-1790165559522-7141",
+          "name": "Manoj Gokhale",
+          "email": "emp-1790165559522-7141.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "af605be6-7f87-4d6e-aee5-659cad611e65",
+          "empId": "EMP-1790165644197-3667",
+          "name": "Manoj Gokhale",
+          "email": "emp-1790165644197-3667.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "ac61fd05-e889-457f-a6d3-054628b1b026",
+          "empId": "MBM",
+          "name": "Mayur Bhoite",
+          "email": "mtb.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "d0a904b2-b212-4eca-ba7d-80fbdcaef4d5",
+          "empId": "MRN",
+          "name": "Milankumar Nandgaonkar",
+          "email": "mrn.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "fe5a69ad-f215-49ef-b52a-45e03615d197",
+          "empId": "MPK",
+          "name": "Mohan Khond",
+          "email": "mpk.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "edef7d8e-7ae5-4612-a55c-e8780a3ffb0b",
+          "empId": "MBB",
+          "name": "Mohit Bhore",
+          "email": "mbb.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "e3e63b0a-d43c-426f-8219-59cab90462d8",
+          "empId": "NKC",
+          "name": "Nagesh Chougule",
+          "email": "nkc.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "afd6e606-e388-4f2d-b56f-e05e24adf2af",
+          "empId": "NKM",
+          "name": "Navnath Kalel",
+          "email": "nak.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "f14bdb4a-5505-414a-b92e-8d128313dd3c",
+          "empId": "NPD",
+          "name": "Navneet Dale",
+          "email": "npd.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "57745428-3f3e-4f00-8a79-dcc6febc3b66",
+          "empId": "NDM",
+          "name": "Nihal Dhote",
+          "email": "ndd.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "f406e582-d40a-42e8-89d3-f132f91ceee8",
+          "empId": "NWM",
+          "name": "Nihar Walimbe",
+          "email": "nsw.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "cf49b104-414d-4dde-9e09-c4e3b27a73b9",
+          "empId": "NSM",
+          "name": "Niyaz Shikalgar",
+          "email": "nds.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "fc561bd8-3ba5-415e-9f40-4e24cadf3292",
+          "empId": "PSM",
+          "name": "P P Suryawanshi",
+          "email": "psm.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "ee1ff9a5-058c-4983-aa41-9df7b8eb87b4",
+          "empId": "PWD",
+          "name": "P Deshmukh",
+          "email": "pwd.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "378df3ed-fa54-4fdd-a437-7a57ee2f2e62",
+          "empId": "PJM",
+          "name": "Paparao Jami",
+          "email": "jamip.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "be7e557f-cf17-44e1-bdca-5cfb2fdc54a0",
+          "empId": "PRD",
+          "name": "Pradyumna Dhamangaonkar",
+          "email": "prd.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "88a72a3e-7543-4eb1-98a4-2ad8ff084960",
+          "empId": "PSS",
+          "name": "Prakash Shinde",
+          "email": "pss.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "96876719-ca71-4dfd-99d3-4c61a2296f21",
+          "empId": "pdm.mech",
+          "name": "Prateek Malwe",
+          "email": "pdm.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "10d389ea-cd2e-435e-8fe1-7d499485920d",
+          "empId": "ppd.mech",
+          "name": "Prathamesh Deshpande",
+          "email": "ppd.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "6d6de3fc-b298-4f48-ae35-6082eb396abc",
+          "empId": "EMP-1790165559141-8121",
+          "name": "Prathmesh Deshpande",
+          "email": "ppd1.meta.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "8d5369de-4e38-4016-9c72-406b79ec5b42",
+          "empId": "EMP-1790165643965-1592",
+          "name": "Pratik Malawe",
+          "email": "emp-1790165643965-1592.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "b9e39b87-f256-4b0b-ae85-f7986db72890",
+          "empId": "EMP-1790165559298-6115",
+          "name": "Pratik Malawe",
+          "email": "emp-1790165559298-6115.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "f6c0f65b-8bc5-437d-8ff5-1cf003953f6d",
+          "empId": "PHS",
+          "name": "Preetam Selmokar",
+          "email": "pjm.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "649bc12d-6280-44fd-a61a-61759d1f4f9f",
+          "empId": "RNL",
+          "name": "Raju Ladhwe",
+          "email": "rnl.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "cb4a2d01-598e-4e8f-9859-6175cb3ccd86",
+          "empId": "RWM",
+          "name": "Ravi Warkhedkar",
+          "email": "rwm.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "f4bd8b6f-9d2e-43ff-bbcf-2ca30232af0e",
+          "empId": "RPM",
+          "name": "Ravichandra Patil",
+          "email": "rsp.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "5cdfafd0-3c84-4a5b-b4e6-522b1fe4bc87",
+          "empId": "EMP-1790165644056-9055",
+          "name": "Rupali Sewane",
+          "email": "emp-1790165644056-9055.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Non-Teaching Staff",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "9363092b-a5c1-4aa1-815e-a310c19015b1",
+          "empId": "EMP-1790165559371-8532",
+          "name": "Rupali Sewane",
+          "email": "emp-1790165559371-8532.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Non-Teaching Staff",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "6da98692-b89a-433b-8df5-db8124c2f745",
+          "empId": "rss.mech",
+          "name": "Rupali Kale",
+          "email": "rss.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "3ed8f735-e624-42da-b303-06069ecc209b",
+          "empId": "SVL",
+          "name": "S Lahane",
+          "email": "svl.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "cea4a142-9270-4fc6-8b5d-5c5c28b2d806",
+          "empId": "STM",
+          "name": "S N Tapase",
+          "email": "stm.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "337662b7-f12c-4921-a77e-460eb0e02938",
+          "empId": "SPM",
+          "name": "S A Patil",
+          "email": "spm.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "580e3403-3689-4f02-85da-be98f42f8c20",
+          "empId": "SDM",
+          "name": "S Durgam",
+          "email": "sdm.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "a814e286-fb7c-44cb-9110-14103f0610c3",
+          "empId": "SNS",
+          "name": "S N Sapali",
+          "email": "sns.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "83b8fcaf-dbd3-480b-b300-6eb510a12d05",
+          "empId": "SMK",
+          "name": "Sagar Kadam",
+          "email": "sak.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "376b4c5b-afff-4fbd-82ac-2e3a4def1a02",
+          "empId": "SSM2",
+          "name": "Sangeeta Mundra",
+          "email": "ssm.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "79268843-42d8-4d1e-9fcc-e83f063c8a17",
+          "empId": "SDM2",
+          "name": "Sanjay Deshpande",
+          "email": "deshpandes.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "f65f0371-0925-4e37-a3a5-70cf3b851447",
+          "empId": "SDP",
+          "name": "Sanjay Patil",
+          "email": "sap.mech@coep.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Faculty",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "2401139d-6093-43af-9c82-9d9604c1cafa",
+          "empId": "DKM",
+          "name": "Santosh Kumar",
+          "email": "pk.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Tenure Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "2aa9b899-af98-4b6f-bca7-fa5e53940362",
+          "empId": "SKM",
+          "name": "Santosh Kumar",
+          "email": "kumars.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "df74a69f-ac34-43b0-bfed-bc5d5cdbbfbf",
+          "empId": "SVW",
+          "name": "Santoshkumar Wagh",
+          "email": "svw.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "b18e7fdd-8156-471e-a9b4-45fd47a6b1e5",
+          "empId": "sharmas.mech",
+          "name": "Saurabh Sharma",
+          "email": "sharmas.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Tenure Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "852e26c7-02cd-45e2-b1ea-09d7af73fcdc",
+          "empId": "SOM",
+          "name": "Shantipal Ohol",
+          "email": "sso.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "176d9ade-6606-4221-8bf6-10d06b3926df",
+          "empId": "SSB",
+          "name": "Shivananda Bhavikatti",
+          "email": "bhavikatti.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "169291c8-b853-40f2-998d-4f26419dd097",
+          "empId": "SBP",
+          "name": "Shreekant Patil",
+          "email": "sbp.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "5ef18c66-04fd-4631-a982-1c46da720937",
+          "empId": "SSM",
+          "name": "Suhas Mohite",
+          "email": "mohitess.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "0e641dd4-2b4d-477f-a336-d1762fbd0104",
+          "empId": "SSP",
+          "name": "Sujit Pardeshi",
+          "email": "ssp.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "aaf090e7-0bc1-41d2-961a-d16cc4af9af6",
+          "empId": "SSM3",
+          "name": "Swati Sachan",
+          "email": "sachans.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "b05671b8-1a9d-4bab-ba41-12af385f72d4",
+          "empId": "TNM",
+          "name": "Tejas Naik",
+          "email": "tpn.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "cc94fbc4-34ae-4f39-a0c8-717271516e87",
+          "empId": "UVP",
+          "name": "Uday Pise",
+          "email": "uvp.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "cc359554-959f-4008-9a3d-7cd56f2c6f7b",
+          "empId": "EMP-1790165559741-9856",
+          "name": "Vaishnavi Thombre",
+          "email": "emp-1790165559741-9856.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Lab Assistant",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "e54f53da-1513-456b-be80-91c762b859f3",
+          "empId": "EMP-1790165644410-4614",
+          "name": "Vaishnavi Thombre",
+          "email": "emp-1790165644410-4614.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Lab Assistant",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "0ef5e541-0292-43d3-8913-cee51fa3c39c",
+          "empId": "VAM",
+          "name": "Vibhav Ambardekar",
+          "email": "vsa.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "a92462b1-3510-47f3-b8de-5c606ebb4dbf",
+          "empId": "EMP-1790165559811-9659",
+          "name": "Vikrant Patil",
+          "email": "emp-1790165559811-9659.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Lab Assistant",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "6e4f643e-7060-4bc1-99db-2d4248c0ffd0",
+          "empId": "VKH",
+          "name": "Vikrant Haribhakta",
+          "email": "vkh.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "948174ac-6e90-4cb0-bdcc-46d53e46ac3c",
+          "empId": "EMP-1790165644484-7188",
+          "name": "Vikrant Patil",
+          "email": "emp-1790165644484-7188.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Lab Assistant",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "3929a9fb-64b6-4a95-9981-2f677ec65ffe",
+          "empId": "VPM",
+          "name": "Vipin Palande",
+          "email": "vvp.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "731659ea-5e14-4f89-a146-c310da537800",
+          "empId": "VKT",
+          "name": "Vipin Tripathi",
+          "email": "vkt.mech@coep.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "dee859ec-f102-4d9a-9df7-9c47c23729cc",
+          "empId": "VBM",
+          "name": "Vishal Bhalla",
+          "email": "vbm.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "9f348b55-a833-4a58-83a9-c28e0a5dd1a2",
+          "empId": "EMP-1790165644557-9853",
+          "name": "Y Korekar",
+          "email": "emp-1790165644557-9853.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Lab Assistant",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "cb626ded-0621-4d0e-88e7-f2761baf2d5a",
+          "empId": "EMP-1790165559885-6999",
+          "name": "Y Korekar",
+          "email": "emp-1790165559885-6999.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Lab Assistant",
+          "specialization": "—",
+          "maxLoad": 16
+        },
+        {
+          "id": "fac8a686-b016-4309-80e9-8c83dc57d852",
+          "empId": "yhk.mech",
+          "name": "Yogesh Kulkarni",
+          "email": "yhk.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Professor of Practice",
+          "specialization": "—",
+          "maxLoad": 16
+        }
+      ],
+      "timetable": [],
+      "academicYears": [
+        {
+          "id": "ay_2026_27",
+          "label": "2026-27",
+          "isActive": true,
+          "status": "Active",
+          "startDate": "2026-07-01",
+          "endDate": "2027-06-30"
+        },
+        {
+          "id": "ay_2025_26",
+          "label": "2025-26",
+          "isActive": false,
+          "status": "Completed",
+          "startDate": "2025-07-01",
+          "endDate": "2026-06-30"
+        },
+        {
+          "id": "ay_2024_25",
+          "label": "2024-25",
+          "isActive": false,
+          "status": "Archived",
+          "startDate": "2024-07-01",
+          "endDate": "2025-06-30"
+        },
+        {
+          "id": "ay_2023_24",
+          "label": "2023-24",
+          "isActive": false,
+          "status": "Archived",
+          "startDate": "2023-07-01",
+          "endDate": "2024-06-30"
+        }
+      ],
+      "versions": [
+        {
+          "id": "ver_rev2026",
+          "versionTag": "v1.0 (Revision 2026)",
+          "academicYear": "2026-27",
+          "status": "Active",
+          "effectiveDate": "2026-07-01",
+          "createdBy": "Dean Academics / BoS",
+          "notes": "NEP 2020 autonomous credit framework curriculum",
+          "isDefault": true
+        },
+        {
+          "id": "ver_rev2025",
+          "versionTag": "v1.1 (Revision 2025)",
+          "academicYear": "2025-26",
+          "status": "Archived",
+          "effectiveDate": "2025-07-01",
+          "createdBy": "Academic Council",
+          "notes": "Legacy curriculum cycle with previous elective basket structure",
+          "isDefault": false
+        }
+      ],
+      "framework": {
+        "ug": [
+          {
+            "category": "BSC",
+            "label": "Basic Science Courses",
+            "minCredits": 20
+          },
+          {
+            "category": "ESC",
+            "label": "Engineering Science Courses",
+            "minCredits": 22
+          },
+          {
+            "category": "PCC",
+            "label": "Programme Core Courses",
+            "minCredits": 40
+          },
+          {
+            "category": "PEC",
+            "label": "Programme Elective Courses",
+            "minCredits": 15
+          },
+          {
+            "category": "OE",
+            "label": "Open Elective Courses",
+            "minCredits": 9
+          },
+          {
+            "category": "HSS",
+            "label": "Humanities & Social Sciences",
+            "minCredits": 6
+          },
+          {
+            "category": "AEC",
+            "label": "Ability Enhancement Courses",
+            "minCredits": 4
+          },
+          {
+            "category": "LC",
+            "label": "Language Courses",
+            "minCredits": 4
+          },
+          {
+            "category": "PROJ",
+            "label": "Project / Dissertation",
+            "minCredits": 12
+          },
+          {
+            "category": "MDM",
+            "label": "Multidisciplinary Minor",
+            "minCredits": 20
+          }
+        ],
+        "pg": [
+          {
+            "category": "PCC",
+            "label": "Programme Core Courses",
+            "minCredits": 24
+          },
+          {
+            "category": "PEC",
+            "label": "Programme Elective Courses",
+            "minCredits": 12
+          },
+          {
+            "category": "OE",
+            "label": "Open Elective Courses",
+            "minCredits": 6
+          },
+          {
+            "category": "PROJ",
+            "label": "Project / Dissertation",
+            "minCredits": 20
+          },
+          {
+            "category": "SEMINAR",
+            "label": "Seminar / Lab",
+            "minCredits": 4
+          },
+          {
+            "category": "AUDIT",
+            "label": "Audit / MOOC Courses",
+            "minCredits": 4
+          }
+        ],
+        "grading": [
+          {
+            "grade": "O",
+            "points": 10,
+            "minPct": 91
+          },
+          {
+            "grade": "A+",
+            "points": 9,
+            "minPct": 81
+          },
+          {
+            "grade": "A",
+            "points": 8,
+            "minPct": 71
+          },
+          {
+            "grade": "B+",
+            "points": 7,
+            "minPct": 61
+          },
+          {
+            "grade": "B",
+            "points": 6,
+            "minPct": 51
+          },
+          {
+            "grade": "C",
+            "points": 5,
+            "minPct": 45
+          },
+          {
+            "grade": "P",
+            "points": 4,
+            "minPct": 40
+          },
+          {
+            "grade": "F",
+            "points": 0,
+            "minPct": 0
+          }
+        ]
+      },
+      "calendar": []
+    },
+    "Mechanical Engineering": {
+      "department": "Mechanical Engineering",
+      "programs": [
+        {
+          "id": "BTECH-MECH",
+          "code": "BTECH-MECH",
+          "name": "BTech Mechanical Engineering",
+          "type": "UG4",
+          "degree": "BTech",
+          "major": "General Mechanical & Design",
+          "minor": "",
+          "totalTarget": 160,
+          "semMin": 20,
+          "semMax": 26,
+          "divisions": 2,
+          "semesters": [
+            {
+              "sem": 1,
+              "courses": []
+            },
+            {
+              "sem": 2,
+              "courses": []
+            },
+            {
+              "sem": 3,
+              "courses": [
+                {
+                  "id": "gfv2fd2z",
+                  "title": "Engineering  Thermodynamics",
+                  "code": "ME-24001",
+                  "category": "PCC",
+                  "L": 3,
+                  "T": 1,
+                  "P": 0,
+                  "S": 0,
+                  "credits": 4,
+                  "electiveSlot": "",
+                  "optionsCount": 3,
+                  "syllabusFile": null,
+                  "isBasket": false,
+                  "subCourses": []
+                },
+                {
+                  "id": "gd44hnoq",
+                  "title": "Solid Mechanics",
+                  "code": "ME-24002",
+                  "category": "PCC",
+                  "L": 2,
+                  "T": 0,
+                  "P": 0,
+                  "S": 1,
+                  "credits": 2,
+                  "electiveSlot": "",
+                  "optionsCount": 3,
+                  "syllabusFile": null,
+                  "isBasket": false,
+                  "subCourses": []
+                },
+                {
+                  "id": "cpr0kh46",
+                  "title": "Machine Drawing & Geometric Modeling",
+                  "code": "ME-24003",
+                  "category": "PCC",
+                  "L": 1,
+                  "T": 0,
+                  "P": 2,
+                  "S": 1,
+                  "credits": 2,
+                  "electiveSlot": "",
+                  "optionsCount": 3,
+                  "syllabusFile": null,
+                  "isBasket": false,
+                  "subCourses": []
+                },
+                {
+                  "id": "tjt0uvks",
+                  "title": "Manufacturing  Technology",
+                  "code": "ME-24004",
+                  "category": "PCC",
+                  "L": 2,
+                  "T": 0,
+                  "P": 2,
+                  "S": 1,
+                  "credits": 3,
+                  "electiveSlot": "",
+                  "optionsCount": 3,
+                  "syllabusFile": null,
+                  "isBasket": false,
+                  "subCourses": []
+                },
+                {
+                  "id": "6zs2ij2z",
+                  "title": "Open Elective – I",
+                  "code": "OE – I",
+                  "category": "OE",
+                  "L": 2,
+                  "T": 1,
+                  "P": 0,
+                  "S": 0,
+                  "credits": 2,
+                  "electiveSlot": "",
+                  "optionsCount": 1,
+                  "syllabusFile": null,
+                  "isBasket": true,
+                  "subCourses": [
+                    {
+                      "id": "bwt5e1o3",
+                      "title": "Computer Aided 3D Geometric Modelling",
+                      "code": "OE – I-OPT1",
+                      "category": "OE",
+                      "L": 1,
+                      "T": 0,
+                      "P": 2,
+                      "S": 3,
+                      "credits": 2
+                    }
+                  ]
+                },
+                {
+                  "id": "7pkdt55f",
+                  "title": "Indian language  Sanskrit\\Pali",
+                  "code": "HS-24003",
+                  "category": "AEC",
+                  "L": 2,
+                  "T": 0,
+                  "P": 0,
+                  "S": 0,
+                  "credits": 2,
+                  "electiveSlot": "",
+                  "optionsCount": 3,
+                  "syllabusFile": null,
+                  "isBasket": false,
+                  "subCourses": []
+                },
+                {
+                  "id": "u7u3537y",
+                  "title": "Constitution of India and Universal Human Value",
+                  "code": "AS-24003",
+                  "category": "VEC",
+                  "L": 1,
+                  "T": 0,
+                  "P": 0,
+                  "S": 0,
+                  "credits": 1,
+                  "electiveSlot": "",
+                  "optionsCount": 3,
+                  "syllabusFile": null,
+                  "isBasket": false,
+                  "subCourses": []
+                },
+                {
+                  "id": "1t1uua3u",
+                  "title": "Mathematics",
+                  "code": "BSC-1",
+                  "category": "BSC",
+                  "L": 3,
+                  "T": 0,
+                  "P": 0,
+                  "S": 1,
+                  "credits": 3,
+                  "electiveSlot": "",
+                  "optionsCount": 3,
+                  "syllabusFile": null,
+                  "isBasket": false,
+                  "subCourses": [],
+                  "assignments": [
+                    {
+                      "facultyId": "0f25e808-2d0c-44bc-8bbd-a6f3415f6b12",
+                      "facultyName": "Ajay Bhattu",
+                      "L": 3,
+                      "T": 0,
+                      "P": 0,
+                      "total": 3
+                    }
+                  ]
+                },
+                {
+                  "id": "g8nitfwy",
+                  "title": "Principles of Entrepreneurship",
+                  "code": "HS-24001",
+                  "category": "HSMC",
+                  "L": 2,
+                  "T": 0,
+                  "P": 0,
+                  "S": 1,
+                  "credits": 2,
+                  "electiveSlot": "",
+                  "optionsCount": 3,
+                  "syllabusFile": null,
+                  "isBasket": false,
+                  "subCourses": []
+                }
+              ]
+            },
+            {
+              "sem": 4,
+              "courses": []
+            },
+            {
+              "sem": 5,
+              "courses": []
+            },
+            {
+              "sem": 6,
+              "courses": []
+            },
+            {
+              "sem": 7,
+              "courses": []
+            },
+            {
+              "sem": 8,
+              "courses": []
+            }
+          ]
+        },
+        {
+          "id": "BTECH-RAI",
+          "code": "BTECH-RAI",
+          "name": "BTech Robotics & AI (R&AI)",
+          "type": "UG4",
+          "degree": "BTech",
+          "major": "Robotics, Automation & AI",
+          "minor": "",
+          "totalTarget": 160,
+          "semMin": 20,
+          "semMax": 26,
+          "divisions": 1,
+          "semesters": [
+            {
+              "sem": 1,
+              "courses": []
+            },
+            {
+              "sem": 2,
+              "courses": []
+            },
+            {
+              "sem": 3,
+              "courses": []
+            },
+            {
+              "sem": 4,
+              "courses": []
+            },
+            {
+              "sem": 5,
+              "courses": []
+            },
+            {
+              "sem": 6,
+              "courses": []
+            },
+            {
+              "sem": 7,
+              "courses": []
+            },
+            {
+              "sem": 8,
+              "courses": []
+            }
+          ]
+        },
+        {
+          "id": "MTECH-DES",
+          "code": "MTECH-DES",
+          "name": "MTech - Design Engineering",
+          "type": "PG2",
+          "degree": "MTech",
+          "major": "Machine Design & FEA",
+          "minor": "",
+          "totalTarget": 80,
+          "semMin": 18,
+          "semMax": 24,
+          "divisions": 1,
+          "semesters": [
+            {
+              "sem": 1,
+              "courses": []
+            },
+            {
+              "sem": 2,
+              "courses": []
+            },
+            {
+              "sem": 3,
+              "courses": []
+            },
+            {
+              "sem": 4,
+              "courses": []
+            }
+          ]
+        },
+        {
+          "id": "MTECH-THM",
+          "code": "MTECH-THM",
+          "name": "MTech - Thermal Engineering",
+          "type": "PG2",
+          "degree": "MTech",
+          "major": "Thermodynamics & CFD",
+          "minor": "",
+          "totalTarget": 80,
+          "semMin": 18,
+          "semMax": 24,
+          "divisions": 1,
+          "semesters": [
+            {
+              "sem": 1,
+              "courses": []
+            },
+            {
+              "sem": 2,
+              "courses": []
+            },
+            {
+              "sem": 3,
+              "courses": []
+            },
+            {
+              "sem": 4,
+              "courses": []
+            }
+          ]
+        },
+        {
+          "id": "MTECH-AUTO",
+          "code": "MTECH-AUTO",
+          "name": "MTech - Automotive Engineering",
+          "type": "PG2",
+          "degree": "MTech",
+          "major": "Automotive Systems & EV Technology",
+          "minor": "",
+          "totalTarget": 80,
+          "semMin": 18,
+          "semMax": 24,
+          "divisions": 1,
+          "semesters": [
+            {
+              "sem": 1,
+              "courses": [
+                {
+                  "id": "027agadm",
+                  "title": "Computational Methods in Engineering",
+                  "code": "PSMC- MAT 25001",
+                  "category": "PSMC",
+                  "L": 3,
+                  "T": 1,
+                  "P": 0,
+                  "S": 1,
+                  "credits": 4,
+                  "electiveSlot": "",
+                  "optionsCount": 3,
+                  "isBasket": false,
+                  "subCourses": [],
+                  "assignments": [
+                    {
+                      "facultyId": "0f25e808-2d0c-44bc-8bbd-a6f3415f6b12",
+                      "facultyName": "Ajay Bhattu",
+                      "L": 3,
+                      "T": 1,
+                      "P": 0,
+                      "total": 4
+                    },
+                    {
+                      "facultyId": "eac4ec93-2cbd-44ac-8add-e5a445500be0",
+                      "facultyName": "Akshay Desai",
+                      "L": 3,
+                      "T": 2,
+                      "P": 0,
+                      "total": 5
+                    }
+                  ],
+                  "syllabusFile": {
+                    "fileName": "syllabus-Submission_of_Department-wise_MDM_Presentation-1796115232109.pdf",
+                    "originalName": "Submission of Department-wise MDM Presentation.pdf",
+                    "mimeType": "application/pdf",
+                    "size": 265121,
+                    "url": "/uploads/syllabi/syllabus-Submission_of_Department-wise_MDM_Presentation-1796115232109.pdf",
+                    "uploadedAt": "2026-12-01T08:53:52.116Z",
+                    "uploadedFrom": "curriculum-builder"
+                  }
+                },
+                {
+                  "id": "2moxlfgz",
+                  "title": "Automotive Engineering Systems",
+                  "code": "PSBC -MAT 25001",
+                  "category": "PSBC",
+                  "L": 2,
+                  "T": 0,
+                  "P": 2,
+                  "S": 1,
+                  "credits": 3,
+                  "electiveSlot": "",
+                  "optionsCount": 3,
+                  "isBasket": false,
+                  "subCourses": []
+                },
+                {
+                  "id": "7shstz52",
+                  "title": "Automotive Fuels & Emission",
+                  "code": "PCC-II MAT-25002",
+                  "category": "PCC",
+                  "L": 3,
+                  "T": 0,
+                  "P": 0,
+                  "S": 1,
+                  "credits": 3,
+                  "electiveSlot": "",
+                  "optionsCount": 3,
+                  "isBasket": false,
+                  "subCourses": [],
+                  "assignments": [
+                    {
+                      "facultyId": "4fb31a3a-2410-402b-8c60-1ba76b2d7a39",
+                      "facultyName": "Anshul Jain",
+                      "L": 3,
+                      "T": 1,
+                      "P": 0,
+                      "total": 4
+                    }
+                  ]
+                },
+                {
+                  "id": "a8e4nwkq",
+                  "title": "Automotive Lab-I",
+                  "code": "LC-I MAT-25001",
+                  "category": "LC",
+                  "L": 0,
+                  "T": 0,
+                  "P": 4,
+                  "S": 0,
+                  "credits": 2,
+                  "electiveSlot": "",
+                  "optionsCount": 3,
+                  "isBasket": false,
+                  "subCourses": []
+                },
+                {
+                  "id": "9uxooynk",
+                  "title": "Automotive Noise Vibration Harness",
+                  "code": " PCC-III MAT-25002",
+                  "category": "PCC",
+                  "L": 3,
+                  "T": 0,
+                  "P": 0,
+                  "S": 1,
+                  "credits": 3,
+                  "electiveSlot": "",
+                  "optionsCount": 3,
+                  "isBasket": false,
+                  "subCourses": [],
+                  "assignments": [
+                    {
+                      "facultyId": "645c1adf-ffba-47ff-9227-579e67702440",
+                      "facultyName": "Chinmay Desai",
+                      "L": 3,
+                      "T": 0,
+                      "P": 0,
+                      "total": 3
+                    }
+                  ]
+                },
+                {
+                  "id": "ypn6da2f",
+                  "title": "Vehicle Dynamics",
+                  "code": "I PCC-I MAT-25001",
+                  "category": "PCC",
+                  "L": 3,
+                  "T": 1,
+                  "P": 0,
+                  "S": 1,
+                  "credits": 4,
+                  "electiveSlot": "",
+                  "optionsCount": 3,
+                  "isBasket": false,
+                  "subCourses": [],
+                  "assignments": [
+                    {
+                      "facultyId": "e3e63b0a-d43c-426f-8219-59cab90462d8",
+                      "facultyName": "Nagesh Chougule",
+                      "L": 3,
+                      "T": 1,
+                      "P": 0,
+                      "total": 4
+                    },
+                    {
+                      "facultyId": "0f25e808-2d0c-44bc-8bbd-a6f3415f6b12",
+                      "facultyName": "Ajay Bhattu",
+                      "L": 3,
+                      "T": 1,
+                      "P": 0,
+                      "total": 4
+                    }
+                  ]
+                },
+                {
+                  "id": "1f8tp9vc",
+                  "title": "Programme Specific Elective Course-1",
+                  "code": "PEC I",
+                  "category": "PEC",
+                  "L": 3,
+                  "T": 0,
+                  "P": 0,
+                  "S": 1,
+                  "credits": 3,
+                  "electiveSlot": "PEC-1",
+                  "optionsCount": 5,
+                  "isBasket": true,
+                  "subCourses": [
+                    {
+                      "id": "32kg09qh",
+                      "title": "Combustion Engineering",
+                      "code": "PEC-I MAT(DE) 25001",
+                      "category": "PEC",
+                      "L": 3,
+                      "T": 0,
+                      "P": 0,
+                      "S": 1,
+                      "credits": 3
+                    },
+                    {
+                      "id": "3ahrojah",
+                      "title": "Hybrid and Electric vehicles",
+                      "code": "PEC I-OPT2",
+                      "category": "PEC",
+                      "L": 3,
+                      "T": 0,
+                      "P": 0,
+                      "S": 1,
+                      "credits": 3
+                    },
+                    {
+                      "id": "72o6rwrc",
+                      "title": "Option 3",
+                      "code": "PEC I-OPT3",
+                      "category": "PEC",
+                      "L": 3,
+                      "T": 0,
+                      "P": 0,
+                      "S": 1,
+                      "credits": 3
+                    },
+                    {
+                      "id": "hnt3r7ek",
+                      "title": "Option 4",
+                      "code": "PEC I-OPT4",
+                      "category": "PEC",
+                      "L": 3,
+                      "T": 0,
+                      "P": 0,
+                      "S": 1,
+                      "credits": 3
+                    },
+                    {
+                      "id": "q26kn7p7",
+                      "title": "Option 5",
+                      "code": "PEC I-OPT5",
+                      "category": "PEC",
+                      "L": 3,
+                      "T": 0,
+                      "P": 0,
+                      "S": 1,
+                      "credits": 3
+                    },
+                    {
+                      "id": "v5gd31xu",
+                      "title": "Option 6",
+                      "code": "PEC I-OPT6",
+                      "category": "PEC",
+                      "L": 3,
+                      "T": 0,
+                      "P": 0,
+                      "S": 1,
+                      "credits": 3
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "sem": 2,
+              "courses": []
+            },
+            {
+              "sem": 3,
+              "courses": []
+            },
+            {
+              "sem": 4,
+              "courses": []
+            }
+          ]
+        },
+        {
+          "id": "PHD-MECH",
+          "code": "PHD-MECH",
+          "name": "PhD in Mechanical Engineering",
+          "type": "PhD",
+          "degree": "PhD",
+          "major": "Advanced Research",
+          "minor": "",
+          "totalTarget": 54,
+          "semMin": 12,
+          "semMax": 18,
+          "divisions": 1,
+          "semesters": [
+            {
+              "sem": 1,
+              "courses": []
+            },
+            {
+              "sem": 2,
+              "courses": []
+            },
+            {
+              "sem": 3,
+              "courses": []
+            },
+            {
+              "sem": 4,
+              "courses": []
+            },
+            {
+              "sem": 5,
+              "courses": []
+            },
+            {
+              "sem": 6,
+              "courses": []
+            }
+          ]
+        }
+      ],
+      "faculty": [
+        {
+          "id": "0f25e808-2d0c-44bc-8bbd-a6f3415f6b12",
+          "empId": "APB",
+          "name": "Ajay Bhattu",
+          "email": "bhattuajay.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "Vibration & Acoustics",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2003-11-13T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "eac4ec93-2cbd-44ac-8add-e5a445500be0",
+          "empId": "ADM",
+          "name": "Akshay Desai",
+          "email": "asd.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2025-07-01T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "dd7508cd-7c6a-4492-ab1d-2aa13864d7b5",
+          "empId": "AJM2",
+          "name": "Alok Joshi",
+          "email": "joshia.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Professor of Practice",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2025-07-31T18:30:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "4fb31a3a-2410-402b-8c60-1ba76b2d7a39",
+          "empId": "AJM",
+          "name": "Anshul Jain",
+          "email": "aaj.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2025-07-04T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "be032c6d-4f61-448e-be39-8e9fc3e7e8f8",
+          "empId": "puranikb.mech",
+          "name": "Bhalchandra Puranik",
+          "email": "puranikb.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Professor of Practice",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2026-07-01T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "4004f8e3-e8e3-4fe7-af13-6c17713f9579",
+          "empId": "BYM",
+          "name": "Bhateshwar Yogesh",
+          "email": "bym.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "Automotive Electronics and electric vehicle",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2008-04-16T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "8df2f1dc-bfc3-4174-84e7-33f7339cea98",
+          "empId": "CSM",
+          "name": "Chandrashekhar Sewatkar",
+          "email": "cms.mech@coep.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Faculty",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2000-01-01T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "645c1adf-ffba-47ff-9227-579e67702440",
+          "empId": "CDM",
+          "name": "Chinmay Desai",
+          "email": "cvd.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "Design",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2024-07-18T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "ef2f309f-01df-44fd-86a4-f088e3dbed70",
+          "empId": "mahapatrad.mech",
+          "name": "Debasish Mahapatra",
+          "email": "mahapatrad.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "Thermal Engineering",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2026-07-08T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "fbca0642-0c32-437c-87d3-3df3c85df688",
+          "empId": "DKM2",
+          "name": "Devendra Kamble",
+          "email": "dlk.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2025-07-02T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "419c7d9d-dc35-4b4c-b9aa-994224fcb25b",
+          "empId": "HPS",
+          "name": "Hanumant Shinde",
+          "email": "hps.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "Design Engineering, materials",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2011-05-21T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "2c71176a-1a50-4b5f-92fb-fd65cf2267ad",
+          "empId": "KWM",
+          "name": "K Wani",
+          "email": "kwm.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "NVH",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2011-01-03T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "7d6cde4a-91e0-4ec0-b037-97b032591d7b",
+          "empId": "MKM",
+          "name": "M G Karnik",
+          "email": "mkm.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2020-01-01T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "8e2becc3-e0ff-4a52-bbc9-e5201f7efb7c",
+          "empId": "MKM2",
+          "name": "Mahadev Kumbhar",
+          "email": "mbk.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2024-07-10T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "e57306e3-d39f-458b-be93-ba16acdbeb4a",
+          "empId": "MJS",
+          "name": "Mahendra Sable",
+          "email": "mjs.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2020-10-08T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "5d37acad-11c7-41e6-a9bc-07096c4cf610",
+          "empId": "EMP-1790165644126-1313",
+          "name": "Manish Attal",
+          "email": "emp-1790165644126-1313.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2026-09-23T12:14:04.196Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "b45ee639-83cc-4354-a676-a386d25ba4d7",
+          "empId": "mha.mech",
+          "name": "Manish Attal",
+          "email": "mha.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Tenure Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2026-06-30T18:30:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "977ae26f-d0fc-400b-92a8-0c3109a64a41",
+          "empId": "EMP-1790165559443-6186",
+          "name": "Manish Attal",
+          "email": "emp-1790165559443-6186.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2026-09-23T12:12:39.519Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "09412524-2b64-47d6-b893-4c9a33de6f8b",
+          "empId": "MYM",
+          "name": "Manisha Yadav",
+          "email": "mhy.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2021-08-20T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "af605be6-7f87-4d6e-aee5-659cad611e65",
+          "empId": "EMP-1790165644197-3667",
+          "name": "Manoj Gokhale",
+          "email": "emp-1790165644197-3667.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2026-09-23T12:14:04.268Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "e71f952f-9d15-4c86-a774-43ae7d5e8708",
+          "empId": "EMP-1790165559522-7141",
+          "name": "Manoj Gokhale",
+          "email": "emp-1790165559522-7141.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2026-09-23T12:12:39.591Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "58530b64-6380-469e-8ee5-d6fbfce6387d",
+          "empId": "mpg.mech",
+          "name": "Manoj Gokhale",
+          "email": "mpg.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2026-06-30T18:30:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "ac61fd05-e889-457f-a6d3-054628b1b026",
+          "empId": "MBM",
+          "name": "Mayur Bhoite",
+          "email": "mtb.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2024-07-10T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "d0a904b2-b212-4eca-ba7d-80fbdcaef4d5",
+          "empId": "MRN",
+          "name": "Milankumar Nandgaonkar",
+          "email": "mrn.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2003-11-04T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "fe5a69ad-f215-49ef-b52a-45e03615d197",
+          "empId": "MPK",
+          "name": "Mohan Khond",
+          "email": "mpk.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2003-11-25T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "edef7d8e-7ae5-4612-a55c-e8780a3ffb0b",
+          "empId": "MBB",
+          "name": "Mohit Bhore",
+          "email": "mbb.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2021-08-11T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "e3e63b0a-d43c-426f-8219-59cab90462d8",
+          "empId": "NKC",
+          "name": "Nagesh Chougule",
+          "email": "nkc.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2004-03-18T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "afd6e606-e388-4f2d-b56f-e05e24adf2af",
+          "empId": "NKM",
+          "name": "Navnath Kalel",
+          "email": "nak.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2024-07-11T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "f14bdb4a-5505-414a-b92e-8d128313dd3c",
+          "empId": "NPD",
+          "name": "Navneet Dale",
+          "email": "npd.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "1999-10-19T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "57745428-3f3e-4f00-8a79-dcc6febc3b66",
+          "empId": "NDM",
+          "name": "Nihal Dhote",
+          "email": "ndd.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "1999-10-29T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "cf49b104-414d-4dde-9e09-c4e3b27a73b9",
+          "empId": "NSM",
+          "name": "Niyaz Shikalgar",
+          "email": "nds.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2013-01-08T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "378df3ed-fa54-4fdd-a437-7a57ee2f2e62",
+          "empId": "PJM",
+          "name": "Paparao Jami",
+          "email": "jamip.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2025-07-01T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "be7e557f-cf17-44e1-bdca-5cfb2fdc54a0",
+          "empId": "PRD",
+          "name": "Pradyumna Dhamangaonkar",
+          "email": "prd.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "1905-07-15T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "88a72a3e-7543-4eb1-98a4-2ad8ff084960",
+          "empId": "PSS",
+          "name": "Prakash Shinde",
+          "email": "pss.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2009-04-16T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "96876719-ca71-4dfd-99d3-4c61a2296f21",
+          "empId": "pdm.mech",
+          "name": "Prateek Malwe",
+          "email": "pdm.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2026-06-30T18:30:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "10d389ea-cd2e-435e-8fe1-7d499485920d",
+          "empId": "ppd.mech",
+          "name": "Prathamesh Deshpande",
+          "email": "ppd.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2025-09-01T18:30:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "6d6de3fc-b298-4f48-ae35-6082eb396abc",
+          "empId": "EMP-1790165559141-8121",
+          "name": "Prathmesh Deshpande",
+          "email": "ppd1.meta.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2026-09-23T12:12:39.288Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "8d5369de-4e38-4016-9c72-406b79ec5b42",
+          "empId": "EMP-1790165643965-1592",
+          "name": "Pratik Malawe",
+          "email": "emp-1790165643965-1592.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2026-09-23T12:14:04.050Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "b9e39b87-f256-4b0b-ae85-f7986db72890",
+          "empId": "EMP-1790165559298-6115",
+          "name": "Pratik Malawe",
+          "email": "emp-1790165559298-6115.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2026-09-23T12:12:39.369Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "f6c0f65b-8bc5-437d-8ff5-1cf003953f6d",
+          "empId": "PHS",
+          "name": "Preetam Selmokar",
+          "email": "pjm.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2003-11-01T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "649bc12d-6280-44fd-a61a-61759d1f4f9f",
+          "empId": "RNL",
+          "name": "Raju Ladhwe",
+          "email": "rnl.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2019-10-14T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "f4bd8b6f-9d2e-43ff-bbcf-2ca30232af0e",
+          "empId": "RPM",
+          "name": "Ravichandra Patil",
+          "email": "rsp.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2025-07-01T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "6da98692-b89a-433b-8df5-db8124c2f745",
+          "empId": "rss.mech",
+          "name": "Rupali Kale",
+          "email": "rss.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2026-06-30T18:30:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "580e3403-3689-4f02-85da-be98f42f8c20",
+          "empId": "SDM",
+          "name": "S Durgam",
+          "email": "sdm.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2020-01-01T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "376b4c5b-afff-4fbd-82ac-2e3a4def1a02",
+          "empId": "SSM2",
+          "name": "Sangeeta Mundra",
+          "email": "ssm.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2009-06-30T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "f65f0371-0925-4e37-a3a5-70cf3b851447",
+          "empId": "SDP",
+          "name": "Sanjay Patil",
+          "email": "sap.mech@coep.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Faculty",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2000-01-01T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "79268843-42d8-4d1e-9fcc-e83f063c8a17",
+          "empId": "SDM2",
+          "name": "Sanjay Deshpande",
+          "email": "deshpandes.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2025-07-01T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "2401139d-6093-43af-9c82-9d9604c1cafa",
+          "empId": "DKM",
+          "name": "Santosh Kumar",
+          "email": "pk.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Tenure Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2023-07-31T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "2aa9b899-af98-4b6f-bca7-fa5e53940362",
+          "empId": "SKM",
+          "name": "Santosh Kumar",
+          "email": "kumars.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2025-07-01T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "df74a69f-ac34-43b0-bfed-bc5d5cdbbfbf",
+          "empId": "SVW",
+          "name": "Santoshkumar Wagh",
+          "email": "svw.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "1999-10-30T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "b18e7fdd-8156-471e-a9b4-45fd47a6b1e5",
+          "empId": "sharmas.mech",
+          "name": "Saurabh Sharma",
+          "email": "sharmas.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Tenure Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2026-07-12T18:30:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "852e26c7-02cd-45e2-b1ea-09d7af73fcdc",
+          "empId": "SOM",
+          "name": "Shantipal Ohol",
+          "email": "sso.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2003-01-11T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "176d9ade-6606-4221-8bf6-10d06b3926df",
+          "empId": "SSB",
+          "name": "Shivananda Bhavikatti",
+          "email": "bhavikatti.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2003-12-31T00:00:00.000Z",
+          "dateOfLeaving": "2026-07-31T00:00:00.000Z",
+          "maxLoad": 16
+        },
+        {
+          "id": "169291c8-b853-40f2-998d-4f26419dd097",
+          "empId": "SBP",
+          "name": "Shreekant Patil",
+          "email": "sbp.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2003-03-11T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "5ef18c66-04fd-4631-a982-1c46da720937",
+          "empId": "SSM",
+          "name": "Suhas Mohite",
+          "email": "mohitess.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2020-10-15T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "0e641dd4-2b4d-477f-a336-d1762fbd0104",
+          "empId": "SSP",
+          "name": "Sujit Pardeshi",
+          "email": "ssp.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "1999-10-21T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "aaf090e7-0bc1-41d2-961a-d16cc4af9af6",
+          "empId": "SSM3",
+          "name": "Swati Sachan",
+          "email": "sachans.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2025-07-01T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "b05671b8-1a9d-4bab-ba41-12af385f72d4",
+          "empId": "TNM",
+          "name": "Tejas Naik",
+          "email": "tpn.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2025-07-01T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "cc94fbc4-34ae-4f39-a0c8-717271516e87",
+          "empId": "UVP",
+          "name": "Uday Pise",
+          "email": "uvp.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2021-08-13T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "0ef5e541-0292-43d3-8913-cee51fa3c39c",
+          "empId": "VAM",
+          "name": "Vibhav Ambardekar",
+          "email": "vsa.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2025-07-01T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "6e4f643e-7060-4bc1-99db-2d4248c0ffd0",
+          "empId": "VKH",
+          "name": "Vikrant Haribhakta",
+          "email": "vkh.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2003-01-11T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "731659ea-5e14-4f89-a146-c310da537800",
+          "empId": "VKT",
+          "name": "Vipin Tripathi",
+          "email": "vkt.mech@coep.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Associate Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2000-01-01T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "3929a9fb-64b6-4a95-9981-2f677ec65ffe",
+          "empId": "VPM",
+          "name": "Vipin Palande",
+          "email": "vvp.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Adjunct Faculty",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2024-07-10T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "fac8a686-b016-4309-80e9-8c83dc57d852",
+          "empId": "yhk.mech",
+          "name": "Yogesh Kulkarni",
+          "email": "yhk.mech@coeptech.ac.in",
+          "department": "Mechanical Engineering",
+          "designation": "Professor of Practice",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2000-01-01T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "03b42fe2-bd74-402a-87f8-241a4a710741",
+          "empId": "EMP-1790165644269-9685",
+          "name": "zxc xsc",
+          "email": "emp-1790165644269-9685.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2026-09-23T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        },
+        {
+          "id": "f03eee18-dd29-4d21-a5e6-addf9e5ef883",
+          "empId": "EMP-1790165559593-4376",
+          "name": "ZYX DEF",
+          "email": "emp-1790165559593-4376.mech@fims.local",
+          "department": "Mechanical Engineering",
+          "designation": "Assistant Professor",
+          "specialization": "—",
+          "academicYear": "2026-27",
+          "dateOfJoining": "2026-09-23T00:00:00.000Z",
+          "dateOfLeaving": null,
+          "maxLoad": 16
+        }
+      ],
+      "timetable": [],
+      "academicYears": [
+        {
+          "id": "ay_2026_27",
+          "label": "2026-27",
+          "isActive": true,
+          "status": "Active",
+          "startDate": "2026-07-01",
+          "endDate": "2027-06-30"
+        },
+        {
+          "id": "ay_2025_26",
+          "label": "2025-26",
+          "isActive": false,
+          "status": "Completed",
+          "startDate": "2025-07-01",
+          "endDate": "2026-06-30"
+        },
+        {
+          "id": "ay_2024_25",
+          "label": "2024-25",
+          "isActive": false,
+          "status": "Archived",
+          "startDate": "2024-07-01",
+          "endDate": "2025-06-30"
+        },
+        {
+          "id": "ay_2023_24",
+          "label": "2023-24",
+          "isActive": false,
+          "status": "Archived",
+          "startDate": "2023-07-01",
+          "endDate": "2024-06-30"
+        }
+      ],
+      "versions": [
+        {
+          "id": "ver_rev2026",
+          "versionTag": "v1.0 (Revision 2026)",
+          "academicYear": "2026-27",
+          "status": "Active",
+          "effectiveDate": "2026-07-01",
+          "createdBy": "Dean Academics / BoS",
+          "notes": "NEP 2020 autonomous credit framework curriculum",
+          "isDefault": true
+        },
+        {
+          "id": "ver_rev2025",
+          "versionTag": "v1.1 (Revision 2025)",
+          "academicYear": "2025-26",
+          "status": "Archived",
+          "effectiveDate": "2025-07-01",
+          "createdBy": "Academic Council",
+          "notes": "Legacy curriculum cycle with previous elective basket structure",
+          "isDefault": false
+        }
+      ],
+      "framework": {
+        "ug": [
+          {
+            "category": "BSC",
+            "label": "Basic Science Courses",
+            "minCredits": 20
+          },
+          {
+            "category": "ESC",
+            "label": "Engineering Science Courses",
+            "minCredits": 22
+          },
+          {
+            "category": "PCC",
+            "label": "Programme Core Courses",
+            "minCredits": 40
+          },
+          {
+            "category": "PEC",
+            "label": "Programme Elective Courses",
+            "minCredits": 15
+          },
+          {
+            "category": "OE",
+            "label": "Open Elective Courses",
+            "minCredits": 9
+          },
+          {
+            "category": "HSS",
+            "label": "Humanities & Social Sciences",
+            "minCredits": 6
+          },
+          {
+            "category": "AEC",
+            "label": "Ability Enhancement Courses",
+            "minCredits": 4
+          },
+          {
+            "category": "LC",
+            "label": "Language Courses",
+            "minCredits": 4
+          },
+          {
+            "category": "PROJ",
+            "label": "Project / Dissertation",
+            "minCredits": 12
+          },
+          {
+            "category": "MDM",
+            "label": "Multidisciplinary Minor",
+            "minCredits": 20
+          }
+        ],
+        "pg": [
+          {
+            "category": "PCC",
+            "label": "Programme Core Courses",
+            "minCredits": 24
+          },
+          {
+            "category": "PEC",
+            "label": "Programme Elective Courses",
+            "minCredits": 12
+          },
+          {
+            "category": "OE",
+            "label": "Open Elective Courses",
+            "minCredits": 6
+          },
+          {
+            "category": "PROJ",
+            "label": "Project / Dissertation",
+            "minCredits": 20
+          },
+          {
+            "category": "SEMINAR",
+            "label": "Seminar / Lab",
+            "minCredits": 4
+          },
+          {
+            "category": "AUDIT",
+            "label": "Audit / MOOC Courses",
+            "minCredits": 4
+          }
+        ],
+        "grading": [
+          {
+            "grade": "O",
+            "points": 10,
+            "minPct": 91
+          },
+          {
+            "grade": "A+",
+            "points": 9,
+            "minPct": 81
+          },
+          {
+            "grade": "A",
+            "points": 8,
+            "minPct": 71
+          },
+          {
+            "grade": "B+",
+            "points": 7,
+            "minPct": 61
+          },
+          {
+            "grade": "B",
+            "points": 6,
+            "minPct": 51
+          },
+          {
+            "grade": "C",
+            "points": 5,
+            "minPct": 45
+          },
+          {
+            "grade": "P",
+            "points": 4,
+            "minPct": 40
+          },
+          {
+            "grade": "F",
+            "points": 0,
+            "minPct": 0
+          }
+        ],
+        "prog_MTECH-AUTO": [
+          {
+            "category": "PCC",
+            "label": "Programme Core Courses",
+            "minCredits": 20
+          },
+          {
+            "category": "PEC",
+            "label": "Programme Elective Courses",
+            "minCredits": 9
+          },
+          {
+            "category": "OE",
+            "label": "Open Elective Courses",
+            "minCredits": 3
+          },
+          {
+            "category": "PSMC",
+            "label": "Program Specific Mathematics Course",
+            "minCredits": 4
+          },
+          {
+            "category": "PSBC",
+            "label": "Program Specific Bridge Course",
+            "minCredits": 3
+          },
+          {
+            "category": "LC",
+            "label": "Laboratory Course",
+            "minCredits": 4
+          },
+          {
+            "category": "MLC",
+            "label": "Mandatory Learning Course( research Methodology and Inteilectual property rights)",
+            "minCredits": 3
+          },
+          {
+            "category": "SLC",
+            "label": "Self-Learning Course",
+            "minCredits": 6
+          },
+          {
+            "category": "AEC",
+            "label": "Ability Enhancement course",
+            "minCredits": 2
+          },
+          {
+            "category": "ELC",
+            "label": "Experiential learning course (Dissertation, Mini project and Summer Internship).",
+            "minCredits": 25
+          },
+          {
+            "category": "CCA",
+            "label": "CO-Curricular & extra",
+            "minCredits": 1
+          }
+        ],
+        "prog_BTECH-MECH": [
+          {
+            "category": "BSC",
+            "label": "Basic Science Courses",
+            "minCredits": 14
+          },
+          {
+            "category": "ESC",
+            "label": "Engineering Science Courses",
+            "minCredits": 18
+          },
+          {
+            "category": "PCC",
+            "label": "Programme Core Courses",
+            "minCredits": 53
+          },
+          {
+            "category": "PEC",
+            "label": "Programme Elective Courses",
+            "minCredits": 19
+          },
+          {
+            "category": "OE",
+            "label": "Open Elective Courses",
+            "minCredits": 6
+          },
+          {
+            "category": "AEC",
+            "label": "Ability Enhancement Courses",
+            "minCredits": 4
+          },
+          {
+            "category": "MDM",
+            "label": "Multidisciplinary Minor",
+            "minCredits": 14
+          },
+          {
+            "category": "VSEC",
+            "label": "Vocational and Skill Enhancement Course",
+            "minCredits": 4
+          },
+          {
+            "category": "HSMC",
+            "label": "Humanities Social Science and Management",
+            "minCredits": 4
+          },
+          {
+            "category": "IKS",
+            "label": "Indian Knowledge System",
+            "minCredits": 2
+          },
+          {
+            "category": "VEC",
+            "label": "Value Education Course",
+            "minCredits": 2
+          },
+          {
+            "category": "RM",
+            "label": "Research Methodology",
+            "minCredits": 2
+          },
+          {
+            "category": "IT",
+            "label": "Internship / On job training",
+            "minCredits": 5
+          },
+          {
+            "category": "PW",
+            "label": "Project",
+            "minCredits": 9
+          },
+          {
+            "category": "CEA",
+            "label": "Community Engagement Activity (CEA)/Field Project",
+            "minCredits": 2
+          },
+          {
+            "category": "CCA",
+            "label": "Co-curricular & Extracurricular Activities",
+            "minCredits": 2
+          }
+        ]
+      },
+      "calendar": []
+    },
+    "Computer Engineering": {
+      "department": "Computer Engineering",
+      "programs": [
+        {
+          "id": "prog_BTECH-COMP",
+          "code": "BTECH-COMP",
+          "name": "BTech Computer Engineering",
+          "type": "UG4",
+          "degree": "BTech",
+          "major": "Software Systems & Cloud",
+          "minor": "",
+          "totalTarget": 160,
+          "semMin": 20,
+          "semMax": 26,
+          "divisions": 2,
+          "semesters": [
+            {
+              "sem": 1,
+              "courses": []
+            },
+            {
+              "sem": 2,
+              "courses": []
+            },
+            {
+              "sem": 3,
+              "courses": []
+            },
+            {
+              "sem": 4,
+              "courses": []
+            },
+            {
+              "sem": 5,
+              "courses": []
+            },
+            {
+              "sem": 6,
+              "courses": []
+            },
+            {
+              "sem": 7,
+              "courses": []
+            },
+            {
+              "sem": 8,
+              "courses": []
+            }
+          ]
+        },
+        {
+          "id": "prog_BTECH-AIDS",
+          "code": "BTECH-AIDS",
+          "name": "BTech Artificial Intelligence & Data Science",
+          "type": "UG4",
+          "degree": "BTech",
+          "major": "Machine Learning & Big Data",
+          "minor": "",
+          "totalTarget": 160,
+          "semMin": 20,
+          "semMax": 26,
+          "divisions": 1,
+          "semesters": [
+            {
+              "sem": 1,
+              "courses": []
+            },
+            {
+              "sem": 2,
+              "courses": []
+            },
+            {
+              "sem": 3,
+              "courses": []
+            },
+            {
+              "sem": 4,
+              "courses": []
+            },
+            {
+              "sem": 5,
+              "courses": []
+            },
+            {
+              "sem": 6,
+              "courses": []
+            },
+            {
+              "sem": 7,
+              "courses": []
+            },
+            {
+              "sem": 8,
+              "courses": []
+            }
+          ]
+        },
+        {
+          "id": "prog_MTECH-COMP",
+          "code": "MTECH-COMP",
+          "name": "MTech - Computer Engineering",
+          "type": "PG2",
+          "degree": "MTech",
+          "major": "High Performance Computing",
+          "minor": "",
+          "totalTarget": 80,
+          "semMin": 18,
+          "semMax": 24,
+          "divisions": 1,
+          "semesters": [
+            {
+              "sem": 1,
+              "courses": []
+            },
+            {
+              "sem": 2,
+              "courses": []
+            },
+            {
+              "sem": 3,
+              "courses": []
+            },
+            {
+              "sem": 4,
+              "courses": []
+            }
+          ]
+        },
+        {
+          "id": "prog_MTECH-IS",
+          "code": "MTECH-IS",
+          "name": "MTech - Information Security",
+          "type": "PG2",
+          "degree": "MTech",
+          "major": "Cybersecurity & Cryptography",
+          "minor": "",
+          "totalTarget": 80,
+          "semMin": 18,
+          "semMax": 24,
+          "divisions": 1,
+          "semesters": [
+            {
+              "sem": 1,
+              "courses": []
+            },
+            {
+              "sem": 2,
+              "courses": []
+            },
+            {
+              "sem": 3,
+              "courses": []
+            },
+            {
+              "sem": 4,
+              "courses": []
+            }
+          ]
+        },
+        {
+          "id": "prog_PHD-COMP",
+          "code": "PHD-COMP",
+          "name": "PhD in Computer Engineering",
+          "type": "PhD",
+          "degree": "PhD",
+          "major": "Computer Science & AI",
+          "minor": "",
+          "totalTarget": 54,
+          "semMin": 12,
+          "semMax": 18,
+          "divisions": 1,
+          "semesters": [
+            {
+              "sem": 1,
+              "courses": []
+            },
+            {
+              "sem": 2,
+              "courses": []
+            },
+            {
+              "sem": 3,
+              "courses": []
+            },
+            {
+              "sem": 4,
+              "courses": []
+            },
+            {
+              "sem": 5,
+              "courses": []
+            },
+            {
+              "sem": 6,
+              "courses": []
+            }
+          ]
+        }
+      ],
+      "faculty": [],
+      "timetable": [],
+      "academicYears": [
+        {
+          "id": "ay_2026_27",
+          "label": "2026-27",
+          "isActive": true,
+          "status": "Active",
+          "startDate": "2026-07-01",
+          "endDate": "2027-06-30"
+        },
+        {
+          "id": "ay_2025_26",
+          "label": "2025-26",
+          "isActive": false,
+          "status": "Completed",
+          "startDate": "2025-07-01",
+          "endDate": "2026-06-30"
+        },
+        {
+          "id": "ay_2024_25",
+          "label": "2024-25",
+          "isActive": false,
+          "status": "Archived",
+          "startDate": "2024-07-01",
+          "endDate": "2025-06-30"
+        },
+        {
+          "id": "ay_2023_24",
+          "label": "2023-24",
+          "isActive": false,
+          "status": "Archived",
+          "startDate": "2023-07-01",
+          "endDate": "2024-06-30"
+        }
+      ],
+      "versions": [
+        {
+          "id": "ver_rev2026",
+          "versionTag": "v1.0 (Revision 2026)",
+          "academicYear": "2026-27",
+          "status": "Active",
+          "effectiveDate": "2026-07-01",
+          "createdBy": "Dean Academics / BoS",
+          "notes": "NEP 2020 autonomous credit framework curriculum",
+          "isDefault": true
+        },
+        {
+          "id": "ver_rev2025",
+          "versionTag": "v1.1 (Revision 2025)",
+          "academicYear": "2025-26",
+          "status": "Archived",
+          "effectiveDate": "2025-07-01",
+          "createdBy": "Academic Council",
+          "notes": "Legacy curriculum cycle with previous elective basket structure",
+          "isDefault": false
+        }
+      ],
+      "framework": {
+        "ug": [
+          {
+            "category": "BSC",
+            "label": "Basic Science Courses",
+            "minCredits": 20
+          },
+          {
+            "category": "ESC",
+            "label": "Engineering Science Courses",
+            "minCredits": 22
+          },
+          {
+            "category": "PCC",
+            "label": "Programme Core Courses",
+            "minCredits": 40
+          },
+          {
+            "category": "PEC",
+            "label": "Programme Elective Courses",
+            "minCredits": 15
+          },
+          {
+            "category": "OE",
+            "label": "Open Elective Courses",
+            "minCredits": 9
+          },
+          {
+            "category": "HSS",
+            "label": "Humanities & Social Sciences",
+            "minCredits": 6
+          },
+          {
+            "category": "AEC",
+            "label": "Ability Enhancement Courses",
+            "minCredits": 4
+          },
+          {
+            "category": "LC",
+            "label": "Language Courses",
+            "minCredits": 4
+          },
+          {
+            "category": "PROJ",
+            "label": "Project / Dissertation",
+            "minCredits": 12
+          },
+          {
+            "category": "MDM",
+            "label": "Multidisciplinary Minor",
+            "minCredits": 20
+          }
+        ],
+        "pg": [
+          {
+            "category": "PCC",
+            "label": "Programme Core Courses",
+            "minCredits": 24
+          },
+          {
+            "category": "PEC",
+            "label": "Programme Elective Courses",
+            "minCredits": 12
+          },
+          {
+            "category": "OE",
+            "label": "Open Elective Courses",
+            "minCredits": 6
+          },
+          {
+            "category": "PROJ",
+            "label": "Project / Dissertation",
+            "minCredits": 20
+          },
+          {
+            "category": "SEMINAR",
+            "label": "Seminar / Lab",
+            "minCredits": 4
+          },
+          {
+            "category": "AUDIT",
+            "label": "Audit / MOOC Courses",
+            "minCredits": 4
+          }
+        ],
+        "grading": [
+          {
+            "grade": "O",
+            "points": 10,
+            "minPct": 91
+          },
+          {
+            "grade": "A+",
+            "points": 9,
+            "minPct": 81
+          },
+          {
+            "grade": "A",
+            "points": 8,
+            "minPct": 71
+          },
+          {
+            "grade": "B+",
+            "points": 7,
+            "minPct": 61
+          },
+          {
+            "grade": "B",
+            "points": 6,
+            "minPct": 51
+          },
+          {
+            "grade": "C",
+            "points": 5,
+            "minPct": 45
+          },
+          {
+            "grade": "P",
+            "points": 4,
+            "minPct": 40
+          },
+          {
+            "grade": "F",
+            "points": 0,
+            "minPct": 0
+          }
+        ]
+      },
+      "calendar": []
+    }
+  }
 }

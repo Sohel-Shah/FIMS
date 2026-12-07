@@ -27,10 +27,10 @@ const MyCourses = () => {
   return (
     <Box>
       <Typography variant="h4" sx={{ fontWeight: 'bold', color: '#1a237e', mb: 1 }}>
-        My Courses
+        My Allocated Subjects
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-        Courses you are currently or have previously been registered for.
+        Subjects allocated and enrolled for you across semesters and CO-PO course rosters.
       </Typography>
 
       <TableContainer component={Paper} variant="outlined">
@@ -38,10 +38,11 @@ const MyCourses = () => {
           <TableHead sx={{ bgcolor: 'grey.100' }}>
             <TableRow>
               <TableCell><strong>Code</strong></TableCell>
-              <TableCell><strong>Course Name</strong></TableCell>
+              <TableCell><strong>Course Title</strong></TableCell>
               <TableCell><strong>Semester</strong></TableCell>
               <TableCell><strong>Credits</strong></TableCell>
               <TableCell><strong>Academic Year</strong></TableCell>
+              <TableCell><strong>Assigned Faculty</strong></TableCell>
               <TableCell><strong>Status</strong></TableCell>
               <TableCell><strong>Grade</strong></TableCell>
             </TableRow>
@@ -49,19 +50,20 @@ const MyCourses = () => {
           <TableBody>
             {enrollments.map((e) => (
               <TableRow key={e.id} hover>
-                <TableCell>{e.course.courseCode}</TableCell>
-                <TableCell>{e.course.courseName}</TableCell>
-                <TableCell>{e.course.semester}</TableCell>
-                <TableCell>{e.course.credits}</TableCell>
-                <TableCell>{e.academicYear}</TableCell>
+                <TableCell sx={{ fontFamily: 'monospace', fontWeight: 600 }}>{e.course?.courseCode || e.courseCode || '-'}</TableCell>
+                <TableCell>{e.course?.courseName || e.courseName || '-'}</TableCell>
+                <TableCell>{e.semester ?? e.course?.semester ?? '-'}</TableCell>
+                <TableCell>{e.credits ?? e.course?.credits ?? '-'}</TableCell>
+                <TableCell>{e.academicYear || '-'}</TableCell>
+                <TableCell>{e.facultyName || e.course?.facultyName || 'Unassigned'}</TableCell>
                 <TableCell>
-                  <Chip label={e.status} size="small" color={e.status === 'Ongoing' ? 'success' : e.status === 'Completed' ? 'default' : 'error'} variant="outlined" />
+                  <Chip label={e.status || 'Enrolled'} size="small" color={(e.status === 'Ongoing' || e.status === 'Enrolled') ? 'success' : e.status === 'Completed' ? 'default' : 'error'} variant="outlined" />
                 </TableCell>
                 <TableCell>{e.grade || '-'}</TableCell>
               </TableRow>
             ))}
             {enrollments.length === 0 && (
-              <TableRow><TableCell colSpan={7} align="center" sx={{ py: 3 }}>No course registrations on record yet.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={8} align="center" sx={{ py: 3 }}>No allocated or enrolled subjects on record yet.</TableCell></TableRow>
             )}
           </TableBody>
         </Table>

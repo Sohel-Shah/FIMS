@@ -29,7 +29,9 @@ import {
   Handshake as HandshakeIcon,
   Security as SecurityIcon,
   Computer as ComputerIcon,
-  Engineering as EngineeringIcon
+  Engineering as EngineeringIcon,
+  Person as PersonIcon,
+  Layers as LayersIcon
 } from '@mui/icons-material';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
@@ -38,10 +40,13 @@ import type { RootState } from '../../store/store';
 import { useProfile } from '../profile/ProfileContext';
 import DataTableEngine, { type ColumnEngineDef } from '../../components/DataTableEngine';
 import ReportSummaryMetrics from './ReportSummaryMetrics';
+import CustomReportBuilder from '../admin/CustomReportBuilder';
+import { getAcademicYears } from '../../utils/academicYear';
 
 // Report Types supported
 export type FacultyReportType =
   | 'comprehensive'
+  | 'personal_info'
   | 'publications'
   | 'patents'
   | 'projects'
@@ -53,7 +58,8 @@ export type FacultyReportType =
   | 'awards'
   | 'moocs'
   | 'industry_collab'
-  | 'mous';
+  | 'mous'
+  | 'custom';
 
 interface ReportTypeMeta {
   key: FacultyReportType;
@@ -69,6 +75,13 @@ const REPORT_TYPE_CONFIG: ReportTypeMeta[] = [
     label: 'Comprehensive Faculty CV / Full Profile Report',
     icon: <DescriptionIcon />,
     description: 'Executive bio-sketch, academic profile summary, and full multi-dimensional record dossier.',
+    badgeColor: 'primary'
+  },
+  {
+    key: 'personal_info',
+    label: 'Personal Info Report',
+    icon: <PersonIcon />,
+    description: 'Complete personal identity, contact details, official IDs, professional qualifications, and association details.',
     badgeColor: 'primary'
   },
   {
@@ -154,6 +167,13 @@ const REPORT_TYPE_CONFIG: ReportTypeMeta[] = [
     icon: <HandshakeIcon />,
     description: 'Corporate Memorandums of Understanding (MoUs), partner institutes, and financial linkages.',
     badgeColor: 'success'
+  },
+  {
+    key: 'custom',
+    label: 'Custom Report Builder',
+    icon: <LayersIcon />,
+    description: 'Build custom multi-section reports across your own profile sections with selectable columns and Excel-style filters.',
+    badgeColor: 'warning'
   }
 ];
 
@@ -186,6 +206,42 @@ const COLUMN_DEFS: Record<FacultyReportType, ColumnDef[]> = {
     { id: 'recentYear', label: 'Most Recent Academic Year', defaultVisible: true, minWidth: 140 },
     { id: 'details', label: 'Summary Details / Highlights', defaultVisible: true, minWidth: 280 }
   ],
+  personal_info: [
+    { id: 'srNo', label: 'Sr. No.', defaultVisible: true, minWidth: 70, align: 'center', disableFilter: true },
+    { id: 'empId', label: 'Employee ID', defaultVisible: true, minWidth: 130 },
+    { id: 'misNo', label: 'MIS No.', defaultVisible: true, minWidth: 130 },
+    { id: 'facultyName', label: 'Faculty Name', defaultVisible: true, minWidth: 190 },
+    { id: 'department', label: 'Department', defaultVisible: true, minWidth: 170 },
+    { id: 'designation', label: 'Designation', defaultVisible: true, minWidth: 160 },
+    { id: 'highestQualification', label: 'Highest Qualification', defaultVisible: true, minWidth: 150 },
+    { id: 'university', label: 'University', defaultVisible: true, minWidth: 180 },
+    { id: 'areaOfSpecialization', label: 'Area of Specialization', defaultVisible: true, minWidth: 180 },
+    { id: 'gender', label: 'Gender', defaultVisible: true, minWidth: 100 },
+    { id: 'caste', label: 'Caste', defaultVisible: true, minWidth: 100 },
+    { id: 'dob', label: 'DOB', defaultVisible: true, minWidth: 120 },
+    { id: 'contactNo', label: 'Contact Number', defaultVisible: true, minWidth: 130 },
+    { id: 'universityEmail', label: 'University Email ID', defaultVisible: true, minWidth: 200 },
+    { id: 'gmailAccount', label: 'Personal Email', defaultVisible: true, minWidth: 190 },
+    { id: 'presentAddress', label: 'Present Address', defaultVisible: true, minWidth: 220 },
+    { id: 'permanentAddress', label: 'Permanent Address', defaultVisible: true, minWidth: 220 },
+    { id: 'panNo', label: 'PAN No.', defaultVisible: true, minWidth: 130 },
+    { id: 'aadharNo', label: 'Aadhar No.', defaultVisible: true, minWidth: 140 },
+    { id: 'apaarId', label: 'APAAR faculty ID*(if any)', defaultVisible: true, minWidth: 160 },
+    { id: 'aicteId', label: 'AICTE ID', defaultVisible: true, minWidth: 130 },
+    { id: 'dteId', label: 'DTE ID', defaultVisible: true, minWidth: 130 },
+    { id: 'gpfNo', label: 'GPF / NPS No.', defaultVisible: true, minWidth: 130 },
+    { id: 'passportNo', label: 'Passport No.', defaultVisible: true, minWidth: 130 },
+    { id: 'natureOfAssociation', label: 'Nature of Association', defaultVisible: true, minWidth: 150 },
+    { id: 'contractType', label: 'Contractual Type (Full time / Part time)', defaultVisible: true, minWidth: 170 },
+    { id: 'dateOfJoining', label: 'Date of Joining', defaultVisible: true, minWidth: 130 },
+    { id: 'dateOfJoiningDepartment', label: 'Date of Joining in Department (if transfer)', defaultVisible: true, minWidth: 170 },
+    { id: 'designationAtJoining', label: 'Designation at Time Joining in this Institution', defaultVisible: true, minWidth: 180 },
+    { id: 'dateDesignatedAsProfessor', label: 'Date Designated as Prof./Assoc. Prof.', defaultVisible: true, minWidth: 160 },
+    { id: 'currentlyAssociated', label: 'Currently Associated', defaultVisible: true, minWidth: 140, align: 'center' },
+    { id: 'dateOfLeaving', label: 'Date of Leaving (if Currently Associated = No)', defaultVisible: true, minWidth: 160 },
+    { id: 'experienceInCurrentInstitute', label: 'Experience in Current Institute (Years)', defaultVisible: true, minWidth: 160 }
+  ],
+  custom: [],
   publications: [
     { id: 'srNo', label: 'Sr. No.', defaultVisible: true, minWidth: 70, align: 'center', disableFilter: true },
     { id: 'title', label: 'Paper Title', defaultVisible: true, minWidth: 260 },
@@ -427,6 +483,11 @@ export const FacultyReportGeneration: React.FC = () => {
 
   // Real-time filtered rows synced from DataTableEngine for metrics & exports
   const [currentFilteredRows, setCurrentFilteredRows] = useState<any[]>([]);
+  const [customExportData, setCustomExportData] = useState<{
+    headers: string[];
+    rows: (string | number)[][];
+    filename: string;
+  }>({ headers: [], rows: [], filename: 'Custom_Faculty_Report.csv' });
 
   // Data fetching state
   const [loading, setLoading] = useState<boolean>(true);
@@ -564,6 +625,79 @@ export const FacultyReportGeneration: React.FC = () => {
           { section: '14. Memorandums of Understanding (MoUs)', count: `${counts.mous || d.mous?.length || 0} MoUs`, recentYear: d.mous?.[0]?.academicYear || '—', details: `${d.mous?.filter((m: any) => /active/i.test(m.status || '')).length || 0} Active MoUs` }
         ];
         rows = sectionsSummary;
+        break;
+      }
+
+      case 'personal_info': {
+        const f = reportData.faculty;
+        if (!f) {
+          rows = [];
+          break;
+        }
+        const fName = `${f.firstName || ''} ${f.middleName ? f.middleName + ' ' : ''}${f.lastName || ''}`.trim();
+        const highestDegree = f.highestQualification || (d.qualifications?.[0]?.degree) || '—';
+        const quals = Array.isArray(d.qualifications) ? d.qualifications : [];
+        const matchingQual = highestDegree && highestDegree !== '—'
+          ? quals.find((q: any) => (q.degree || '').toLowerCase().includes(highestDegree.toLowerCase()))
+          : null;
+        const sortedQuals = [...quals].sort((a: any, b: any) => (Number(b.yearOfPassing) || 0) - (Number(a.yearOfPassing) || 0));
+        const university = matchingQual?.university || sortedQuals[0]?.university || '—';
+
+        const nature = (f.natureOfAssociation || 'Regular').toLowerCase();
+        const isContractual = nature.includes('contract') || nature.includes('ad-hoc') || nature.includes('adhoc');
+        const contractType = isContractual ? (f.contractType || '—') : '—';
+
+        const currAssoc = f.currentlyAssociated || 'Yes';
+        const rawLeave = f.dateOfLeaving || f.dateOfRetirement;
+        const dateOfLeaving = currAssoc.toLowerCase() === 'no' && rawLeave ? formatDate(rawLeave) : '—';
+
+        let experienceInCurrentInstitute = '—';
+        if (f.dateOfJoining) {
+          const start = new Date(f.dateOfJoining);
+          const end = currAssoc.toLowerCase() === 'no' && rawLeave ? new Date(rawLeave) : new Date();
+          if (!isNaN(start.getTime()) && !isNaN(end.getTime()) && end.getTime() >= start.getTime()) {
+            const yrs = (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24 * 365.25);
+            experienceInCurrentInstitute = `${yrs.toFixed(1)} yrs`;
+          }
+        }
+
+        rows = [{
+          srNo: 1,
+          empId: f.empId || '—',
+          misNo: f.misNo || f.empId || '—',
+          facultyName: fName || '—',
+          department: f.department || '—',
+          designation: f.designation || '—',
+          highestQualification: highestDegree,
+          university,
+          areaOfSpecialization: f.areaOfSpecialization || '—',
+          gender: f.gender || '—',
+          caste: f.caste || '—',
+          dob: formatDate(f.dob),
+          contactNo: f.contactNo || '—',
+          universityEmail: f.universityEmail || '—',
+          gmailAccount: f.gmailAccount || '—',
+          presentAddress: f.presentAddress || '—',
+          permanentAddress: f.permanentAddress || '—',
+          panNo: f.panNo || '—',
+          aadharNo: f.aadharNo || '—',
+          apaarId: f.apaarId || '—',
+          aicteId: f.aicteId || '—',
+          dteId: f.dteId || '—',
+          gpfNo: f.gpfNo || '—',
+          passportNo: f.passportNo || '—',
+          natureOfAssociation: f.natureOfAssociation || 'Regular',
+          contractType,
+          dateOfJoining: formatDate(f.dateOfJoining),
+          dateOfJoiningDepartment: f.dateOfJoiningDepartment ? formatDate(f.dateOfJoiningDepartment) : '—',
+          designationAtJoining: f.designationAtJoining || '—',
+          dateDesignatedAsProfessor: f.dateDesignatedAsProfessor
+            ? formatDate(f.dateDesignatedAsProfessor)
+            : (f.promotionDate ? formatDate(f.promotionDate) : '—'),
+          currentlyAssociated: currAssoc,
+          dateOfLeaving,
+          experienceInCurrentInstitute
+        }];
         break;
       }
 
@@ -977,6 +1111,80 @@ export const FacultyReportGeneration: React.FC = () => {
     window.print();
   };
 
+  // Single-faculty dataset strictly scoped to the logged-in user for Custom Report Builder
+  const selfFacultyList = useMemo(() => {
+    if (!reportData?.faculty) return [];
+    const d = reportData.data || {};
+    return [{
+      ...reportData.faculty,
+      qualifications: d.qualifications || [],
+      publications: d.publications || [],
+      patents: d.patents || [],
+      projects: [...(d.sponsoredProjects || []), ...(d.consultancyProjects || [])],
+      events: d.events || [],
+      experiences: d.experiences || [],
+      memberships: d.memberships || [],
+      awards: d.awards || [],
+      industryCollaborations: d.industryCollaborations || [],
+      mous: d.mous || [],
+    }];
+  }, [reportData]);
+
+  const handleCustomExportExcel = () => {
+    if (!customExportData.rows || customExportData.rows.length === 0) {
+      alert('No data available to export.');
+      return;
+    }
+    const facultyObj = reportData?.faculty || {};
+    const facultyFullName = `${facultyObj.firstName || ''} ${facultyObj.lastName || ''}`.trim() || 'Faculty';
+    const sheetData: any[][] = [
+      ['COLLEGE OF ENGINEERING PUNE (COEP) TECHNOLOGICAL UNIVERSITY'],
+      [`Custom Faculty Report: ${facultyFullName}`],
+      [`Generated on: ${new Date().toLocaleDateString('en-GB')} ${new Date().toLocaleTimeString('en-GB')}`],
+      [],
+      customExportData.headers,
+      ...customExportData.rows
+    ];
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(sheetData);
+    const totalCols = Math.max(customExportData.headers.length, 3);
+    ws['!merges'] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: totalCols - 1 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: totalCols - 1 } }
+    ];
+    ws['!cols'] = customExportData.headers.map((h, i) => {
+      let maxLen = h.length;
+      customExportData.rows.forEach(r => {
+        if (r[i] && String(r[i]).length > maxLen) maxLen = String(r[i]).length;
+      });
+      return { wch: Math.min(Math.max(maxLen + 3, 14), 45) };
+    });
+    XLSX.utils.book_append_sheet(wb, ws, 'Custom_Report');
+    XLSX.writeFile(wb, `${facultyFullName.replace(/\s+/g, '_')}_Custom_Report_${new Date().toISOString().split('T')[0]}.xlsx`);
+  };
+
+  const handleCustomExportCsv = () => {
+    if (!customExportData.rows || customExportData.rows.length === 0) {
+      alert('No data available to export.');
+      return;
+    }
+    const escapeCsv = (str: string) => `"${str.replace(/"/g, '""')}"`;
+    const csvRows = [
+      customExportData.headers.map(escapeCsv).join(','),
+      ...customExportData.rows.map(r => r.map(cell => escapeCsv(String(cell ?? ''))).join(','))
+    ];
+    const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + csvRows.join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const facultyObj = reportData?.faculty || {};
+    const facultyFullName = `${facultyObj.firstName || ''} ${facultyObj.lastName || ''}`.trim() || 'Faculty';
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `${facultyFullName}_Custom_Report_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
+
   const faculty = reportData?.faculty;
   const currentMeta = REPORT_TYPE_CONFIG.find(r => r.key === reportType) || REPORT_TYPE_CONFIG[0];
   const dynamicReportTitle = currentMeta.label.toUpperCase().includes('REPORT')
@@ -1259,87 +1467,141 @@ export const FacultyReportGeneration: React.FC = () => {
             </TextField>
           </Grid>
 
-          {/* 2. Academic Year Filter */}
-          <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
-            <TextField
-              select
-              fullWidth
-              size="small"
-              label="Academic Year"
-              value={academicYear}
-              onChange={(e) => setAcademicYear(e.target.value)}
-              sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
-            >
-              {ACADEMIC_YEAR_OPTIONS.map((year) => (
-                <MenuItem key={year} value={year}>
-                  {year}
-                </MenuItem>
-              ))}
-            </TextField>
-          </Grid>
+          {/* 2. Academic Year Filter (hidden in Custom Report Builder, which has its own controls) */}
+          {reportType !== 'custom' ? (
+            <>
+              <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
+                <TextField
+                  select
+                  fullWidth
+                  size="small"
+                  label="Academic Year"
+                  value={academicYear}
+                  onChange={(e) => setAcademicYear(e.target.value)}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+                >
+                  {ACADEMIC_YEAR_OPTIONS.map((year) => (
+                    <MenuItem key={year} value={year}>
+                      {year}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
 
-          {/* 3. Date Range (From Date) */}
-          <Grid size={{ xs: 12, sm: 3, md: 2.25 }}>
-            <TextField
-              fullWidth
-              size="small"
-              type="date"
-              label="From Date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              slotProps={{ inputLabel: { shrink: true } }}
-              sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
-            />
-          </Grid>
+              {/* 3. Date Range (From Date) */}
+              <Grid size={{ xs: 12, sm: 3, md: 2.25 }}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  type="date"
+                  label="From Date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  slotProps={{ inputLabel: { shrink: true } }}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+                />
+              </Grid>
 
-          {/* 4. Date Range (To Date) */}
-          <Grid size={{ xs: 12, sm: 3, md: 2.25 }}>
-            <TextField
-              fullWidth
-              size="small"
-              type="date"
-              label="To Date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              slotProps={{ inputLabel: { shrink: true } }}
-              sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
-            />
-          </Grid>
+              {/* 4. Date Range (To Date) */}
+              <Grid size={{ xs: 12, sm: 3, md: 2.25 }}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  type="date"
+                  label="To Date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  slotProps={{ inputLabel: { shrink: true } }}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+                />
+              </Grid>
 
-          {/* 5. Live Search Input */}
-          <Grid size={{ xs: 12 }}>
-            <TextField
-              fullWidth
-              size="small"
-              placeholder={`Search within ${currentMeta.label}... (e.g. title, organization, index, journal, status)`}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              slotProps={{
-                input: {
-                  startAdornment: <SearchIcon color="action" sx={{ mr: 1, fontSize: 20 }} />,
-                  endAdornment: searchQuery ? (
-                    <IconButton size="small" onClick={() => setSearchQuery('')}>
-                      <ClearIcon sx={{ fontSize: 18 }} />
-                    </IconButton>
-                  ) : null
-                }
-              }}
-              sx={{
-                '& .MuiOutlinedInput-root': {
+              {/* 5. Live Search Input */}
+              <Grid size={{ xs: 12 }}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  placeholder={`Search within ${currentMeta.label}... (e.g. title, organization, index, journal, status)`}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  slotProps={{
+                    input: {
+                      startAdornment: <SearchIcon color="action" sx={{ mr: 1, fontSize: 20 }} />,
+                      endAdornment: searchQuery ? (
+                        <IconButton size="small" onClick={() => setSearchQuery('')}>
+                          <ClearIcon sx={{ fontSize: 18 }} />
+                        </IconButton>
+                      ) : null
+                    }
+                  }}
+                  sx={{
+                    '& .MuiOutlinedInput-root': {
+                      borderRadius: 2,
+                      bgcolor: '#f8fafc'
+                    }
+                  }}
+                />
+              </Grid>
+            </>
+          ) : (
+            <Grid size={{ xs: 12, md: 7 }} sx={{ display: 'flex', alignItems: 'center', justifyContent: { xs: 'flex-start', md: 'flex-end' }, gap: 1.5, flexWrap: 'wrap' }}>
+              <Button
+                variant="contained"
+                color="success"
+                startIcon={<FileDownloadIcon />}
+                onClick={handleCustomExportExcel}
+                disabled={customExportData.rows.length === 0}
+                sx={{
+                  textTransform: 'none',
+                  fontWeight: 600,
                   borderRadius: 2,
-                  bgcolor: '#f8fafc'
-                }
-              }}
-            />
-          </Grid>
+                  px: 2,
+                  bgcolor: '#16a34a',
+                  '&:hover': { bgcolor: '#15803d' }
+                }}
+              >
+                Export Excel (.xlsx)
+              </Button>
+              <Button
+                variant="outlined"
+                color="primary"
+                startIcon={<FileDownloadIcon />}
+                onClick={handleCustomExportCsv}
+                disabled={customExportData.rows.length === 0}
+                sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 2, px: 2 }}
+              >
+                Export CSV (.csv)
+              </Button>
+              <Button
+                variant="contained"
+                color="inherit"
+                startIcon={<PrintIcon />}
+                onClick={handlePrint}
+                disabled={customExportData.rows.length === 0}
+                sx={{
+                  textTransform: 'none',
+                  fontWeight: 600,
+                  borderRadius: 2,
+                  px: 2,
+                  bgcolor: '#334155',
+                  color: '#ffffff',
+                  '&:hover': { bgcolor: '#1e293b' }
+                }}
+              >
+                Print / Download PDF
+              </Button>
+            </Grid>
+          )}
         </Grid>
 
         {/* =========================================================================
-            CUSTOM FIELD / COLUMN PICKER
+            CUSTOM FIELD / COLUMN PICKER (For single-section reports)
            ========================================================================= */}
-        <Divider sx={{ my: 2.5 }} />
+        {reportType !== 'custom' && (
+          <>
+            <Divider sx={{ my: 2.5 }} />
 
-        <Box sx={{ mb: 1 }}>
+            <Box sx={{ mb: 1 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <ChecklistIcon sx={{ color: '#475569', fontSize: 20 }} />
@@ -1398,7 +1660,21 @@ export const FacultyReportGeneration: React.FC = () => {
             })}
           </Box>
         </Box>
+          </>
+        )}
       </Paper>
+
+      {reportType === 'custom' ? (
+        <CustomReportBuilder
+          facultyList={selfFacultyList}
+          loadingFaculty={loading}
+          onFetchFacultyData={fetchReportData}
+          availableDepartments={faculty?.department ? ['All Departments', faculty.department] : ['All Departments']}
+          viewableAcademicYears={getAcademicYears()}
+          onExportDataReady={setCustomExportData}
+        />
+      ) : (
+        <>
 
       {/* =========================================================================
           PAGE 1: OFFICIAL COVER & SUMMARY PAGE (Letterhead, Metadata, KPIs & Signatures)
@@ -1682,6 +1958,8 @@ export const FacultyReportGeneration: React.FC = () => {
           />
         </Paper>
       </Box>
+        </>
+      )}
     </Box>
   );
 };

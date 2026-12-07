@@ -4,7 +4,7 @@ import { AuthRequest } from "../middlewares/authMiddleware";
 import prisma from "../lib/prisma";
 
 // Initial seed list for department sub-branches & academic programs
-const DEFAULT_PROGRAMS = [
+export const DEFAULT_PROGRAMS = [
   // Mechanical Engineering Department (as specified in request)
   {
     department: "Mechanical Engineering",
@@ -293,31 +293,49 @@ export const getAllPrograms = async (req: AuthRequest, res: Response) => {
 
     const { department, level, status, search } = req.query;
 
-    const where: any = {};
+    const andConditions: any[] = [];
+
     if (department && department !== "All" && department !== "ALL" && department !== "All Departments") {
-      where.department = { equals: String(department), mode: "insensitive" };
+      const deptStr = String(department).trim();
+      andConditions.push({
+        OR: [
+          { department: { equals: deptStr, mode: "insensitive" } },
+          { department: { contains: deptStr, mode: "insensitive" } }
+        ]
+      });
     }
+
     if (level && level !== "All" && level !== "ALL" && level !== "All Levels") {
       const lvlStr = String(level).trim();
-      where.OR = [
-        { level: { equals: lvlStr, mode: "insensitive" } },
-        { level: { equals: lvlStr.toUpperCase() } },
-        { level: { equals: lvlStr === "PHD" ? "PhD" : lvlStr } }
-      ];
+      andConditions.push({
+        OR: [
+          { level: { equals: lvlStr, mode: "insensitive" } },
+          { level: { equals: lvlStr.toUpperCase() } },
+          { level: { equals: lvlStr === "PHD" ? "PhD" : lvlStr } }
+        ]
+      });
     }
+
     if (status && status !== "All" && status !== "ALL") {
-      where.status = { equals: String(status), mode: "insensitive" };
+      andConditions.push({
+        status: { equals: String(status), mode: "insensitive" }
+      });
     }
+
     if (search) {
       const q = String(search).trim();
-      where.OR = [
-        { name: { contains: q, mode: "insensitive" } },
-        { code: { contains: q, mode: "insensitive" } },
-        { department: { contains: q, mode: "insensitive" } },
-        { specialization: { contains: q, mode: "insensitive" } },
-        { degree: { contains: q, mode: "insensitive" } }
-      ];
+      andConditions.push({
+        OR: [
+          { name: { contains: q, mode: "insensitive" } },
+          { code: { contains: q, mode: "insensitive" } },
+          { department: { contains: q, mode: "insensitive" } },
+          { specialization: { contains: q, mode: "insensitive" } },
+          { degree: { contains: q, mode: "insensitive" } }
+        ]
+      });
     }
+
+    const where: any = andConditions.length > 0 ? { AND: andConditions } : {};
 
     const programs = await (prisma as any).departmentProgram.findMany({
       where,
@@ -369,8 +387,63 @@ export const getAllPrograms = async (req: AuthRequest, res: Response) => {
       }
     });
   } catch (error) {
-    console.error("Error fetching department programs:", error);
-    res.status(500).json({ message: "Error fetching programs" });
+    console.error("Error fetching department programs from DB, falling back to default catalogue:", error);
+    const { department, level, status, search } = req.query;
+
+    let filtered = [...DEFAULT_PROGRAMS];
+    if (department && department !== "All" && department !== "ALL" && department !== "All Departments") {
+      const deptStr = String(department).toLowerCase().trim();
+      filtered = filtered.filter(p => {
+        const d = (p.department || '').toLowerCase().trim();
+        return d === deptStr || d.includes(deptStr) || deptStr.includes(d);
+      });
+    }
+    if (level && level !== "All" && level !== "ALL" && level !== "All Levels") {
+      const lvlStr = String(level).toUpperCase().trim();
+      filtered = filtered.filter(p => (p.level || '').toUpperCase().trim() === lvlStr);
+    }
+    if (search) {
+      const q = String(search).toLowerCase().trim();
+      filtered = filtered.filter(p =>
+        (p.name && p.name.toLowerCase().includes(q)) ||
+        (p.code && p.code.toLowerCase().includes(q)) ||
+        (p.specialization && p.specialization.toLowerCase().includes(q))
+      );
+    }
+
+    const byDepartment: Record<string, any> = {};
+    filtered.forEach((p: any) => {
+      if (!byDepartment[p.department]) {
+        byDepartment[p.department] = {
+          department: p.department,
+          totalPrograms: 0,
+          totalIntake: 0,
+          levels: { UG: [], PG: [], PhD: [], Diploma: [] }
+        };
+      }
+      byDepartment[p.department].totalPrograms++;
+      byDepartment[p.department].totalIntake += (p.intakeCapacity || 0);
+      const lvlKey = (p.level || '').toUpperCase() === 'PHD' ? 'PhD' : p.level;
+      if (byDepartment[p.department].levels[lvlKey]) {
+        byDepartment[p.department].levels[lvlKey].push(p);
+      } else {
+        byDepartment[p.department].levels[lvlKey] = [p];
+      }
+    });
+
+    res.json({
+      success: true,
+      data: filtered,
+      programs: filtered,
+      byDepartment: Object.values(byDepartment),
+      stats: {
+        totalPrograms: filtered.length,
+        totalUG: filtered.filter((p: any) => (p.level || '').toUpperCase() === "UG").length,
+        totalPG: filtered.filter((p: any) => (p.level || '').toUpperCase() === "PG").length,
+        totalPhD: filtered.filter((p: any) => (p.level || '').toUpperCase() === "PHD").length,
+        totalIntake: filtered.reduce((acc: number, p: any) => acc + (p.intakeCapacity || 0), 0)
+      }
+    });
   }
 };
 

@@ -31,11 +31,14 @@ interface ChangePasswordDialogProps {
     id?: string;
     userId?: string;
     facultyId?: string;
+    studentId?: string;
+    prn?: string;
     name?: string;
     email?: string;
     department?: string;
     empId?: string;
     photoUrl?: string;
+    role?: string;
   } | null;
   onSuccess?: () => void;
 }
@@ -131,7 +134,10 @@ export const ChangePasswordDialog: React.FC<ChangePasswordDialogProps> = ({
       if (targetUser?.userId) {
         payload.targetUserId = targetUser.userId;
       }
-      if (targetUser?.facultyId || targetUser?.id) {
+      if (targetUser?.studentId || targetUser?.prn) {
+        payload.studentId = targetUser.studentId || targetUser.id;
+        payload.prn = targetUser.prn;
+      } else if (targetUser?.facultyId || targetUser?.id) {
         payload.facultyId = targetUser.facultyId || targetUser.id;
       }
 
@@ -269,7 +275,7 @@ export const ChangePasswordDialog: React.FC<ChangePasswordDialogProps> = ({
             sx={{ mb: 2 }}
           />
 
-          <Box sx={{ display: 'flex', justifyContent: 'flex-start' }}>
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', justifyContent: 'flex-start' }}>
             <Button
               type="button"
               variant="outlined"
@@ -280,6 +286,21 @@ export const ChangePasswordDialog: React.FC<ChangePasswordDialogProps> = ({
             >
               Generate Strong Password
             </Button>
+            {isSuperAdminReset && (
+              <Button
+                type="button"
+                variant="outlined"
+                size="small"
+                color="info"
+                onClick={() => {
+                  setNewPassword('coep@123');
+                  setConfirmPassword('coep@123');
+                  setShowPassword(true);
+                }}
+              >
+                Set Default (coep@123)
+              </Button>
+            )}
           </Box>
         </DialogContent>
 

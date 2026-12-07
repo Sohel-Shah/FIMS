@@ -6,51 +6,61 @@ export default function SyllabusUpload({ st, dispatch }) {
     const [isExtracting, setIsExtracting] = useState(false);
     const fileInputRef = useRef(null);
 
+    const syncedSyllabus = st.syllabusFile || st.coursePlan?.syllabusFile || st.course?.syllabusFile || null;
+
     const handleFileChange = async (e) => {
-        const file = e.target.files[0];
+        const file = e.target.files?.[0];
         if (!file) return;
 
-        if (file.type !== "application/pdf") {
-            addToast("Please upload a valid PDF file.", "error");
+        const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+        const isDoc = /\.(doc|docx|txt)$/i.test(file.name);
+        if (!isPdf && !isDoc) {
+            addToast("Please upload a valid PDF or Word document file.", "error");
             return;
         }
 
         setIsExtracting(true);
-        addToast("Uploading and extracting syllabus details... This may take a minute.", "info");
+        addToast("Uploading and syncing syllabus with Curriculum Builder...", "info");
 
+        const activeId = st.course?.id || st.course?.courseId || localStorage.getItem("active_course_id") || st.coursePlan?.code || '';
         const formData = new FormData();
         formData.append("file", file);
+        if (activeId) formData.append("courseId", activeId);
+        if (st.coursePlan?.code || st.course?.code) formData.append("courseCode", st.coursePlan?.code || st.course?.code);
+        if (st.department || st.course?.department) formData.append("department", st.department || st.course?.department);
+        if (st.programName || st.course?.programName) formData.append("programName", st.programName || st.course?.programName);
+        formData.append("source", "copo-studio");
 
         try {
+            const authToken = localStorage.getItem("app_token") || localStorage.getItem("token") || "";
             const res = await fetch(`/api/courses/extract-syllabus`, {
                 method: "POST",
                 body: formData,
-                headers: {
-                    'Authorization': `Bearer ${localStorage.getItem("app_token")}`
-                }
+                headers: authToken ? { 'Authorization': `Bearer ${authToken}` } : {}
             });
 
             const data = await res.json();
 
             if (!res.ok) {
-                throw new Error(data.error || "Failed to extract syllabus");
+                throw new Error(data.error || "Failed to upload syllabus");
             }
 
-            console.log("Extracted Data:", data);
+            if (data.syllabusFile) {
+                dispatch({ type: 'SET_FIELD', field: 'syllabusFile', val: data.syllabusFile });
+                dispatch({ type: 'SET_COURSE_FIELD', field: 'syllabusFile', val: data.syllabusFile });
+            }
 
-            // Populate state with extracted data
+            // Populate state with extracted data if available
             if (data.course) {
                 if (data.course.courseName) dispatch({ type: 'SET_COURSE_FIELD', field: 'course', val: data.course.courseName });
                 if (data.course.courseCode) dispatch({ type: 'SET_COURSE_FIELD', field: 'code', val: data.course.courseCode });
-                if (data.course.credits !== null) dispatch({ type: 'SET_COURSE_FIELD', field: 'credits', val: String(data.course.credits) });
-                
-                // Root level fields in App.jsx state
+                if (data.course.credits !== null && data.course.credits !== undefined) dispatch({ type: 'SET_COURSE_FIELD', field: 'credits', val: String(data.course.credits) });
+
                 if (data.course.department) dispatch({ type: 'SET_FIELD', field: 'department', val: data.course.department });
                 if (data.course.programName) dispatch({ type: 'SET_FIELD', field: 'programName', val: data.course.programName });
                 if (data.course.academicYear) dispatch({ type: 'SET_FIELD', field: 'academicYear', val: data.course.academicYear });
                 if (data.course.semester) dispatch({ type: 'SET_FIELD', field: 'selectedSemester', val: data.course.semester });
-                
-                // LTP parsing for lectureHrs
+
                 if (data.course.lectureHrs !== null || data.course.tutorialHrs !== null || data.course.practicalHrs !== null || data.course.selfStudyHrs !== null) {
                     const l = data.course.lectureHrs || 0;
                     const t = data.course.tutorialHrs || 0;
@@ -61,7 +71,6 @@ export default function SyllabusUpload({ st, dispatch }) {
             }
 
             if (data.courseOutcomes && data.courseOutcomes.length > 0) {
-                const currentCos = st.courseOutcomes || [];
                 const mergedCos = data.courseOutcomes.map((extCo, i) => {
                     const id = extCo.id || `CO${i + 1}`;
                     return {
@@ -91,84 +100,137 @@ export default function SyllabusUpload({ st, dispatch }) {
                 dispatch({ type: 'SET_REFERENCES', val: data.references });
             }
 
-            addToast("Syllabus extracted successfully! Please review the populated fields below before saving.", "success");
+            addToast("Official syllabus uploaded and synced with Curriculum Builder!", "success");
 
         } catch (err) {
             console.error("Extraction error:", err);
-            addToast(err.message || "An error occurred during extraction.", "error");
+            addToast(err.message || "An error occurred during syllabus upload.", "error");
         } finally {
             setIsExtracting(false);
-            if (fileInputRef.current) fileInputRef.current.value = ""; // Reset input
+            if (fileInputRef.current) fileInputRef.current.value = "";
         }
     };
 
     return (
         <div style={{
-            background: 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)',
-            border: '1px dashed #22c55e',
-            borderRadius: '12px',
-            padding: '24px',
-            marginBottom: '24px',
+            background: 'linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 40%, #eff6ff 100%)',
+            border: '1.5px dashed #10b981',
+            borderRadius: '16px',
+            padding: '28px 24px',
+            marginBottom: '26px',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
             textAlign: 'center',
             position: 'relative',
-            overflow: 'hidden'
+            overflow: 'hidden',
+            boxShadow: '0 4px 16px -2px rgba(16, 185, 129, 0.08)'
         }}>
-            <h3 style={{ fontSize: '18px', color: '#166534', margin: '0 0 8px 0', fontWeight: '600' }}>
-                AI Syllabus Auto-Extraction
+            <div style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '3px 12px',
+                borderRadius: 20,
+                background: '#ffffff',
+                border: '1px solid #a7f3d0',
+                color: '#047857',
+                fontSize: 12,
+                fontWeight: 700,
+                marginBottom: 10,
+                boxShadow: '0 1px 2px rgba(0,0,0,0.04)'
+            }}>
+                <span>✨</span>
+                <span>AI-Powered Automated Ingestion &amp; Curriculum Sync</span>
+            </div>
+
+            <h3 style={{ fontSize: '18px', color: '#065f46', margin: '0 0 8px 0', fontWeight: '800', letterSpacing: '-0.015em' }}>
+                AI Syllabus Auto-Extraction &amp; Outcome Mapping
             </h3>
-            <p style={{ fontSize: '14px', color: '#15803d', margin: '0 0 16px 0', maxWidth: '500px' }}>
-                Upload your official Subject Syllabus PDF. Our AI will automatically read the document and populate the fields below for you to review.
+            <p style={{ fontSize: '13.5px', color: '#047857', margin: '0 0 18px 0', maxWidth: '580px', lineHeight: 1.55 }}>
+                Upload your official Subject Syllabus PDF. Uploaded syllabi stay synchronized automatically between Curriculum Builder and Course &amp; CO-PO Setup.
             </p>
-            
-            <input 
-                type="file" 
-                accept="application/pdf" 
+
+            <input
+                type="file"
+                accept=".pdf,.doc,.docx,application/pdf"
                 ref={fileInputRef}
                 style={{ display: 'none' }}
                 onChange={handleFileChange}
             />
-            
-            <button 
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isExtracting}
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    background: isExtracting ? '#94a3b8' : '#16a34a',
-                    color: 'white',
-                    border: 'none',
-                    padding: '10px 20px',
-                    borderRadius: '8px',
-                    fontSize: '15px',
-                    fontWeight: '500',
-                    cursor: isExtracting ? 'not-allowed' : 'pointer',
-                    boxShadow: '0 4px 6px -1px rgba(22, 163, 74, 0.2)',
-                    transition: 'all 0.2s'
-                }}
-            >
-                {isExtracting ? (
-                    <>
-                        <svg className="spinner" viewBox="0 0 50 50" style={{ width: '20px', height: '20px', animation: 'spin 1s linear infinite' }}>
-                            <circle cx="25" cy="25" r="20" fill="none" stroke="currentColor" strokeWidth="4" strokeDasharray="31.4 31.4" strokeLinecap="round" />
-                        </svg>
-                        Extracting...
-                    </>
-                ) : (
-                    <>
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                            <polyline points="17 8 12 3 7 8" />
-                            <line x1="12" y1="3" x2="12" y2="15" />
-                        </svg>
-                        Upload PDF Syllabus
-                    </>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
+                <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isExtracting}
+                    style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        background: isExtracting ? '#94a3b8' : 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+                        color: 'white',
+                        border: 'none',
+                        padding: '11px 24px',
+                        borderRadius: '10px',
+                        fontSize: '14px',
+                        fontWeight: '700',
+                        cursor: isExtracting ? 'not-allowed' : 'pointer',
+                        boxShadow: '0 4px 14px -1px rgba(5, 150, 105, 0.35)',
+                        transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)'
+                    }}
+                >
+                    {isExtracting ? (
+                        <>
+                            <svg className="spinner" viewBox="0 0 50 50" style={{ width: '20px', height: '20px', animation: 'spin 1s linear infinite' }}>
+                                <circle cx="25" cy="25" r="20" fill="none" stroke="currentColor" strokeWidth="4" strokeDasharray="31.4 31.4" strokeLinecap="round" />
+                            </svg>
+                            Uploading &amp; Syncing Syllabus...
+                        </>
+                    ) : (
+                        <>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                <polyline points="17 8 12 3 7 8" />
+                                <line x1="12" y1="3" x2="12" y2="15" />
+                            </svg>
+                            {syncedSyllabus?.url ? 'Replace Official Syllabus PDF' : 'Upload Official Syllabus PDF'}
+                        </>
+                    )}
+                </button>
+
+                {syncedSyllabus?.url && (
+                    <a
+                        href={syncedSyllabus.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                            background: '#ffffff',
+                            color: '#065f46',
+                            border: '1px solid #10b981',
+                            padding: '10px 18px',
+                            borderRadius: '10px',
+                            fontSize: '13.5px',
+                            fontWeight: 700,
+                            textDecoration: 'none',
+                            boxShadow: '0 2px 8px rgba(16, 185, 129, 0.12)'
+                        }}
+                    >
+                        📄 View Synced Syllabus ({syncedSyllabus.originalName || 'Syllabus'})
+                    </a>
                 )}
-            </button>
+            </div>
+
+            {syncedSyllabus?.url && (
+                <div style={{ marginTop: 12, fontSize: 12, color: '#047857', fontWeight: 600 }}>
+                    ✓ Synced from {syncedSyllabus.uploadedFrom === 'curriculum-builder' ? 'Curriculum Builder' : 'Course & CO-PO Setup'}
+                    {syncedSyllabus.uploadedAt ? ` • ${new Date(syncedSyllabus.uploadedAt).toLocaleDateString()}` : ''}
+                </div>
+            )}
 
             <style>{`
                 @keyframes spin { 100% { transform: rotate(360deg); } }

@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
 
 const EXAM_TYPES = ["Internal", "Mid Semester", "End Semester", "MSE", "ESE"];
@@ -13,8 +13,14 @@ const sel = { ...inp(), cursor: "pointer" };
 
 export default function Examinations({ st, dispatch }) {
     const navigate = useNavigate();
+    const location = useLocation();
     const { addToast } = useToast();
     const exams = st.exams || [];
+
+    const basePath = location.pathname.startsWith('/admin/copo-studio')
+        ? '/admin/copo-studio'
+        : (location.pathname.startsWith('/my-courses') ? '/my-courses' : '');
+    const papersPath = basePath ? `${basePath}/papers` : '/papers';
 
     useEffect(() => {
         if (exams.length === 0) {
@@ -80,14 +86,6 @@ export default function Examinations({ st, dispatch }) {
                 dispatch({ type: "UPDATE_PAPERS", val: newPapers, manual: false });
             }
         }
-
-        if (field === "isEditing" && finalValue === false) {
-            const exam = exams.find(e => e.id === examId);
-            if (exam) {
-                dispatch({ type: "SET_SELECTED_EXAM_TYPE", val: exam.type });
-                navigate("/papers");
-            }
-        }
     };
 
     const displayExams = exams
@@ -138,7 +136,10 @@ export default function Examinations({ st, dispatch }) {
 
                 <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                     {displayExams.map(exam => {
-                        const isActive = st.selectedExamType === exam.type;
+                        const hasMatchingId = st.selectedExamId !== undefined && st.selectedExamId !== null && displayExams.some(e => String(e.id) === String(st.selectedExamId));
+                        const isActive = hasMatchingId
+                            ? String(st.selectedExamId) === String(exam.id)
+                            : st.selectedExamType === exam.type;
                         return (
                             <div key={exam.id} style={{
                                 background: isActive ? "#eff6ff" : "#fff",
@@ -210,8 +211,9 @@ export default function Examinations({ st, dispatch }) {
                                     <div style={{ display: "flex", gap: 8 }}>
                                         {isActive ? (
                                             <button
+                                                type="button"
                                                 onClick={() => {
-                                                    navigate("/papers");
+                                                    navigate(papersPath);
                                                 }}
                                                 style={{
                                                     padding: "6px 14px", background: "#dbeafe", border: "1px solid #bfdbfe",
@@ -225,9 +227,11 @@ export default function Examinations({ st, dispatch }) {
                                             </button>
                                         ) : (
                                             <button
+                                                type="button"
                                                 onClick={() => {
+                                                    dispatch({ type: "SET_SELECTED_EXAM_ID", val: exam.id });
                                                     dispatch({ type: "SET_SELECTED_EXAM_TYPE", val: exam.type });
-                                                    navigate("/papers");
+                                                    addToast(`${exam.title || exam.name || exam.type} set as active exam for Question Paper.`, "success");
                                                 }}
                                                 style={{
                                                     padding: "6px 14px", background: "#fef3c7", border: "1px solid #fde68a",
